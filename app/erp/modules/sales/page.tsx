@@ -43,7 +43,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
             <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Sales</h1>
             <p className="mt-2 text-sm text-muted">Search transactions and review totals from active sale lines.</p>
           </div>
-          {canAddSale && <Link href="/erp/modules/sales/new" className="button-primary">New Sale</Link>}
+          <div className="flex flex-wrap gap-2">
+            {canManagePayments && <Link href="/erp/modules/sales/customer-balances" className="button-secondary">Customer Balances</Link>}
+            {canAddSale && <Link href="/erp/modules/sales/new" className="button-primary">New Sale</Link>}
+          </div>
         </div>
 
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
