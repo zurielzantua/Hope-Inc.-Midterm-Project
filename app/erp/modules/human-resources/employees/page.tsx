@@ -47,7 +47,6 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
   const canAddJobHistory = rights.includes('add_job_history');
   const canAddHistoryWithoutViewing = canAddJobHistory && !canViewJobHistory;
   const canRestoreEmployee = isManager;
-  const showEmployeeActions = canEditEmployee || canDeleteEmployee || canRestoreEmployee || canViewJobHistory || canAddHistoryWithoutViewing;
   const historyNotice = params.notice === 'history-created' ? 'Job History entry added.'
     : params.notice === 'history-updated' ? 'Job History entry updated.' : null;
 
@@ -144,7 +143,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                       {canViewJobHistory && <th scope="col" className="px-4 py-3">Current Job / Department</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                      {showEmployeeActions && <th scope="col" className="px-4 py-3">Actions</th>}
+                      <th scope="col" className="px-4 py-3">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -167,17 +166,17 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         )}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
-                        {showEmployeeActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+                        <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+                          <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/profile`}
+                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Profile</Link>
                           {canEditEmployee && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
                             className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
-                          {canViewJobHistory && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history`}
-                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">History</Link>}
                           {canAddHistoryWithoutViewing && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/new`}
                             className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Add History</Link>}
                           <EmployeeStatusAction employeeNo={employee.employeeNo}
                             isDeleted={employee.recordStatus === 'inactive'}
                             canDelete={canDeleteEmployee} canRestore={canRestoreEmployee} />
-                        </div></td>}
+                        </div></td>
                       </tr>
                     ))}
                   </tbody>
