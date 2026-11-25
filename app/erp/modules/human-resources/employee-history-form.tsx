@@ -11,10 +11,11 @@ type EmployeeHistoryFormProps = {
   jobs: HistoryJobOption[];
   departments: HistoryDepartmentOption[];
   history?: JobHistoryEditRecord;
+  historyKey?: { jobCode: string; effectiveDate: string };
   canViewHistory: boolean;
 };
 
-export function EmployeeHistoryForm({ mode, employee, jobs, departments, history, canViewHistory }: EmployeeHistoryFormProps) {
+export function EmployeeHistoryForm({ mode, employee, jobs, departments, history, historyKey, canViewHistory }: EmployeeHistoryFormProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -35,7 +36,7 @@ export function EmployeeHistoryForm({ mode, employee, jobs, departments, history
 
     try {
       const response = await fetch(isEdit
-        ? `/api/employee/${encodeURIComponent(employee.employeeNo)}/history/${encodeURIComponent(history?.jobCode ?? '')}/${encodeURIComponent(history?.effectiveDate ?? '')}`
+        ? `/api/employee/${encodeURIComponent(employee.employeeNo)}/history/${encodeURIComponent(historyKey?.jobCode ?? '')}/${encodeURIComponent(historyKey?.effectiveDate ?? '')}`
         : `/api/employee/${encodeURIComponent(employee.employeeNo)}/history`, {
         method: isEdit ? 'PATCH' : 'POST',
         credentials: 'same-origin',

@@ -35,7 +35,7 @@ type Dependencies = {
   appOrigin?: string;
   getActor: () => Promise<JobHistoryActor | null>;
   getEmployee: (employeeNo: string, role: JobHistoryRole) => Promise<HistoryEmployee | null>;
-  listHistory: (employeeNo: string, role: JobHistoryRole, includeSalary: boolean) => Promise<JobHistoryRecord[]>;
+  listHistory: (employeeNo: string) => Promise<JobHistoryRecord[]>;
   getCurrentPosition: (employeeNo: string) => Promise<{
     jobCode: string;
     jobDescription: string | null;
@@ -45,7 +45,7 @@ type Dependencies = {
   } | null>;
   listActiveJobs: () => Promise<HistoryJobOption[]>;
   listActiveDepartments: () => Promise<HistoryDepartmentOption[]>;
-  getHistoryForEdit: (employeeNo: string, jobCode: string, effectiveDate: string, role: JobHistoryRole, includeSalary: boolean) => Promise<JobHistoryEditRecord | null>;
+  getHistoryForEdit: (employeeNo: string, jobCode: string, effectiveDate: string) => Promise<JobHistoryEditRecord | null>;
   isEmployeeActive: (employeeNo: string) => Promise<boolean>;
   isJobActive: (jobCode: string) => Promise<boolean>;
   isDepartmentActive: (departmentCode: string) => Promise<boolean>;
@@ -209,7 +209,7 @@ export async function loadJobHistoryPage(employeeNoValue: unknown, deps: Depende
     const employee = await deps.getEmployee(employeeNo, actor.role);
     if (!employee) return { kind: 'not_found' };
     const [records, currentPosition, jobs, departments] = await Promise.all([
-      deps.listHistory(employeeNo, actor.role, true),
+      deps.listHistory(employeeNo),
       deps.getCurrentPosition(employeeNo),
       actor.rights.includes('add_job_history') || actor.rights.includes('edit_job_history') ? deps.listActiveJobs() : Promise.resolve([]),
       actor.rights.includes('add_job_history') || actor.rights.includes('edit_job_history') ? deps.listActiveDepartments() : Promise.resolve([]),
@@ -282,17 +282,18 @@ export async function loadJobHistoryEditPage(
   try {
     const [employee, history, jobs, departments] = await Promise.all([
       deps.getEmployee(employeeNo, actor.role),
-      deps.getHistoryForEdit(employeeNo, jobCode, effectiveDateValue, actor.role, canViewHistory),
+      canViewHistory ? deps.getHistoryForEdit(employeeNo, jobCode, effectiveDateValue) : Promise.resolve(null),
       deps.listActiveJobs(),
       deps.listActiveDepartments(),
     ]);
-    if (!employee || !history) return { kind: 'not_found' as const };
+    if (!employee || (canViewHistory && !history)) return { kind: 'not_found' as const };
     return {
       kind: 'ok' as const,
       data: {
         access: { role: actor.role, modules: actor.modules, rights: actor.rights },
         employee,
-        history,
+        ...(history ? { history } : {}),
+        historyKey: { jobCode, effectiveDate: effectiveDateValue },
         jobs,
         departments,
         canViewSalary: canViewHistory,
@@ -342,7 +343,7 @@ export async function handleUpdateHistoryRequest(
   const input = parseUpdateInput(await readBody(request));
   if (!input) return json(400, { error: 'Enter valid Job, Department, Effective Date, and optional Salary values.' });
   if (Object.hasOwn(input, 'salary') && !access.actor.rights.includes('view_job_history')) {
-    return json(403, { error: 'You do not have permission to change Job History salary.' });
+    return json(403, { error: 'You do not have permission to perform this Job History action.' });
   }
 
   try {

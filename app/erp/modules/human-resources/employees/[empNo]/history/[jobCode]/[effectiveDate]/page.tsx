@@ -19,11 +19,11 @@ export default async function EditEmployeeHistoryPage({ params }: EditHistoryPag
   if (result.kind === 'forbidden' || result.kind === 'not_found') notFound();
   if (result.kind === 'unavailable') return <Unavailable />;
 
-  const { access, employee, history, jobs, departments, canViewSalary } = result.data;
+  const { access, employee, history, historyKey, jobs, departments, canViewSalary } = result.data;
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/human-resources">
       <EmployeeHistoryForm mode="edit" employee={employee} jobs={jobs} departments={departments}
-        history={history} canViewHistory={canViewSalary} />
+        history={history} historyKey={historyKey} canViewHistory={canViewSalary} />
     </ErpShell>
   );
 }

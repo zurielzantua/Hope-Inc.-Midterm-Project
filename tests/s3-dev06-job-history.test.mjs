@@ -107,7 +107,7 @@ test('Database parent-lock errors stay private and map to a conflict', async () 
   assert.doesNotMatch(text, /private employee data/);
 });
 
-test('Edit may preserve an unseen salary and returns no salary in its response', async () => {
+test('Edit may preserve an unseen salary but cannot change it without View Job History', async () => {
   let update;
   const response = await handleUpdateHistoryRequest(request({ jobCode: 'pr2', departmentCode: 'it', effectiveDate: '2026-02-01' }),
     '00001', 'PR1', '2026-01-01', dependencies({
@@ -120,19 +120,18 @@ test('Edit may preserve an unseen salary and returns no salary in its response',
   }, 'user']);
   assert.deepEqual(await response.json(), { saved: true });
 
-  let salaryWrites = 0;
-  const unauthorizedSalary = await handleUpdateHistoryRequest(request(input), '00001', 'PR1', '2026-01-01',
-    dependencies({
-      getActor: async () => actor('user', ['edit_job_history']),
-      updateHistory: async () => { salaryWrites += 1; return true; },
-    }));
-  assert.equal(unauthorizedSalary.status, 403);
-  assert.equal(salaryWrites, 0);
-
+  let parentChecks = 0;
   let writes = 0;
   const forged = await handleUpdateHistoryRequest(request({ ...input, salary: '50000' }), '00001', 'PR1', '2026-01-01',
-    dependencies({ getActor: async () => actor('user', ['view_job_history']), updateHistory: async () => { writes += 1; return true; } }));
+    dependencies({
+      getActor: async () => actor('user', ['edit_job_history']),
+      isEmployeeActive: async () => { parentChecks += 1; return true; },
+      isJobActive: async () => { parentChecks += 1; return true; },
+      isDepartmentActive: async () => { parentChecks += 1; return true; },
+      updateHistory: async () => { writes += 1; return true; },
+    }));
   assert.equal(forged.status, 403);
+  assert.equal(parentChecks, 0);
   assert.equal(writes, 0);
 });
 
@@ -175,16 +174,45 @@ test('History and salary are not read without View Job History', async () => {
   assert.equal(dataReads, 0);
 });
 
+test('Edit-only page loads without history data while View alone cannot edit', async () => {
+  let historyReads = 0;
+  const editOnly = await loadJobHistoryEditPage('00001', 'PR1', '2026-01-01', dependencies({
+    getActor: async () => actor('user', ['edit_job_history']),
+    getHistoryForEdit: async () => { historyReads += 1; return null; },
+  }));
+  assert.equal(editOnly.kind, 'ok');
+  assert.equal('history' in editOnly.data, false);
+  assert.equal(editOnly.data.canViewSalary, false);
+  assert.deepEqual(editOnly.data.historyKey, { jobCode: 'PR1', effectiveDate: '2026-01-01' });
+  assert.equal(historyReads, 0);
+
+  const viewOnly = await loadJobHistoryEditPage('00001', 'PR1', '2026-01-01', dependencies({
+    getActor: async () => actor('user', ['view_job_history']),
+    getHistoryForEdit: async () => { throw new Error('must not read'); },
+  }));
+  assert.equal(viewOnly.kind, 'forbidden');
+
+  const unauthenticated = await loadJobHistoryEditPage('00001', 'PR1', '2026-01-01', dependencies({
+    getActor: async () => null,
+    getEmployee: async () => { throw new Error('must not read'); },
+    getHistoryForEdit: async () => { throw new Error('must not read'); },
+  }));
+  assert.equal(unauthenticated.kind, 'unauthenticated');
+
+  const permitted = await loadJobHistoryEditPage('00001', 'PR1', '2026-01-01', dependencies({
+    getHistoryForEdit: async () => ({ jobCode: 'PR1', departmentCode: 'IT', effectiveDate: '2026-01-01', salary: '50000.00' }),
+  }));
+  assert.equal(permitted.kind, 'ok');
+  assert.equal(permitted.data.canViewSalary, true);
+});
+
 test('Current position marker follows the effective-date view, including legacy null departments', async () => {
   const record = {
     jobCode: 'PR1', jobDescription: 'Programmer', departmentCode: null,
     departmentName: null, effectiveDate: '2026-01-01', isCurrent: false, salary: '50000.00',
   };
   const result = await loadJobHistoryPage('00001', dependencies({
-    listHistory: async (_employeeNo, _role, includeSalary) => {
-      assert.equal(includeSalary, true);
-      return [record];
-    },
+    listHistory: async () => [record],
     getCurrentPosition: async () => ({
       jobCode: 'PR1', jobDescription: 'Programmer', departmentCode: null,
       departmentName: null, effectiveDate: '2026-01-01',
@@ -231,22 +259,36 @@ async function mockJobHistoryServer({ role = 'user', rights = ['view_job_history
   return { state, deps: jobHistoryDependencies() };
 }
 
-test('Server edit query omits salary unless the current actor has View Job History', async () => {
-  const user = await mockJobHistoryServer({ role: 'user', rights: ['edit_job_history'] });
-  user.state.singleRows.jobhistory_active = { jobcode: 'PR1', deptcode: 'IT', effdate: '2026-01-01', salary: '60000.00' };
-  const hidden = await user.deps.getHistoryForEdit('00001', 'PR1', '2026-01-01', 'user', false);
-  assert.equal(hidden.salary, undefined);
-  assert.equal(user.state.calls[0].table, 'jobhistory_active');
-  assert.doesNotMatch(user.state.calls[0].columns, /salary/);
+test('Server edit query refuses direct calls without both Edit and View Job History', async () => {
+  for (const rights of [['edit_job_history'], ['view_job_history']]) {
+    const denied = await mockJobHistoryServer({ role: 'user', rights });
+    await assert.rejects(denied.deps.getHistoryForEdit('00001', 'PR1', '2026-01-01'), /Human Resources access is unavailable/);
+    assert.equal(denied.state.calls.length, 0);
+  }
 
-  const permitted = await mockJobHistoryServer({ role: 'user', rights: ['view_job_history'] });
+  const permitted = await mockJobHistoryServer({ role: 'user', rights: ['edit_job_history', 'view_job_history'] });
   permitted.state.singleRows.jobhistory_active = { jobcode: 'PR1', deptcode: 'IT', effdate: '2026-01-01', salary: '50000.00' };
-  const visible = await permitted.deps.getHistoryForEdit('00001', 'PR1', '2026-01-01', 'user', true);
+  const visible = await permitted.deps.getHistoryForEdit('00001', 'PR1', '2026-01-01');
   assert.equal(visible.salary, '50000.00');
   assert.match(permitted.state.calls[0].columns, /salary/);
 });
 
+test('Server history list refuses direct calls without View Job History and derives salary columns itself', async () => {
+  const denied = await mockJobHistoryServer({ role: 'user', rights: ['add_job_history'] });
+  await assert.rejects(denied.deps.listHistory('00001'), /Human Resources access is unavailable/);
+  assert.equal(denied.state.calls.length, 0);
+
+  const permitted = await mockJobHistoryServer({ role: 'user', rights: ['view_job_history'] });
+  await permitted.deps.listHistory('00001');
+  assert.equal(permitted.state.calls[0].table, 'jobhistory_active');
+  assert.match(permitted.state.calls[0].columns, /salary/);
+});
+
 test('Current-position view rows with no eligible assignment map to no current position', async () => {
+  const denied = await mockJobHistoryServer({ role: 'user', rights: ['add_job_history'] });
+  await assert.rejects(denied.deps.getCurrentPosition('00001'), /Human Resources access is unavailable/);
+  assert.equal(denied.state.calls.length, 0);
+
   const { state, deps } = await mockJobHistoryServer();
   state.singleRows.employee_current_job = { jobcode: null, deptcode: null, effdate: null };
   assert.equal(await deps.getCurrentPosition('00001'), null);
@@ -263,4 +305,5 @@ test('Page renders timeline salary and actions behind the corresponding rights',
   assert.match(timeline, /canDelete/);
   assert.match(form, /\(!isEdit \|\| canViewHistory\)/);
   assert.match(form, /Salary is not displayed without View Job History/);
+  assert.match(form, /historyKey\?\.jobCode/);
 });
