@@ -26,6 +26,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const canViewDetails = rights.includes('view_sale_detail');
   const canAddDetails = rights.includes('add_sale_detail');
   const canOpenDetails = canViewDetails || canAddDetails;
+  const canManagePayments = isManager;
   const notice = params.notice === 'created' ? 'Sale created. Its transaction number is shown in the list.' : null;
 
   return (
@@ -78,7 +79,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               </p>
             ) : (
               <div className="mt-5 overflow-x-auto rounded-md border border-line">
-                <table className={`w-full ${canOpenDetails ? 'min-w-[56rem]' : 'min-w-[48rem]'} border-collapse text-left text-sm`}>
+                <table className={`w-full ${canManagePayments ? 'min-w-[64rem]' : canOpenDetails ? 'min-w-[56rem]' : 'min-w-[48rem]'} border-collapse text-left text-sm`}>
                   <caption className="sr-only">Sales transactions and calculated totals</caption>
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                     <tr>
@@ -88,6 +89,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       <th scope="col" className="px-4 py-3">Salesperson</th>
                       <th scope="col" className="px-4 py-3">Total</th>
                       {canOpenDetails && <th scope="col" className="px-4 py-3">Sale Detail</th>}
+                      {canManagePayments && <th scope="col" className="px-4 py-3">Payments</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
                     </tr>
@@ -105,6 +107,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         {canOpenDetails && <td className="whitespace-nowrap px-4 py-3">
                           <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
                             className="font-medium text-teal underline">{canViewDetails ? 'View Details' : 'Add Details'}</Link>
+                        </td>}
+                        {canManagePayments && <td className="whitespace-nowrap px-4 py-3">
+                          <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
+                            className="font-medium text-teal underline">View Payments</Link>
                         </td>}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}

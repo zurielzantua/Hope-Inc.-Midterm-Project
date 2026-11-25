@@ -1,0 +1,151 @@
+import { checkRequestOrigin, isJsonRequest } from '@/lib/auth/request-origin';
+import type { ErpModule } from '@/lib/auth/erp-modules';
+import { isValidSalesDate, type SalesActor, type SalesRole } from '@/lib/sales';
+
+export type PaymentRow = {
+  receiptNo: string;
+  paymentDate: string | null;
+  amount: string | null;
+  recordStatus: 'active' | 'inactive';
+  stamp: string | null;
+};
+export type PaymentSale = {
+  transactionNo: string;
+  salesDate: string | null;
+  customerNo: string | null;
+  customerName: string | null;
+  salesTotal: string | null;
+  paymentsTotal: string | null;
+  balance: string | null;
+  recordStatus: 'active' | 'inactive';
+  stamp: string | null;
+};
+export type PaymentInput = { receiptNo: string; paymentDate: string; amount: string };
+export type PaymentAccess = { role: Extract<SalesRole, 'admin' | 'superadmin'>; modules: ErpModule[] };
+
+type Dependencies = {
+  appOrigin?: string;
+  getActor: () => Promise<SalesActor | null>;
+  getSale: (transactionNo: string) => Promise<PaymentSale | null>;
+  listPayments: (transactionNo: string) => Promise<PaymentRow[]>;
+  createPayment: (transactionNo: string, input: PaymentInput) => Promise<void>;
+};
+
+const TRANSACTION_NO = /^TR\d{6}$/;
+const RECEIPT_NO = /^OR\d{6}$/;
+const json = (status: number, body: Record<string, unknown>) => Response.json(body, {
+  status,
+  headers: { 'Cache-Control': 'private, no-store' },
+});
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function normalizePaymentAmount(value: unknown): string | null {
+  if (typeof value !== 'string' || value.trim().length > 11 || !/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return null;
+  const [rawWhole, fraction = ''] = value.trim().split('.');
+  const whole = rawWhole.replace(/^0+(?=\d)/, '');
+  if (whole.length > 8 || (whole === '0' && Number(fraction) === 0)) return null;
+  return `${whole}.${fraction.padEnd(2, '0')}`;
+}
+
+function normalizedTransactionNo(value: unknown) {
+  return typeof value === 'string' && TRANSACTION_NO.test(value.trim().toUpperCase())
+    ? value.trim().toUpperCase() : null;
+}
+
+function authorizedRole(actor: SalesActor | null): actor is SalesActor & { role: 'admin' | 'superadmin' } {
+  // The guide has no Payment-specific right, so the approved fallback is manager-only access.
+  return Boolean(actor && !actor.unavailable &&
+    (actor.role === 'admin' || actor.role === 'superadmin') &&
+    actor.modules.some(({ code }) => code === 'sales'));
+}
+
+function access(actor: SalesActor & { role: 'admin' | 'superadmin' }): PaymentAccess {
+  return { role: actor.role, modules: actor.modules };
+}
+
+function parsePayment(value: unknown): PaymentInput | null {
+  if (!isRecord(value) || Object.keys(value).length !== 3 ||
+      !Object.hasOwn(value, 'receiptNo') || !Object.hasOwn(value, 'paymentDate') || !Object.hasOwn(value, 'amount')) return null;
+  const receiptNo = typeof value.receiptNo === 'string' ? value.receiptNo.trim().toUpperCase() : '';
+  const amount = normalizePaymentAmount(value.amount);
+  if (!RECEIPT_NO.test(receiptNo) || !isValidSalesDate(value.paymentDate) || !amount) return null;
+  return { receiptNo, paymentDate: value.paymentDate, amount };
+}
+
+async function readBody(request: Request) {
+  try { return await request.json(); }
+  catch { return null; }
+}
+
+async function managerAccess(deps: Dependencies) {
+  let actor: SalesActor | null;
+  try { actor = await deps.getActor(); }
+  catch { return { response: json(503, { error: 'Payments are temporarily unavailable.' }) }; }
+  if (!actor) return { response: json(401, { error: 'Sign in to continue.' }) };
+  if (actor.unavailable) return { response: json(503, { error: 'Payments are temporarily unavailable.' }) };
+  if (!authorizedRole(actor)) return { response: json(403, { error: 'Payments are available only to Admins and Superadmins with Sales access.' }) };
+  return { access: access(actor) };
+}
+
+export type PaymentsPageResult =
+  | { kind: 'ok'; access: PaymentAccess; sale: PaymentSale; payments: PaymentRow[] }
+  | { kind: 'unauthenticated' | 'forbidden' | 'not_found' | 'unavailable' };
+
+export async function loadPaymentsPage(transactionNoValue: unknown, deps: Dependencies): Promise<PaymentsPageResult> {
+  let actor: SalesActor | null;
+  try { actor = await deps.getActor(); }
+  catch { return { kind: 'unavailable' }; }
+  if (!actor) return { kind: 'unauthenticated' };
+  if (actor.unavailable) return { kind: 'unavailable' };
+  if (!authorizedRole(actor)) return { kind: 'forbidden' };
+  const transactionNo = normalizedTransactionNo(transactionNoValue);
+  if (!transactionNo) return { kind: 'not_found' };
+  try {
+    const sale = await deps.getSale(transactionNo);
+    if (!sale) return { kind: 'not_found' };
+    const payments = await deps.listPayments(transactionNo);
+    return { kind: 'ok', access: access(actor), sale, payments };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+export async function handleListPaymentsRequest(transactionNoValue: unknown, deps: Dependencies) {
+  const auth = await managerAccess(deps);
+  if ('response' in auth) return auth.response;
+  const transactionNo = normalizedTransactionNo(transactionNoValue);
+  if (!transactionNo) return json(404, { error: 'Sale not found.' });
+  try {
+    const sale = await deps.getSale(transactionNo);
+    if (!sale) return json(404, { error: 'Sale not found.' });
+    return json(200, { sale, payments: await deps.listPayments(transactionNo) });
+  } catch {
+    return json(503, { error: 'Payments are temporarily unavailable.' });
+  }
+}
+
+export async function handleCreatePaymentRequest(request: Request, transactionNoValue: unknown, deps: Dependencies) {
+  if (!checkRequestOrigin(request, deps.appOrigin).ok || !isJsonRequest(request)) {
+    return json(403, { error: 'Request not allowed.' });
+  }
+  const auth = await managerAccess(deps);
+  if ('response' in auth) return auth.response;
+  const transactionNo = normalizedTransactionNo(transactionNoValue);
+  if (!transactionNo) return json(404, { error: 'Sale not found.' });
+  const input = parsePayment(await readBody(request));
+  if (!input) return json(400, { error: 'Enter an OR number, a valid Payment Date, and a positive Amount.' });
+  try {
+    const sale = await deps.getSale(transactionNo);
+    if (!sale || sale.recordStatus === 'inactive') return json(404, { error: 'Choose an active Sale.' });
+    if (!sale.salesTotal || !sale.balance) return json(409, { error: 'Payment cannot be recorded while the Sale total or balance is unavailable.' });
+    await deps.createPayment(transactionNo, input);
+    return json(201, { saved: true });
+  } catch (error) {
+    if (isRecord(error) && error.code === '23505') return json(409, { error: 'That official receipt number is already in use.' });
+    if (isRecord(error) && (error.code === '23503' || error.code === '23514')) return json(409, { error: 'The Sale is no longer available for payment.' });
+    return json(503, { error: 'Payment could not be saved. Try again or contact an administrator.' });
+  }
+}

@@ -40,10 +40,13 @@ export default async function SalesDetailsPage({ params }: DetailsPageProps) {
             <p className="mt-2 text-sm text-muted">Sales Date: {sale.salesDate || '—'}</p>
             {sale.recordStatus === 'inactive' && <p className="mt-1 text-sm text-muted">This Sale is inactive. Its line items cannot be changed.</p>}
           </div>
-          <div className="rounded-md bg-cloud px-4 py-3 text-right">
+          <div className="flex flex-wrap items-center gap-3">
+            {manager && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`} className="button-secondary">Payments</Link>}
+            <div className="rounded-md bg-cloud px-4 py-3 text-right">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Sale Total</p>
             <p className="mt-1 font-semibold text-navy">{sale.totalAmount ?? 'Price unavailable'}</p>
             {sale.unpricedLineCount > 0 && <p className="mt-1 text-xs text-muted">{sale.unpricedLineCount} active line(s) have no eligible price.</p>}
+            </div>
           </div>
         </header>
 
