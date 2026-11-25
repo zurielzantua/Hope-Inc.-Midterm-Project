@@ -1,0 +1,156 @@
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { employeeListDependencies } from '@/lib/employee-list-server';
+import { loadEmployeeList } from '@/lib/employee-list';
+import { ErpShell } from '../../../erp-shell';
+import { HrSectionNavigation } from '../hr-section-navigation';
+
+export const dynamic = 'force-dynamic';
+
+type EmployeePageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+function ErrorPage({ message }: { message: string }) {
+  return (
+    <main className="min-h-screen bg-cloud px-4 py-5 text-ink sm:px-6 lg:px-8">
+      <section role="alert" className="mx-auto max-w-3xl rounded-md border border-error/30 bg-surface p-5 shadow-soft">
+        <h1 className="font-display text-xl font-bold text-navy">Human Resources is unavailable</h1>
+        <p className="mt-2 text-sm text-muted">{message}</p>
+        <Link href="/" className="mt-4 inline-flex font-semibold text-teal underline">Return to sign in</Link>
+      </section>
+    </main>
+  );
+}
+
+export default async function EmployeePage({ searchParams }: EmployeePageProps) {
+  const params = await searchParams;
+  const result = await loadEmployeeList({
+    search: params.q,
+    recordStatus: params.recordStatus,
+    employmentStatus: params.employmentStatus,
+  }, employeeListDependencies());
+  if (result.kind === 'unauthenticated') redirect('/');
+  if (result.kind === 'forbidden') notFound();
+  if (!('access' in result) || !result.access) {
+    return <ErrorPage message="Your Human Resources access could not be verified. Refresh or sign in again." />;
+  }
+
+  const { role, modules, canViewBirthDate, canViewJobHistory } = result.access;
+  const isManager = role === 'admin' || role === 'superadmin';
+
+  return (
+    <ErpShell role={role} modules={modules} currentPath="/erp/modules/human-resources" moduleLinksUnavailable={result.kind === 'unavailable'}>
+      <header className="rounded-md bg-navy px-5 py-4 text-white">
+        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
+        <p className="text-xs text-white/70">ERP · HUMAN RESOURCES</p>
+      </header>
+
+      <HrSectionNavigation current="employees" />
+
+      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
+        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
+        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Employees</h1>
+        <p className="mt-2 text-sm text-muted">Search employees and distinguish current employment from record status.</p>
+
+        {!canViewJobHistory && (
+          <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">
+            Current Job and Department are hidden because View Job History is not assigned.
+          </p>
+        )}
+
+        {result.kind === 'unavailable' ? (
+          <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">
+            Employee records could not be loaded. Refresh the page or contact an administrator.
+          </p>
+        ) : result.kind === 'invalid' ? (
+          <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{result.message}</p>
+        ) : (
+          <>
+            <form action="/erp/modules/human-resources/employees" method="get"
+              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-end">
+              <div>
+                <label htmlFor="employee-search" className="mb-1 block text-sm font-medium text-ink">Search employees</label>
+                <input id="employee-search" name="q" type="search" maxLength={100}
+                  defaultValue={result.filters.search} placeholder="Employee No., first name or last name" className="form-input" />
+              </div>
+              {isManager && (
+                <div>
+                  <label htmlFor="employee-record-status" className="mb-1 block text-sm font-medium text-ink">Record Status</label>
+                  <select id="employee-record-status" name="recordStatus" defaultValue={result.filters.recordStatus} className="form-input">
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="all">All</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <label htmlFor="employee-employment-status" className="mb-1 block text-sm font-medium text-ink">Employment</label>
+                <select id="employee-employment-status" name="employmentStatus" defaultValue={result.filters.employmentStatus} className="form-input">
+                  <option value="all">All</option>
+                  <option value="employed">Employed</option>
+                  <option value="separated">Separated</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-3">
+                <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">
+                  Search
+                </button>
+                <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                  Clear
+                </Link>
+              </div>
+            </form>
+
+            {result.employees.length === 0 ? (
+              <p className="mt-5 rounded-md border border-line bg-surface px-4 py-5 text-sm text-muted">
+                {result.filters.search ? 'No employees match this search.' : 'No employees to display.'}
+              </p>
+            ) : (
+              <div className="mt-5 overflow-x-auto rounded-md border border-line">
+                <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
+                  <caption className="sr-only">Employee records</caption>
+                  <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">Employee No.</th>
+                      <th scope="col" className="px-4 py-3">Name</th>
+                      <th scope="col" className="px-4 py-3">Gender</th>
+                      {canViewBirthDate && <th scope="col" className="px-4 py-3">Birth Date</th>}
+                      <th scope="col" className="px-4 py-3">Hire Date</th>
+                      <th scope="col" className="px-4 py-3">Separation Date</th>
+                      <th scope="col" className="px-4 py-3">Employment</th>
+                      {canViewJobHistory && <th scope="col" className="px-4 py-3">Current Job / Department</th>}
+                      {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
+                      {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.employees.map((employee) => (
+                      <tr key={employee.employeeNo}
+                        className={`border-t border-line ${employee.recordStatus === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
+                        <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{employee.employeeNo}</th>
+                        <td className="px-4 py-3">{[employee.firstName, employee.lastName].filter(Boolean).join(' ') || '—'}</td>
+                        <td className="px-4 py-3">{employee.gender || '—'}</td>
+                        {canViewBirthDate && <td className="whitespace-nowrap px-4 py-3">{employee.birthDate || '—'}</td>}
+                        <td className="whitespace-nowrap px-4 py-3">{employee.hireDate || '—'}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{employee.separationDate || '—'}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{employee.employmentStatus === 'separated' ? 'Separated' : 'Employed'}</td>
+                        {canViewJobHistory && (
+                          <td className="px-4 py-3">
+                            {employee.currentJobCode
+                              ? `${employee.currentJobCode}${employee.currentJobDescription ? ` · ${employee.currentJobDescription}` : ''}${employee.currentDepartmentName ? ` · ${employee.currentDepartmentName}` : ''}`
+                              : 'No current history'}
+                          </td>
+                        )}
+                        {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
+                        {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </ErpShell>
+  );
+}
