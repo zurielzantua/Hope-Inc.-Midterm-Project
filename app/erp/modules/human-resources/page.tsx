@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { departmentListDependencies } from '@/lib/department-list-server';
 import { loadDepartmentList } from '@/lib/department-list';
 import { ErpShell } from '../../erp-shell';
+import { HrSectionNavigation } from './hr-section-navigation';
 import { DepartmentStatusAction } from './department-status-action';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +52,8 @@ export default async function HumanResourcesPage({ searchParams }: DepartmentPag
         <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
         <p className="text-xs text-white/70">ERP · HUMAN RESOURCES</p>
       </header>
+
+      <HrSectionNavigation current="departments" />
 
       <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
