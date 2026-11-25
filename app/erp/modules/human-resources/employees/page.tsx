@@ -23,6 +23,7 @@ function ErrorPage({ message }: { message: string }) {
 
 export default async function EmployeePage({ searchParams }: EmployeePageProps) {
   const params = await searchParams;
+  const notice = params.notice === 'created' || params.notice === 'updated' ? params.notice : null;
   const result = await loadEmployeeList({
     search: params.q,
     recordStatus: params.recordStatus,
@@ -34,8 +35,10 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
     return <ErrorPage message="Your Human Resources access could not be verified. Refresh or sign in again." />;
   }
 
-  const { role, modules, canViewBirthDate, canViewJobHistory } = result.access;
+  const { role, modules, rights, canViewBirthDate, canViewJobHistory } = result.access;
   const isManager = role === 'admin' || role === 'superadmin';
+  const canAddEmployee = rights.includes('add_employee');
+  const canEditEmployee = rights.includes('edit_employee');
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/human-resources" moduleLinksUnavailable={result.kind === 'unavailable'}>
@@ -48,8 +51,17 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
 
       <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Employees</h1>
-        <p className="mt-2 text-sm text-muted">Search employees and distinguish current employment from record status.</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Employees</h1>
+            <p className="mt-2 text-sm text-muted">Search employees and distinguish current employment from record status.</p>
+          </div>
+          {canAddEmployee && <Link href="/erp/modules/human-resources/employees/new" className="button-primary">Add Employee</Link>}
+        </div>
+
+        {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">
+          Employee {notice} successfully.
+        </p>}
 
         {!canViewJobHistory && (
           <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">
@@ -120,6 +132,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                       {canViewJobHistory && <th scope="col" className="px-4 py-3">Current Job / Department</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
+                      {canEditEmployee && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -142,6 +155,9 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         )}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
+                        {canEditEmployee && <td className="px-4 py-3"><Link
+                          href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
+                          className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link></td>}
                       </tr>
                     ))}
                   </tbody>
