@@ -18,7 +18,9 @@ function Unavailable() {
 
 export default async function ReportPage({ params, searchParams }: ReportPageProps) {
   const [{ reportCode }, query] = await Promise.all([params, searchParams]);
-  const result = await loadReportPage(reportCode, query.employee, reportDependencies());
+  const result = await loadReportPage(reportCode, {
+    employee: query.employee, from: query.from, to: query.to, topN: query.topN,
+  }, reportDependencies());
   if (result.kind === 'unauthenticated') redirect('/');
   if (result.kind === 'forbidden' || result.kind === 'not_found') notFound();
   if (result.kind === 'unavailable') return <Unavailable />;
@@ -49,6 +51,33 @@ export default async function ReportPage({ params, searchParams }: ReportPagePro
               <button type="submit" className="button-primary">View Report</button>
             </form>
           )}
+        </section>
+      </ErpShell>
+    );
+  }
+  if (result.kind === 'select_filters') {
+    return (
+      <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/modules/reports">
+        <Link href="/erp/modules/reports" className="text-sm font-medium text-teal underline">← Reports</Link>
+        <section className="mt-4 rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal">Reports</p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-navy">{result.title}</h1>
+          <form action={`/erp/modules/reports/${reportCode}`} method="get" className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-3 sm:items-end">
+            <div>
+              <label htmlFor="report-from" className="mb-1 block text-sm font-medium text-ink">From *</label>
+              <input id="report-from" name="from" type="date" required defaultValue={result.filters.from} className="form-input" />
+            </div>
+            <div>
+              <label htmlFor="report-to" className="mb-1 block text-sm font-medium text-ink">To *</label>
+              <input id="report-to" name="to" type="date" required defaultValue={result.filters.to} className="form-input" />
+            </div>
+            <div>
+              <label htmlFor="report-top-n" className="mb-1 block text-sm font-medium text-ink">Top N (1–100) *</label>
+              <input id="report-top-n" name="topN" type="number" min={1} max={100} step={1} required
+                defaultValue={result.filters.topN} className="form-input" />
+            </div>
+            <button type="submit" className="button-primary sm:col-span-3">Run Report</button>
+          </form>
         </section>
       </ErpShell>
     );

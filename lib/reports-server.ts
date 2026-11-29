@@ -19,6 +19,9 @@ const reportRight: Record<ReportCode, string> = {
   'active-employees': 'active_employees',
   'all-employees': 'all_employees',
   'employee-job-history': 'employee_job_history',
+  'top-customers': 'top_customers',
+  'top-products': 'top_products',
+  'top-sales': 'top_sales',
 };
 
 async function requireReportAccess(report: ReportCode) {
@@ -151,6 +154,54 @@ export function reportDependencies() {
           effectiveDate, jobCode, jobDescription, departmentCode, departmentName, salary, recordStatus, stamp,
         })),
       };
+    },
+    async listTopCustomers(filters: { from: string; to: string; topN: number }): Promise<ReportRow[]> {
+      await requireReportAccess('top-customers');
+      // DBA-03 RPC contract: date range/top N in, fully priced active Sales ranked, decimal totals returned as text.
+      const { data, error } = await adminClient().rpc('report_top_customers', {
+        p_from: filters.from, p_to: filters.to, p_top_n: filters.topN,
+      });
+      if (error || !Array.isArray(data)) throw error ?? new Error('Top Customers report is unavailable');
+      return data.map((value: unknown) => {
+        const row = record(value);
+        if (typeof row.custno !== 'string' || (row.custname !== null && typeof row.custname !== 'string') ||
+            typeof row.sales_total !== 'string' || !/^\d+\.\d{2}$/.test(row.sales_total)) throw new Error('Invalid Top Customers row');
+        return { customerNo: row.custno, customerName: nullable(row.custname), salesTotal: row.sales_total };
+      });
+    },
+    async listTopProducts(filters: { from: string; to: string; topN: number }): Promise<ReportRow[]> {
+      await requireReportAccess('top-products');
+      // DBA-03 RPC contract: rank complete active Sales only; return exact decimal quantity and money text.
+      const { data, error } = await adminClient().rpc('report_top_products', {
+        p_from: filters.from, p_to: filters.to, p_top_n: filters.topN,
+      });
+      if (error || !Array.isArray(data)) throw error ?? new Error('Top Products report is unavailable');
+      return data.map((value: unknown) => {
+        const row = record(value);
+        if (typeof row.prodcode !== 'string' || (row.description !== null && typeof row.description !== 'string') ||
+            typeof row.total_quantity !== 'string' || !/^\d+\.\d{2}$/.test(row.total_quantity) ||
+            typeof row.sales_total !== 'string' || !/^\d+\.\d{2}$/.test(row.sales_total)) throw new Error('Invalid Top Products row');
+        return { productCode: row.prodcode, description: nullable(row.description), totalQuantity: row.total_quantity, salesTotal: row.sales_total };
+      });
+    },
+    async listTopSales(filters: { from: string; to: string; topN: number }): Promise<ReportRow[]> {
+      await requireReportAccess('top-sales');
+      // DBA-03 RPC contract: return complete active Sales within the date range, ranked by exact text totals.
+      const { data, error } = await adminClient().rpc('report_top_sales', {
+        p_from: filters.from, p_to: filters.to, p_top_n: filters.topN,
+      });
+      if (error || !Array.isArray(data)) throw error ?? new Error('Top Sales report is unavailable');
+      return data.map((value: unknown) => {
+        const row = record(value);
+        if (typeof row.transno !== 'string' || typeof row.salesdate !== 'string' ||
+            (row.custno !== null && typeof row.custno !== 'string') ||
+            (row.custname !== null && typeof row.custname !== 'string') ||
+            typeof row.sales_total !== 'string' || !/^\d+\.\d{2}$/.test(row.sales_total)) throw new Error('Invalid Top Sales row');
+        return {
+          transactionNo: row.transno, salesDate: row.salesdate,
+          customerNo: nullable(row.custno), customerName: nullable(row.custname), salesTotal: row.sales_total,
+        };
+      });
     },
   };
 }

@@ -5,6 +5,9 @@ export const REPORTS = [
   { code: 'active-employees', right: 'active_employees', title: 'Active Employees', description: 'Employees who have not separated.' },
   { code: 'all-employees', right: 'all_employees', title: 'All Employees', description: 'Employees, including separated staff.' },
   { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', description: 'Chronological Job and Department assignments with authorized salary data.' },
+  { code: 'top-customers', right: 'top_customers', title: 'Top Customers', description: 'Customers ranked by Sales in a date range.' },
+  { code: 'top-products', right: 'top_products', title: 'Top Products', description: 'Products ranked by quantity and Sales amount.' },
+  { code: 'top-sales', right: 'top_sales', title: 'Top Sales', description: 'Largest complete Sales in a date range.' },
 ] as const;
 
 export type ReportCode = typeof REPORTS[number]['code'];
@@ -13,6 +16,8 @@ export type ReportRow = Record<string, string | null>;
 export type ReportEmployeeOption = { employeeNo: string; name: string };
 export type ReportAccess = { role: 'user' | 'admin' | 'superadmin'; modules: ErpModule[]; rights: string[] };
 export type ReportData = { code: ReportCode; title: string; columns: ReportColumn[]; rows: ReportRow[]; subtitle?: string };
+export type TopReportFilters = { from: string; to: string; topN: number };
+export type ReportQuery = { employee?: unknown; from?: unknown; to?: unknown; topN?: unknown };
 
 type ReportEmployeeHistory = {
   employeeNo: string;
@@ -35,6 +40,9 @@ type Dependencies = {
   listEmployees: (report: 'active-employees' | 'all-employees') => Promise<ReportRow[]>;
   listHistoryEmployees: () => Promise<ReportEmployeeOption[]>;
   getEmployeeHistory: (employeeNo: string) => Promise<ReportEmployeeHistory | null>;
+  listTopCustomers: (filters: TopReportFilters) => Promise<ReportRow[]>;
+  listTopProducts: (filters: TopReportFilters) => Promise<ReportRow[]>;
+  listTopSales: (filters: TopReportFilters) => Promise<ReportRow[]>;
 };
 
 type ReportDefinition = typeof REPORTS[number];
@@ -46,6 +54,7 @@ export type ReportIndexResult =
 export type ReportPageResult =
   | { kind: 'ok'; access: ReportAccess; report: ReportData }
   | { kind: 'select_employee'; access: ReportAccess; title: string; employees: ReportEmployeeOption[] }
+  | { kind: 'select_filters'; access: ReportAccess; title: string; filters: { from: string; to: string; topN: string } }
   | { kind: 'invalid'; message: string }
   | { kind: 'unauthenticated' | 'forbidden' | 'not_found' | 'unavailable' };
 
@@ -83,6 +92,18 @@ function employeeColumns(manager: boolean, includeSeparation: boolean): ReportCo
   ];
 }
 
+function isValidReportDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day <= [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+function reportFilter(value: unknown) {
+  return value === undefined ? '' : typeof value === 'string' ? value.trim() : null;
+}
+
 export async function loadReportIndex(deps: Dependencies): Promise<ReportIndexResult> {
   let actor: Awaited<ReturnType<Dependencies['getActor']>>;
   try { actor = await deps.getActor(); }
@@ -94,7 +115,7 @@ export async function loadReportIndex(deps: Dependencies): Promise<ReportIndexRe
   return { kind: 'ok', access, reports: REPORTS.filter((report) => canOpenReport(access, report)) };
 }
 
-export async function loadReportPage(reportCode: unknown, employeeNoValue: unknown, deps: Dependencies): Promise<ReportPageResult> {
+export async function loadReportPage(reportCode: unknown, params: ReportQuery, deps: Dependencies): Promise<ReportPageResult> {
   let actor: Awaited<ReturnType<Dependencies['getActor']>>;
   try { actor = await deps.getActor(); }
   catch { return { kind: 'unavailable' }; }
@@ -108,6 +129,34 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
   const { definition } = selected;
 
   try {
+    if (definition.code === 'top-customers' || definition.code === 'top-products' || definition.code === 'top-sales') {
+      const from = reportFilter(params.from);
+      const to = reportFilter(params.to);
+      const topNValue = reportFilter(params.topN);
+      if (from === null || to === null || topNValue === null) return { kind: 'invalid', message: 'Enter one From date, To date, and Top N value.' };
+      if (topNValue && !/^\d{1,3}$/.test(topNValue)) return { kind: 'invalid', message: 'Top N must be an integer from 1 to 100.' };
+      const topN = topNValue ? Number(topNValue) : 10;
+      if (!Number.isSafeInteger(topN) || topN < 1 || topN > 100) return { kind: 'invalid', message: 'Top N must be an integer from 1 to 100.' };
+      if (!from || !to) return { kind: 'select_filters', access, title: definition.title, filters: { from, to, topN: String(topN) } };
+      if (!isValidReportDate(from) || !isValidReportDate(to) || from > to) return { kind: 'invalid', message: 'Choose a valid From/To date range.' };
+      const filters = { from, to, topN };
+      const rows = definition.code === 'top-customers' ? await deps.listTopCustomers(filters)
+        : definition.code === 'top-products' ? await deps.listTopProducts(filters)
+        : await deps.listTopSales(filters);
+      const columns = definition.code === 'top-customers'
+        ? [{ key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'salesTotal', label: 'Sales Total' }]
+        : definition.code === 'top-products'
+          ? [{ key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Product' }, { key: 'totalQuantity', label: 'Quantity Sold' }, { key: 'salesTotal', label: 'Sales Amount' }]
+          : [{ key: 'transactionNo', label: 'Transaction No.' }, { key: 'salesDate', label: 'Sales Date' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'salesTotal', label: 'Sales Total' }];
+      return { kind: 'ok', access, report: {
+        code: definition.code,
+        title: definition.title,
+        subtitle: `${from} to ${to} · Top ${topN} · Sales with unavailable totals are excluded.`,
+        columns,
+        rows,
+      } };
+    }
+
     if (definition.code === 'product-master-list') {
       return { kind: 'ok', access, report: {
         code: definition.code,
@@ -129,6 +178,7 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
       } };
     }
 
+    const employeeNoValue = params.employee;
     if (employeeNoValue === undefined || employeeNoValue === '') {
       return { kind: 'select_employee', access, title: definition.title, employees: await deps.listHistoryEmployees() };
     }
@@ -175,15 +225,19 @@ export async function handleReportRequest(request: Request, reportCode: unknown,
   let params: URLSearchParams;
   try { params = new URL(request.url).searchParams; }
   catch { return json(400, { error: 'Choose a valid report.' }); }
-  const employeeValues = params.getAll('employee');
-  const employee = employeeValues.length === 0 ? undefined : employeeValues.length === 1 ? employeeValues[0] : employeeValues;
-  const result = await loadReportPage(reportCode, employee, deps);
+  const query: ReportQuery = {};
+  for (const key of ['employee', 'from', 'to', 'topN'] as const) {
+    const values = params.getAll(key);
+    if (values.length) query[key] = values.length === 1 ? values[0] : values;
+  }
+  const result = await loadReportPage(reportCode, query, deps);
   if (result.kind === 'unauthenticated') return json(401, { error: 'Sign in to continue.' });
   if (result.kind === 'forbidden') return json(403, { error: 'You do not have permission to view this report.' });
   if (result.kind === 'not_found') return json(404, { error: 'Report or selected Employee not found.' });
   if (result.kind === 'invalid') return json(400, { error: result.message });
   if (result.kind === 'unavailable') return json(503, { error: 'Report data is temporarily unavailable.' });
   if (result.kind === 'select_employee') return json(400, { error: 'Select an Employee before requesting this report.' });
+  if (result.kind === 'select_filters') return json(400, { error: 'Enter From, To and Top N before requesting this report.' });
   if (result.kind !== 'ok') return json(503, { error: 'Report data is temporarily unavailable.' });
   return json(200, result.report);
 }
