@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { canAccessSystemSettings } from '@/lib/auth/erp-modules';
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
@@ -19,6 +20,7 @@ export default async function SystemSettingsPage() {
       <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
         <h1 className="font-display text-2xl font-bold text-navy">System Settings</h1>
         <p className="mt-2 text-sm text-muted">This page is restricted to Superadmins. Configuration controls are outside DEV-08.</p>
+        <Link href="/erp/settings/audit-log" className="mt-5 inline-flex button-primary">Open Audit Log</Link>
       </section>
     </ErpShell>
   );

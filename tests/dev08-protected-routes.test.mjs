@@ -13,11 +13,13 @@ const navigation = uri(`
 `);
 const permissionServer = uri('export const loadCurrentErpModules = async () => globalThis.__dev08RouteAccess;');
 const shell = uri('export const ErpShell = () => null;');
+const link = uri('export default function Link(props) { return props.children ?? null; }');
 const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx;');
 
 async function importPage(path, shellImport) {
   const source = (await readFile(new URL(path, import.meta.url), 'utf8'))
     .replace("from 'next/navigation'", `from '${navigation}'`)
+    .replace("from 'next/link'", `from '${link}'`)
     .replace("from '@/lib/auth/erp-modules-server'", `from '${permissionServer}'`)
     .replace("from '@/lib/auth/erp-modules'", `from '${uri(compile(await readFile(new URL('../lib/auth/erp-modules.ts', import.meta.url), 'utf8')))}'`)
     .replace(`from '${shellImport}'`, `from '${shell}'`);
