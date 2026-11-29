@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
 import { loadSalesList } from '@/lib/sales';
 import { salesDependencies } from '@/lib/sales-server';
+import { SaleStatusAction } from './sale-status-action';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,11 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const canAddDetails = rights.includes('add_sale_detail');
   const canOpenDetails = canViewDetails || canAddDetails;
   const canManagePayments = isManager;
-  const notice = params.notice === 'created' ? 'Sale created. Its transaction number is shown in the list.' : null;
+  const canDeleteSale = rights.includes('delete_sale');
+  const canChangeSaleStatus = canDeleteSale || isManager;
+  const notice = params.notice === 'created' ? 'Sale created. Its transaction number is shown in the list.'
+    : params.notice === 'deleted' ? 'Sale moved to Inactive.'
+    : params.notice === 'restored' ? 'Sale restored.' : null;
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/sales">
@@ -79,7 +84,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               </p>
             ) : (
               <div className="mt-5 overflow-x-auto rounded-md border border-line">
-                <table className={`w-full ${canManagePayments ? 'min-w-[64rem]' : canOpenDetails ? 'min-w-[56rem]' : 'min-w-[48rem]'} border-collapse text-left text-sm`}>
+                <table className={`w-full ${canChangeSaleStatus ? 'min-w-[72rem]' : canManagePayments ? 'min-w-[64rem]' : canOpenDetails ? 'min-w-[56rem]' : 'min-w-[48rem]'} border-collapse text-left text-sm`}>
                   <caption className="sr-only">Sales transactions and calculated totals</caption>
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                     <tr>
@@ -92,6 +97,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       {canManagePayments && <th scope="col" className="px-4 py-3">Payments</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
+                      {canChangeSaleStatus && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -114,6 +120,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         </td>}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
+                        {canChangeSaleStatus && <td className="whitespace-nowrap px-4 py-3">
+                          <SaleStatusAction transactionNo={sale.transactionNo} isDeleted={sale.recordStatus === 'inactive'}
+                            canDelete={canDeleteSale} canRestore={isManager} />
+                        </td>}
                       </tr>
                     ))}
                   </tbody>
