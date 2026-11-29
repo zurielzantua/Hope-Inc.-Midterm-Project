@@ -58,7 +58,7 @@ export function auditLogDependencies() {
     async listAuditLog(filters: AuditFilters) {
       await requireSuperadmin();
       // Do not select old_values/new_values; they can contain sensitive record fields.
-      let query = adminClient().from('audit_log')
+      let query = adminClient().from('audit_log_superadmin')
         .select('audit_id,table_name,action,record_key,action_by,action_at');
       if (filters.actor) query = query.eq('action_by', filters.actor);
       if (filters.action) query = query.eq('action', filters.action);

@@ -112,7 +112,7 @@ test('Audit adapter queries bounded safe fields with validated filters and deter
   assert.equal(result.rows.length, 50);
   assert.equal(result.hasNextPage, true);
   const query = state.calls[0];
-  assert.equal(query.table, 'audit_log');
+  assert.equal(query.table, 'audit_log_superadmin');
   assert.equal(query.columns, 'audit_id,table_name,action,record_key,action_by,action_at');
   assert.doesNotMatch(query.columns, /old_values|new_values/);
   assert.deepEqual(query.filters, [
