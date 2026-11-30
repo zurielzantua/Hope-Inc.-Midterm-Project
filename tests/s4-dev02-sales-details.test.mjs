@@ -87,6 +87,14 @@ test('line creation accepts only Product and Quantity and rejects missing effect
   assert.equal(unpriced.status, 409);
   assert.equal((await unpriced.json()).code, 'NO_EFFECTIVE_PRICE');
   assert.equal(writes.length, 1);
+
+  const priceChangedDuringWrite = await handleCreateSalesDetailRequest(
+    request({ productCode: 'PR0001', quantity: '1' }), 'TR000001', deps({
+      createDetail: async () => { throw { code: '23514', message: 'sale_detail_price_not_available' }; },
+    }),
+  );
+  assert.equal(priceChangedDuringWrite.status, 409);
+  assert.equal((await priceChangedDuringWrite.json()).code, 'NO_EFFECTIVE_PRICE');
 });
 
 test('create and edit enforce module/right checks, origin checks and active records', async () => {
@@ -118,6 +126,23 @@ test('create and edit enforce module/right checks, origin checks and active reco
   );
   assert.equal(update.status, 200);
   assert.deepEqual(updated, [['TR000001', 'PR0001', { productCode: 'PR0002', quantity: '2.00' }, 'user']]);
+
+  const quantityEdit = await handleUpdateSalesDetailRequest(
+    request({ productCode: 'PR0001', quantity: '3' }), 'TR000001', 'PR0001', deps({
+      getPriceAsOf: async () => null,
+      updateDetail: async () => true,
+    }),
+  );
+  assert.equal(quantityEdit.status, 200);
+
+  const unpricedProductChange = await handleUpdateSalesDetailRequest(
+    request({ productCode: 'PR0002', quantity: '2' }), 'TR000001', 'PR0001', deps({
+      getPriceAsOf: async () => null,
+      updateDetail: async () => { throw new Error('must not write without an effective price'); },
+    }),
+  );
+  assert.equal(unpricedProductChange.status, 409);
+  assert.equal((await unpricedProductChange.json()).code, 'NO_EFFECTIVE_PRICE');
   assert.equal((await handleUpdateSalesDetailRequest(
     new Request('https://hope.example.test/api/sales/TR000001/details/PR0001', {
       method: 'PATCH', headers: { origin: 'https://hope.example.test', 'content-type': 'application/json' },
@@ -141,7 +166,7 @@ test('list permission is independent and add-only access never fetches existing 
   assert.equal((await handleListSalesDetailsRequest(request(), 'TR000001', addOnly)).status, 403);
 });
 
-test('delete requires delete_sale_detail; restoration is manager-only and rechecks parent, Product and price', async () => {
+test('delete requires delete_sale_detail; restoration is manager-only and preserves or resolves price snapshots', async () => {
   const statusRequest = (isDeleted) => new Request('https://hope.example.test/api/sales/TR000001/details/PR0001/status', {
     method: 'PATCH', headers: { origin: 'https://hope.example.test', 'content-type': 'application/json' },
     body: JSON.stringify({ isDeleted }),
@@ -159,13 +184,19 @@ test('delete requires delete_sale_detail; restoration is manager-only and rechec
   assert.equal((await handleSalesDetailStatusRequest(statusRequest(false), 'TR000001', 'PR0001', deps({
     getActor: async () => actor('user', ['delete_sale_detail']),
   }))).status, 403);
-  const missingPrice = await handleSalesDetailStatusRequest(statusRequest(false), 'TR000001', 'PR0001', deps({
+  const restoredSnapshot = await handleSalesDetailStatusRequest(statusRequest(false), 'TR000001', 'PR0001', deps({
     getActor: async () => actor('admin', []), getPriceAsOf: async () => null,
     updateDetailStatus: async (...args) => { transitions.push(args); return true; },
   }));
-  assert.equal(missingPrice.status, 409);
-  assert.equal((await missingPrice.json()).code, 'NO_EFFECTIVE_PRICE');
-  assert.equal(transitions.length, 1);
+  assert.equal(restoredSnapshot.status, 200);
+  assert.deepEqual(transitions[1], ['TR000001', 'PR0001', false]);
+
+  const legacyUnpricedRestore = await handleSalesDetailStatusRequest(statusRequest(false), 'TR000001', 'PR0001', deps({
+    getActor: async () => actor('admin', []), getPriceAsOf: async () => null,
+    updateDetailStatus: async () => { throw { code: '23514', message: 'sale_detail_price_not_available' }; },
+  }));
+  assert.equal(legacyUnpricedRestore.status, 409);
+  assert.equal((await legacyUnpricedRestore.json()).code, 'NO_EFFECTIVE_PRICE');
 
   const restored = await handleSalesDetailStatusRequest(statusRequest(false), 'TR000001', 'PR0001', deps({
     getActor: async () => actor('admin', []),

@@ -86,6 +86,9 @@ function activeParentError(error: unknown) {
 function writeFailure(error: unknown) {
   if (isRecord(error) && error.code === '23505') return json(409, { error: 'That product already has a line on this Sale.' });
   if (activeParentError(error)) return json(409, { error: 'Sale Detail requires an active Sale and Product.' });
+  if (isRecord(error) && error.code === '23514' && error.message === 'sale_detail_price_not_available') {
+    return json(409, { code: 'NO_EFFECTIVE_PRICE', message: 'The selected Product has no active price effective on the Sales Date.' });
+  }
   if (isRecord(error) && (error.code === '23503' || error.code === '23514')) {
     return json(400, { error: 'Choose an active Product and enter a positive Quantity.' });
   }
@@ -230,7 +233,7 @@ export async function handleUpdateSalesDetailRequest(
       return json(404, { error: 'Sale is inactive or unavailable for editing.' });
     }
     if (!await deps.isProductActive(input.productCode)) return json(404, { error: 'Product is inactive or unavailable.' });
-    if (!await deps.getPriceAsOf(input.productCode, sale.salesDate)) {
+    if (input.productCode !== oldProductCode && !await deps.getPriceAsOf(input.productCode, sale.salesDate)) {
       return json(409, { code: 'NO_EFFECTIVE_PRICE', message: 'The selected Product has no active price effective on the Sales Date.' });
     }
     if (!await deps.updateDetail(transactionNo, oldProductCode, input, access.actor.role)) {
@@ -274,9 +277,6 @@ export async function handleSalesDetailStatusRequest(
     }
     if (!body.isDeleted && !await deps.isProductActive(productCode)) {
       return json(409, { error: 'Restore the Product before restoring this Detail line.' });
-    }
-    if (!body.isDeleted && !await deps.getPriceAsOf(productCode, sale.salesDate!)) {
-      return json(409, { code: 'NO_EFFECTIVE_PRICE', message: 'The Product has no active price effective on the Sales Date.' });
     }
     if (!await deps.updateDetailStatus(transactionNo, productCode, body.isDeleted)) {
       return json(404, { error: 'Sale Detail line not found or its status has changed.' });
