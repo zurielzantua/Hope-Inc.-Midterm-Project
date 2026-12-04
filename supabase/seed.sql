@@ -34,4 +34,41 @@ UPDATE public.product
    SET is_deleted = true
  WHERE prodcode = 'D5P004';
 
+-- S3-DBA-05: synthetic HR demonstration fixtures. These names, dates and
+-- salaries are fabricated examples and must never be replaced with production data.
+INSERT INTO public.department (deptcode, deptname, is_deleted)
+VALUES
+    ('Q91', 'Demo Engineering', false),
+    ('Q92', 'Demo Sales', false),
+    ('Q93', 'Demo Archive', false);
+
+INSERT INTO public.job (jobcode, jobdesc, is_deleted)
+VALUES
+    ('Q911', 'Demo Analyst', false),
+    ('Q912', 'Demo Senior Analyst', false),
+    ('Q913', 'Demo Seller', false),
+    ('Q914', 'Demo Archived Role', false);
+
+INSERT INTO public.employee (empno, lastname, firstname, gender, birthdate, hiredate, sepdate, is_deleted)
+VALUES
+    ('Q9001', 'Demo', 'One', 'M', DATE '1990-01-01', DATE '2020-01-01', NULL, false),
+    ('Q9002', 'Demo', 'Two', 'F', DATE '1991-02-02', DATE '2018-03-01', DATE '2023-12-31', false),
+    ('Q9003', 'Demo', 'Three', 'M', DATE '1992-03-03', DATE '2019-04-01', NULL, false),
+    ('Q9004', 'Demo', 'Four', 'F', DATE '1993-04-04', DATE '2022-05-01', NULL, false),
+    ('Q9005', 'Demo', 'Five', 'F', DATE '1994-05-05', DATE '2024-01-01', NULL, false);
+
+INSERT INTO public.jobhistory (empno, jobcode, effdate, salary, deptcode, is_deleted)
+VALUES
+    ('Q9001', 'Q911', DATE '2020-01-01', 1000.00, 'Q91', false),
+    ('Q9001', 'Q912', DATE '2025-06-01', 1200.00, 'Q91', false),
+    ('Q9002', 'Q913', DATE '2018-03-01', 900.00, 'Q92', false),
+    ('Q9003', 'Q914', DATE '2019-04-01', 800.00, 'Q93', true),
+    ('Q9004', 'Q911', DATE '2022-05-01', 700.00, 'Q91', false),
+    ('Q9004', 'Q912', DATE '2035-01-01', 1100.00, 'Q92', false);
+
+-- Deleted demo parents retain only deleted history; active parents have active children.
+UPDATE public.employee SET is_deleted = true WHERE empno = 'Q9003';
+UPDATE public.department SET is_deleted = true WHERE deptcode = 'Q93';
+UPDATE public.job SET is_deleted = true WHERE jobcode = 'Q914';
+
 COMMIT;
