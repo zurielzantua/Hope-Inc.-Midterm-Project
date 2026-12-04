@@ -124,13 +124,16 @@ BEGIN
         RAISE EXCEPTION 'active price history did not block product soft deletion';
     END IF;
 
+    INSERT INTO public.sales (transno, salesdate, custno, empno)
+    VALUES ('D04T0003', DATE '2026-11-22', 'D04C1', '00001');
+    -- Insert the detail while the price is still active: S4-DBA-01 requires an
+    -- eligible price at the sale date. Retire the price afterwards so the
+    -- active detail remains the child that blocks the product delete.
+    INSERT INTO public.salesdetail (transno, prodcode, quantity)
+    VALUES ('D04T0003', 'D04P01', 1.00);
     UPDATE public.pricehist
        SET is_deleted = TRUE
      WHERE prodcode = 'D04P01' AND effdate = DATE '2026-01-01';
-    INSERT INTO public.sales (transno, salesdate, custno, empno)
-    VALUES ('D04T0003', DATE '2026-11-22', 'D04C1', '00001');
-    INSERT INTO public.salesdetail (transno, prodcode, quantity)
-    VALUES ('D04T0003', 'D04P01', 1.00);
 
     -- An active sales detail independently blocks product soft deletion.
     v_blocked := FALSE;
