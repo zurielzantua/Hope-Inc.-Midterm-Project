@@ -63,6 +63,13 @@ This dated update supersedes only the publication state; the 2026-11-30 reconcil
 - Sprint 2 integrated task count remains 22 of 30. Sprint 3 and Sprint 4 task branches have since been published, but that does not close Sprint 2.
 - No Sprint 2 Tester acceptance, hosted Auth/email/RLS verification, or final Sprint 2 closure is claimed.
 
+### Independent evidence check (2026-12-05)
+
+- On the clean integration baseline `6f229eb`, `node --test tests/*.test.mjs` passed 237/237; the focused Sprint 2 and authorization suites passed 93/93. These are local source-level results, not Tester acceptance or hosted verification.
+- The S2-DBA-04 rollback fixture and two-session parent/child concurrency test passed on disposable PostgreSQL. The fixture initially conflicted with the newer S4-DBA-01 price-snapshot trigger because it inserted a detail after retiring the only eligible price. DBA-owned PR #206 (`cf1bd0e`, author `marcoasegurado`) fixes the fixture order; the fixture now passes on both an S2-only replay and the full 33-migration replay. Laurence still owns whether to rerun/update the Tester cases in #200/#199.
+- The Tester handoff records two report corrections for owner review: the S2-TST-02 banner in #203 says 5 Partial/1 Blocked while its case table and consolidated table say 4 Partial/2 Blocked; and #199 attributes the all-five-task totals of 19 Partial/7 Blocked to S2-TST-01–03. The handoff also flags stale publication instructions and test-command/branch attribution. No Tester report or branch was changed.
+- The six Tester PRs remain open and unaccepted. Hosted Supabase Auth, email delivery, RLS, and production behavior remain unverified.
+
 ## Decision
 
 **Sprint 2 is not accepted or closed.** It is not ready for the Sprint 3 entry gate while #142 is not integrated, #134 is unfinished, Tester acceptance remains partial/pending, and hosted authentication/RLS checks remain unverified.
