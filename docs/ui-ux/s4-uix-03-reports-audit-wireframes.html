@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S4-UIX-03 · HOPE ERP Reports and Audit Wireframes</title>
+  <style>
+    :root {
+      color-scheme: light; --navy:#163341; --teal:#0b6e75; --bronze:#c28c58;
+      --cloud:#f4f7f8; --surface:#fff; --ink:#1a2b35; --muted:#60757f;
+      --line:#dae4e6; --error:#b43f49; font-family:Aptos,"Segoe UI","Helvetica Neue",sans-serif;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--cloud); color:var(--ink); font-size:13px; line-height:1.5; }
+    button,input,select { font:inherit; }
+    a { color:var(--teal); }
+    .top { padding:22px clamp(16px,4vw,56px); background:var(--navy); color:white; }
+    .top h1 { margin:3px 0; font-size:clamp(22px,3vw,30px); }
+    .eyebrow { margin:0; color:#8dd0cf; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+    .subhead { margin:6px 0 0; color:#d6e1e4; }
+    main { width:min(1500px,100%); margin:auto; padding:22px clamp(12px,3vw,36px) 50px; }
+    .notice { margin:0 0 20px; padding:12px 14px; border:1px solid #d9c4a8; border-left:3px solid var(--bronze); border-radius:8px; background:#fffaf4; color:#57432e; }
+    .layout { display:grid; grid-template-columns:210px minmax(0,1fr); gap:18px; align-items:start; }
+    .sidebar { position:sticky; top:12px; padding:16px 12px; border-radius:10px; background:var(--navy); color:white; }
+    .brand { padding:0 9px 14px; border-bottom:1px solid #ffffff24; font-size:11px; font-weight:700; letter-spacing:.06em; }
+    .brand span { display:block; margin-top:4px; color:#c3d3d8; font-size:10px; font-weight:400; }
+    .nav { margin:13px 0 0; padding:0; list-style:none; }
+    .nav li { margin:4px 0; padding:7px 9px; border-radius:6px; color:#d6e1e4; }
+    .nav .active { background:#ffffff19; color:white; font-weight:700; }
+    .canvas { min-width:0; }
+    .screen { margin-bottom:18px; overflow:hidden; border:1px solid var(--line); border-radius:11px; background:var(--surface); box-shadow:0 8px 24px #1633410d; }
+    .screen-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; padding:12px 15px; border-bottom:1px solid var(--line); background:#f9fbfb; }
+    .screen-head h2 { margin:0; color:var(--navy); font-size:16px; }
+    .screen-head p { margin:2px 0 0; color:var(--muted); font-size:11px; }
+    .role { align-self:center; padding:3px 8px; border-radius:99px; background:#e7f2f2; color:var(--teal); font-size:10px; font-weight:700; }
+    .body { padding:16px; }
+    .title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .section-label { margin:0; color:var(--teal); font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    h3 { margin:2px 0 0; color:var(--navy); font-size:22px; }
+    .muted { color:var(--muted); }
+    .button { display:inline-flex; min-height:36px; align-items:center; justify-content:center; padding:7px 11px; border:1px solid var(--line); border-radius:6px; background:white; color:var(--navy); font-weight:700; }
+    .button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible { outline:3px solid #c28c5880; outline-offset:2px; }
+    .filters { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:14px 0; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--cloud); }
+    .field { flex:1 1 145px; }
+    label { display:block; margin-bottom:4px; color:var(--muted); font-size:10px; font-weight:700; }
+    input,select { width:100%; min-height:36px; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:white; color:var(--ink); }
+    .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+    table { width:100%; min-width:540px; border-collapse:collapse; text-align:left; font-size:11px; }
+    th,td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    th { background:var(--cloud); color:var(--muted); font-size:9px; letter-spacing:.04em; text-transform:uppercase; }
+    tr:last-child td,tr:last-child th[scope="row"] { border-bottom:0; }
+    .empty { margin:12px 0 0; padding:10px 12px; border:1px dashed #b8c9ce; border-radius:7px; background:#fbfcfc; color:var(--muted); }
+    .annotation { margin:11px 0 0; padding:9px 11px; border-left:3px solid var(--bronze); background:#fffaf4; color:#57432e; font-size:11px; }
+    .audit .screen-head { background:#f3f1fa; }
+    .audit .role { background:#ebe7f7; color:#4f4081; }
+    code { color:var(--teal); font-size:10px; }
+    @media(max-width:850px) { .layout{grid-template-columns:1fr}.sidebar{position:static}.nav{display:flex;gap:3px;overflow:auto}.nav li{flex:0 0 auto}.title-row{flex-direction:column}.body{padding:13px} }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <p class="eyebrow">S4-UIX-03 · Issue #97</p>
+    <h1>Reports and Audit Viewer wireframes</h1>
+    <p class="subhead">Seven read-only reports with their specific filters, plus the restricted Superadmin audit summary.</p>
+  </header>
+  <main>
+    <p class="notice"><strong>Access and data:</strong> each report requires its own report right. Employee Job History also requires HR access and <code>view_job_history</code>. Managers see Status/Stamp where applicable; Users do not. Example rows are illustrative placeholders, not live or test results.</p>
+    <div class="layout">
+      <aside class="sidebar" aria-label="Application navigation"><div class="brand">HOPE, INC. / ERP SYSTEM<span>ERP · REPORTS</span></div><ul class="nav"><li>Dashboard</li><li>Customers</li><li>Products</li><li>Human Resources</li><li>Sales</li><li class="active">Reports</li><li>System Settings</li></ul></aside>
+      <div class="canvas">
+        <section class="screen" aria-labelledby="master-title">
+          <header class="screen-head"><div><h2 id="master-title">01 · Product Master List</h2><p>Active Products and current effective price</p></div><span class="role">product_master_list</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">Reports / Read-only</p><h3>Product Master List</h3></div><button class="button">Print / Save as PDF</button></div>
+            <p class="annotation">No date filter. Current price is the latest active Price History effective on or before today; show “—” when no eligible price exists.</p>
+            <div class="table-wrap" style="margin-top:12px"><table><caption style="position:absolute;left:-9999px">Product Master List results</caption><thead><tr><th>Product Code</th><th>Description</th><th>Unit</th><th>Current Price</th></tr></thead><tbody><tr><th scope="row">Example code</th><td>Illustrative Product</td><td>box</td><td>—</td></tr></tbody></table></div>
+            <p class="empty">Empty state: No active Products are available for this report.</p>
+          </div>
+        </section>
+
+        <section class="screen" aria-labelledby="active-employee-title">
+          <header class="screen-head"><div><h2 id="active-employee-title">02 · Active Employees</h2><p>Employees who have not separated</p></div><span class="role">active_employees</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">Reports / Read-only</p><h3>Active Employees</h3></div><button class="button">Print / Save as PDF</button></div>
+            <p class="annotation">No filters. “Active” means no separation date; it is distinct from soft-delete status. Do not include salary or birth date. Managers see Status/Stamp; Users see neither.</p>
+            <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Active Employee results</caption><thead><tr><th>Employee No.</th><th>First Name</th><th>Last Name</th><th>Gender</th><th>Hire Date</th><th>Status</th><th>Stamp</th></tr></thead><tbody><tr><th scope="row">Example no.</th><td>Illustrative</td><td>Employee</td><td>—</td><td>—</td><td>Active</td><td>CREATED · —</td></tr></tbody></table></div>
+            <p class="empty">Empty state: No active Employees match this report.</p>
+          </div>
+        </section>
+
+        <section class="screen" aria-labelledby="all-employee-title">
+          <header class="screen-head"><div><h2 id="all-employee-title">03 · All Employees</h2><p>Includes separated Employees</p></div><span class="role">all_employees</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">Reports / Read-only</p><h3>All Employees</h3></div><button class="button">Print / Save as PDF</button></div>
+            <p class="annotation">No filters. Includes separated Employees; Users see active records only. Separation differs from soft deletion. Managers additionally see Status/Stamp; omit salary and birth date.</p>
+            <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">All Employee results</caption><thead><tr><th>Employee No.</th><th>First Name</th><th>Last Name</th><th>Gender</th><th>Hire Date</th><th>Separation Date</th><th>Status</th><th>Stamp</th></tr></thead><tbody><tr><th scope="row">Example no.</th><td>Illustrative</td><td>Employee</td><td>—</td><td>—</td><td>Separated · date</td><td>Active</td><td>EDITED · —</td></tr></tbody></table></div>
+            <p class="empty">Empty state: No Employees are available for this report.</p>
+          </div>
+        </section>
+
+        <section class="screen" aria-labelledby="history-title">
+          <header class="screen-head"><div><h2 id="history-title">04 · Employee Job History</h2><p>Choose one Employee; display assignments chronologically</p></div><span class="role">employee_job_history + HR view_job_history</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">Reports / Read-only</p><h3>Employee Job History</h3></div><button class="button">Print / Save as PDF</button></div>
+            <form class="filters"><div class="field"><label for="employee-select">Employee *</label><select id="employee-select"><option>Select an Employee</option><option>00005 · Example Employee</option></select></div><button class="button">View Report</button></form>
+            <p class="annotation">Salary and Job History are returned only when both the report right and HR <code>view_job_history</code> are authorized. Otherwise show a restricted message and omit sensitive fields from the response.</p>
+            <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Employee Job History results</caption><thead><tr><th>Effective Date</th><th>Job Code</th><th>Job</th><th>Department Code</th><th>Department</th><th>Salary</th><th>Status</th><th>Stamp</th></tr></thead><tbody><tr><th scope="row">—</th><td>—</td><td>Illustrative Job</td><td>—</td><td>—</td><td>Illustrative value</td><td>Active</td><td>CREATED · —</td></tr></tbody></table></div>
+            <p class="empty">Empty states: “No Employees are available for this report” before selection; “No rows match this report” after selection with no history.</p>
+          </div>
+        </section>
+
+        <section class="screen" aria-labelledby="customers-title">
+          <header class="screen-head"><div><h2 id="customers-title">05 · Top Customers</h2><p>Rank customers by Sales amount over a date range</p></div><span class="role">top_customers</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">Reports / Read-only</p><h3>Top Customers</h3></div><button class="button">Print / Save as PDF</button></div>
+            <form class="filters"><div class="field"><label for="cust-from">From *</label><input id="cust-from" type="date"></div><div class="field"><label for="cust-to">To *</label><input id="cust-to" type="date"></div><div class="field"><label for="cust-top">Top N (1–100) *</label><input id="cust-top" type="number" min="1" max="100" value="10"></div><button class="button">Run Report</button></form>
+            <p class="field-note">Result subtitle: date range · Top N · incomplete/unpriced Sales excluded.</p>
+            <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Top Customers results</caption><thead><tr><th>Customer No.</th><th>Customer</th><th>Sales Total</th></tr></thead><tbody><tr><th scope="row">Example no.</th><td>Illustrative Customer</td><td>—</td></tr></tbody></table></div>
+            <p class="empty">Empty state: No rows match this date range.</p>
+          </div>
+        </section>
+
+        <section class="screen" aria-labelledby="products-title">
+          <header class="screen-head"><div><h2 id="products-title">06 · Top Products</h2><p>Rank Products by quantity and Sales amount</p></div><span class="role">top_products</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">Reports / Read-only</p><h3>Top Products</h3></div><button class="button">Print / Save as PDF</button></div>
+            <form class="filters"><div class="field"><label for="prod-from">From *</label><input id="prod-from" type="date"></div><div class="field"><label for="prod-to">To *</label><input id="prod-to" type="date"></div><div class="field"><label for="prod-top">Top N (1–100) *</label><input id="prod-top" type="number" min="1" max="100" value="10"></div><button class="button">Run Report</button></form>
+            <p class="field-note">Result subtitle: date range · Top N · incomplete/unpriced Sales excluded.</p>
+            <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Top Products results</caption><thead><tr><th>Product Code</th><th>Product</th><th>Quantity Sold</th><th>Sales Amount</th></tr></thead><tbody><tr><th scope="row">Example code</th><td>Illustrative Product</td><td>—</td><td>—</td></tr></tbody></table></div>
+            <p class="empty">Empty state: No rows match this date range.</p>
+          </div>
+        </section>
+
+        <section class="screen" aria-labelledby="sales-title">
+          <header class="screen-head"><div><h2 id="sales-title">07 · Top Sales</h2><p>Rank complete Sales by total over a date range</p></div><span class="role">top_sales</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">Reports / Read-only</p><h3>Top Sales</h3></div><button class="button">Print / Save as PDF</button></div>
+            <form class="filters"><div class="field"><label for="sales-from">From *</label><input id="sales-from" type="date"></div><div class="field"><label for="sales-to">To *</label><input id="sales-to" type="date"></div><div class="field"><label for="sales-top">Top N (1–100) *</label><input id="sales-top" type="number" min="1" max="100" value="10"></div><button class="button">Run Report</button></form>
+            <p class="field-note">Result subtitle: date range · Top N · incomplete/unpriced Sales excluded.</p>
+            <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Top Sales results</caption><thead><tr><th>Transaction No.</th><th>Sales Date</th><th>Customer No.</th><th>Customer</th><th>Sales Total</th></tr></thead><tbody><tr><th scope="row">Illustrative transaction</th><td>—</td><td>Example no.</td><td>Illustrative Customer</td><td>—</td></tr></tbody></table></div>
+            <p class="empty">Empty state: No rows match this date range.</p>
+          </div>
+        </section>
+
+        <section class="screen audit" aria-labelledby="audit-title">
+          <header class="screen-head"><div><h2 id="audit-title">08 · Superadmin Audit Log Viewer</h2><p>Read-only event summaries; sensitive old/new record payloads are omitted</p></div><span class="role">Superadmin only</span></header>
+          <div class="body"><div class="title-row"><div><p class="section-label">System Settings / Audit Log</p><h3>Audit Log</h3></div><span class="role">Read-only</span></div>
+            <form class="filters"><div class="field"><label for="audit-actor">Actor</label><input id="audit-actor" type="search"></div><div class="field"><label for="audit-action">Action</label><select id="audit-action"><option>All actions</option></select></div><div class="field"><label for="audit-table">Table</label><select id="audit-table"><option>All tables</option></select></div><div class="field"><label for="audit-key">Record Key</label><input id="audit-key" type="search"></div><div class="field"><label for="audit-from">From (Manila date)</label><input id="audit-from" type="date"></div><div class="field"><label for="audit-to">To (Manila date)</label><input id="audit-to" type="date"></div><button class="button">Filter</button><button class="button">Clear</button></form>
+            <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Superadmin audit summary</caption><thead><tr><th>Time (Manila)</th><th>Actor</th><th>Action</th><th>Table</th><th>Record Key</th></tr></thead><tbody><tr><td>Illustrative timestamp</td><td>Example actor</td><td>UPDATE</td><td>product</td><td>Example key</td></tr></tbody></table></div>
+            <p class="empty">Empty state: No audit entries match these filters.</p>
+            <p class="annotation">Pagination uses Previous / Next when more rows exist. Never display passwords, tokens, old_values or new_values. Direct access by non-Superadmins returns no audit data.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
