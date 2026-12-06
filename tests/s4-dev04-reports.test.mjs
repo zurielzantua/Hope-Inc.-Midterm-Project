@@ -102,10 +102,11 @@ async function mockReportServer() {
     calls: [],
     rows: {
       product_active: [{ prodcode: 'PR0001', description: 'Printer', unit: 'ea' }, { prodcode: 'PR0002', description: 'Paper', unit: 'pkg' }],
-      employee_active: [{ empno: '00001', firstname: 'Ana', lastname: 'Santos', gender: 'F', hiredate: '2020-01-01', sepdate: null },
-        { empno: '00003', firstname: 'Jose', lastname: 'Cruz', gender: 'M', hiredate: '2020-02-01', sepdate: '2025-01-01' }],
-      employee: [{ empno: '00001', firstname: 'Ana', lastname: 'Santos', gender: 'F', hiredate: '2020-01-01', sepdate: null, is_deleted: false, stamp: 'ADD system' },
+      employee_active: [{ empno: '00001', firstname: 'Ana', lastname: 'Santos', gender: 'F', hiredate: '2020-01-01', sepdate: null, is_deleted: false, stamp: 'ADD system' },
         { empno: '00003', firstname: 'Jose', lastname: 'Cruz', gender: 'M', hiredate: '2020-02-01', sepdate: '2025-01-01', is_deleted: false, stamp: 'EDIT system' }],
+      employee: [{ empno: '00001', firstname: 'Ana', lastname: 'Santos', gender: 'F', hiredate: '2020-01-01', sepdate: null, is_deleted: false, stamp: 'ADD system' },
+        { empno: '00003', firstname: 'Jose', lastname: 'Cruz', gender: 'M', hiredate: '2020-02-01', sepdate: '2025-01-01', is_deleted: false, stamp: 'EDIT system' },
+        { empno: '00005', firstname: 'Mia', lastname: 'Deleted', gender: 'F', hiredate: '2020-03-01', sepdate: null, is_deleted: true, stamp: 'DELETE system' }],
     },
   };
   const adminModule = uri(`export const createSupabaseAdminClient = () => ({
@@ -154,7 +155,7 @@ async function mockReportServer() {
   return { state: globalThis.__s4ReportServer, dependencies: reportDependencies() };
 }
 
-test('Report adapters use current-price RPC, active views for Users, and exclude birth dates', async () => {
+test('Report adapters use current-price RPC, active views, and exclude birth dates', async () => {
   const { state, dependencies } = await mockReportServer();
   const products = await dependencies.listProducts();
   assert.deepEqual(products.map((row) => row.currentPrice), ['14.50', null]);
@@ -165,6 +166,21 @@ test('Report adapters use current-price RPC, active views for Users, and exclude
   assert.ok(state.calls.filter((call) => typeof call.table === 'string' && call.table.startsWith('employee'))
     .every((call) => !call.columns.includes('birthdate')));
   assert.ok(state.calls.some((call) => call.rpc === 'product_prices_as_of' && call.args.p_as_of === '2026-11-29'));
+
+  state.access = actor('admin', ['reports'], ['active_employees', 'all_employees']);
+  const callsBeforeManagerActive = state.calls.length;
+  const managerActive = await dependencies.listEmployees('active-employees');
+  assert.deepEqual(managerActive.map((row) => row.employeeNo), ['00001']);
+  assert.equal(managerActive[0].recordStatus, 'Active');
+  const managerActiveCall = state.calls.slice(callsBeforeManagerActive).find((call) => call.table === 'employee_active');
+  assert.ok(managerActiveCall);
+  assert.ok(managerActiveCall.columns.includes('is_deleted'));
+
+  const callsBeforeManagerAll = state.calls.length;
+  const managerAll = await dependencies.listEmployees('all-employees');
+  assert.equal(managerAll.length, 3);
+  assert.equal(managerAll.find((row) => row.employeeNo === '00005').recordStatus, 'Inactive');
+  assert.ok(state.calls.slice(callsBeforeManagerAll).some((call) => call.table === 'employee'));
 
   state.access = actor('user', ['reports', 'human_resources'], ['employee_job_history', 'view_job_history']);
   const options = await dependencies.listHistoryEmployees();

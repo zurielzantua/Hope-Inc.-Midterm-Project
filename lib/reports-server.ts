@@ -117,7 +117,8 @@ export function reportDependencies() {
         if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
         return data.map((value: unknown) => mapEmployee(value, false));
       }
-      let query = adminClient().from('employee').select('empno,firstname,lastname,gender,hiredate,sepdate,is_deleted,stamp');
+      const table = activeOnly ? 'employee_active' : 'employee';
+      let query = adminClient().from(table).select('empno,firstname,lastname,gender,hiredate,sepdate,is_deleted,stamp');
       if (activeOnly) query = query.is('sepdate', null);
       const { data, error } = await query.order('empno', { ascending: true });
       if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
