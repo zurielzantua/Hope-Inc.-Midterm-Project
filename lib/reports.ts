@@ -144,16 +144,16 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
         : definition.code === 'top-products' ? await deps.listTopProducts(filters)
         : await deps.listTopSales(filters);
       const columns = definition.code === 'top-customers'
-        ? [{ key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'salesTotal', label: 'Sales Total' }]
+        ? [{ key: 'rank', label: 'Rank' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'salesTotal', label: 'Sales Total' }]
         : definition.code === 'top-products'
-          ? [{ key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Product' }, { key: 'totalQuantity', label: 'Quantity Sold' }, { key: 'salesTotal', label: 'Sales Amount' }]
-          : [{ key: 'transactionNo', label: 'Transaction No.' }, { key: 'salesDate', label: 'Sales Date' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'salesTotal', label: 'Sales Total' }];
+          ? [{ key: 'rank', label: 'Rank' }, { key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Product' }, { key: 'totalQuantity', label: 'Quantity Sold' }, { key: 'salesTotal', label: 'Sales Amount' }]
+          : [{ key: 'rank', label: 'Rank' }, { key: 'transactionNo', label: 'Transaction No.' }, { key: 'salesDate', label: 'Sales Date' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'employeeName', label: 'Employee' }, { key: 'salesTotal', label: 'Sales Total' }];
       return { kind: 'ok', access, report: {
         code: definition.code,
         title: definition.title,
         subtitle: `${from} to ${to} · Top ${topN} · Sales with unavailable totals are excluded.`,
         columns,
-        rows,
+        rows: rows.map((row, index) => ({ ...row, rank: String(index + 1) })),
       } };
     }
 
@@ -202,15 +202,17 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
         { key: 'salary', label: 'Salary' },
         ...(manager ? [{ key: 'recordStatus', label: 'Status' }, { key: 'stamp', label: 'Stamp' }] : []),
       ],
-      rows: history.records.map((record) => ({
-        effectiveDate: record.effectiveDate,
-        jobCode: record.jobCode,
-        jobDescription: record.jobDescription,
-        departmentCode: record.departmentCode,
-        departmentName: record.departmentName,
-        salary: record.salary ?? null,
-        ...(manager ? { recordStatus: record.recordStatus ?? 'active', stamp: record.stamp ?? null } : {}),
-      })),
+      rows: [...history.records]
+        .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate) || a.jobCode.localeCompare(b.jobCode))
+        .map((record) => ({
+          effectiveDate: record.effectiveDate,
+          jobCode: record.jobCode,
+          jobDescription: record.jobDescription,
+          departmentCode: record.departmentCode,
+          departmentName: record.departmentName,
+          salary: record.salary ?? null,
+          ...(manager ? { recordStatus: record.recordStatus ?? 'active', stamp: record.stamp ?? null } : {}),
+        })),
     } };
   } catch {
     return { kind: 'unavailable' };

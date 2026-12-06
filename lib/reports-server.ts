@@ -196,10 +196,12 @@ export function reportDependencies() {
         if (typeof row.transno !== 'string' || typeof row.salesdate !== 'string' ||
             (row.custno !== null && typeof row.custno !== 'string') ||
             (row.custname !== null && typeof row.custname !== 'string') ||
+            (row.employee_name !== null && typeof row.employee_name !== 'string') ||
             typeof row.sales_total !== 'string' || !/^\d+\.\d{2}$/.test(row.sales_total)) throw new Error('Invalid Top Sales row');
         return {
           transactionNo: row.transno, salesDate: row.salesdate,
-          customerNo: nullable(row.custno), customerName: nullable(row.custname), salesTotal: row.sales_total,
+          customerNo: nullable(row.custno), customerName: nullable(row.custname),
+          employeeName: nullable(row.employee_name), salesTotal: row.sales_total,
         };
       });
     },

@@ -26,6 +26,8 @@ const employees = [
 ];
 const history = { employeeNo: '00001', employeeName: 'Ana Santos', records: [{
   effectiveDate: '2020-01-01', jobCode: 'PR1', jobDescription: 'Programmer', departmentCode: 'IT', departmentName: 'IT', salary: '48000.00', recordStatus: 'active', stamp: 'ADD system',
+}, {
+  effectiveDate: '2023-01-01', jobCode: 'PR1', jobDescription: 'Programmer', departmentCode: 'IT', departmentName: 'IT', salary: '52000.00', recordStatus: 'active', stamp: 'EDIT system',
 }] };
 const deps = (overrides = {}) => ({
   getActor: async () => actor('user', ['reports'], ['product_master_list', 'active_employees', 'all_employees', 'employee_job_history']),
@@ -77,7 +79,8 @@ test('Job History requires a report right, HR module and View Job History before
     getActor: async () => actor('user', ['reports', 'human_resources'], ['employee_job_history', 'view_job_history']),
   }));
   assert.equal(selected.kind, 'ok');
-  assert.equal(selected.report.rows[0].salary, '48000.00');
+  assert.deepEqual(selected.report.rows.map((row) => row.effectiveDate), ['2023-01-01', '2020-01-01']);
+  assert.equal(selected.report.rows[0].salary, '52000.00');
   assert.ok(!selected.report.columns.some(({ key }) => key === 'birthDate'));
   assert.equal((await loadReportPage('employee-job-history', { employee: 'invalid/employee' }, deps({
     getActor: async () => actor('user', ['reports', 'human_resources'], ['employee_job_history', 'view_job_history']),
@@ -91,8 +94,16 @@ test('Top reports validate dates and Top N before calling the data query', async
     listTopCustomers: async (filters) => {
       calls += 1;
       assert.deepEqual(filters, { from: '2026-01-01', to: '2026-01-31', topN: 5 });
-      return [];
+      return [{ customerNo: 'C0001', customerName: 'Acme', salesTotal: '120.00' }];
     },
+    listTopProducts: async () => [
+      { productCode: 'PR0001', description: 'Printer', totalQuantity: '5.00', salesTotal: '72.50' },
+      { productCode: 'PR0002', description: 'Paper', totalQuantity: '3.00', salesTotal: '30.00' },
+    ],
+    listTopSales: async () => [{
+      transactionNo: 'TR000001', salesDate: '2026-01-20', customerNo: 'C0001',
+      customerName: 'Acme', employeeName: 'Juan Reyes', salesTotal: '72.50',
+    }],
   });
   const form = await loadReportPage('top-customers', {}, authorized);
   assert.equal(form.kind, 'select_filters');
@@ -100,6 +111,15 @@ test('Top reports validate dates and Top N before calling the data query', async
   const result = await loadReportPage('top-customers', { from: '2026-01-01', to: '2026-01-31', topN: '5' }, authorized);
   assert.equal(result.kind, 'ok');
   assert.match(result.report.subtitle, /unavailable totals are excluded/);
+  assert.equal(result.report.columns[0].label, 'Rank');
+  assert.equal(result.report.rows[0].rank, '1');
+  const products = await loadReportPage('top-products', { from: '2026-01-01', to: '2026-01-31', topN: '5' }, authorized);
+  assert.equal(products.kind, 'ok');
+  assert.deepEqual(products.report.rows.map((row) => row.rank), ['1', '2']);
+  const sales = await loadReportPage('top-sales', { from: '2026-01-01', to: '2026-01-31', topN: '5' }, authorized);
+  assert.equal(sales.kind, 'ok');
+  assert.equal(sales.report.columns.find(({ key }) => key === 'employeeName').label, 'Employee');
+  assert.equal(sales.report.rows[0].employeeName, 'Juan Reyes');
   for (const filters of [
     { from: '2026-02-30', to: '2026-03-01', topN: '5' },
     { from: '2026-03-02', to: '2026-03-01', topN: '5' },
@@ -162,7 +182,7 @@ async function mockReportServer() {
       if (name === 'product_prices_as_of') return { data: [{ prodcode: 'PR0001', unitprice: '14.50' }], error: null };
       if (name === 'report_top_customers') return { data: [{ custno: 'C0001', custname: 'Acme', sales_total: '120.00' }], error: null };
       if (name === 'report_top_products') return { data: [{ prodcode: 'PR0001', description: 'Printer', total_quantity: '5.00', sales_total: '72.50' }], error: null };
-      if (name === 'report_top_sales') return { data: [{ transno: 'TR000001', salesdate: '2026-01-20', custno: 'C0001', custname: 'Acme', sales_total: '72.50' }], error: null };
+      if (name === 'report_top_sales') return { data: [{ transno: 'TR000001', salesdate: '2026-01-20', custno: 'C0001', custname: 'Acme', employee_name: 'Juan Reyes', sales_total: '72.50' }], error: null };
       return { data: [], error: null };
     },
   });`);
@@ -209,6 +229,7 @@ test('Report adapters use current-price RPC, active views for Users, and exclude
   assert.equal((await dependencies.listTopCustomers(filters))[0].salesTotal, '120.00');
   assert.equal((await dependencies.listTopProducts(filters))[0].totalQuantity, '5.00');
   assert.equal((await dependencies.listTopSales(filters))[0].transactionNo, 'TR000001');
+  assert.equal((await dependencies.listTopSales(filters))[0].employeeName, 'Juan Reyes');
   for (const rpc of ['report_top_customers', 'report_top_products', 'report_top_sales']) {
     assert.ok(state.calls.some((call) => call.rpc === rpc && call.args.p_from === filters.from &&
       call.args.p_to === filters.to && call.args.p_top_n === filters.topN));
