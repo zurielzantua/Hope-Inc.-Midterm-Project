@@ -142,7 +142,7 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
                         {(canEdit || canChangeStatus) && (
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-3">
-                              {canEdit && <Link href={`/erp/modules/customer/${encodeURIComponent(customer.customerNo)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                              {canEdit && customer.status !== 'inactive' && <Link href={`/erp/modules/customer/${encodeURIComponent(customer.customerNo)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                               {(customer.status === 'inactive' ? canRestore : canDelete) && (
                                 <CustomerStatusAction
                                   customerNo={customer.customerNo}
