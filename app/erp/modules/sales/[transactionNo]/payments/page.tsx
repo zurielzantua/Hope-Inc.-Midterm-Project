@@ -4,6 +4,7 @@ import { ErpShell } from '../../../../erp-shell';
 import { loadPaymentsPage } from '@/lib/payments';
 import { paymentDependencies } from '@/lib/payments-server';
 import { PaymentForm } from '../../payment-form';
+import { PaymentStatusAction } from '../../payment-status-action';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +66,7 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
                   <th scope="col" className="px-4 py-3">Amount</th>
                   <th scope="col" className="px-4 py-3">Status</th>
                   <th scope="col" className="px-4 py-3">Stamp</th>
+                  <th scope="col" className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -74,6 +76,12 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
                   <td className="whitespace-nowrap px-4 py-3">{payment.amount ?? '—'}</td>
                   <td className="whitespace-nowrap px-4 py-3">{payment.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>
                   <td className="px-4 py-3">{payment.stamp || '—'}</td>
+                  <td className="px-4 py-3">
+                    {payment.recordStatus === 'inactive' && sale.recordStatus === 'inactive'
+                      ? <span className="text-xs text-muted">Restore Sale first</span>
+                      : <PaymentStatusAction transactionNo={sale.transactionNo} receiptNo={payment.receiptNo}
+                          isDeleted={payment.recordStatus === 'inactive'} />}
+                  </td>
                 </tr>)}
               </tbody>
             </table>

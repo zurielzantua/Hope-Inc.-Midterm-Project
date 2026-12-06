@@ -15,7 +15,13 @@ const paymentsSource = (await readFile(new URL('../lib/payments.ts', import.meta
   .replace("from '@/lib/auth/request-origin'", `from '${originModule}'`)
   .replace("from '@/lib/sales'", `from '${salesModule}'`);
 const paymentsModule = await import(uri(compile(paymentsSource)));
-const { handleCreatePaymentRequest, handleListPaymentsRequest, loadPaymentsPage, normalizePaymentAmount } = paymentsModule;
+const {
+  handleCreatePaymentRequest,
+  handleListPaymentsRequest,
+  handlePaymentStatusRequest,
+  loadPaymentsPage,
+  normalizePaymentAmount,
+} = paymentsModule;
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 after(() => {
   if (originalSecret === undefined) delete process.env.SUPABASE_SECRET_KEY;
@@ -34,12 +40,17 @@ const request = (body, origin = 'https://hope.example.test') => new Request('htt
   method: 'POST', headers: { origin, 'content-type': 'application/json' },
   body: typeof body === 'string' ? body : JSON.stringify(body),
 });
+const statusRequest = (body, origin = 'https://hope.example.test') => new Request('https://hope.example.test/api/sales/TR000001/payments/OR000001/status', {
+  method: 'PATCH', headers: { origin, 'content-type': 'application/json' },
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+});
 const deps = (overrides = {}) => ({
   appOrigin: 'https://hope.example.test',
   getActor: async () => actor(),
   getSale: async () => sale,
   listPayments: async () => [payment],
   createPayment: async () => {},
+  updatePaymentStatus: async () => true,
   ...overrides,
 });
 
@@ -111,6 +122,43 @@ test('Payment rejects inactive or unpriced Sales and maps duplicate receipt numb
   assert.equal((await handleCreatePaymentRequest(request(payload), 'bad', deps())).status, 404);
 });
 
+test('Payment status changes are manager-only, route-bound, and require an active Sale for restore', async () => {
+  const changes = [];
+  const deleted = await handlePaymentStatusRequest(statusRequest({ isDeleted: true }), 'TR000001', 'OR000001', deps({
+    updatePaymentStatus: async (...args) => { changes.push(args); return true; },
+  }));
+  assert.equal(deleted.status, 200);
+  assert.deepEqual(changes, [['TR000001', 'OR000001', true]]);
+
+  const restored = await handlePaymentStatusRequest(statusRequest({ isDeleted: false }), 'TR000001', 'OR000001', deps({
+    getActor: async () => actor('superadmin'),
+    updatePaymentStatus: async (...args) => { changes.push(args); return true; },
+  }));
+  assert.equal(restored.status, 200);
+  assert.deepEqual(changes[1], ['TR000001', 'OR000001', false]);
+
+  for (const deniedActor of [null, actor('user'), actor('admin', ['customer'])]) {
+    const denied = await handlePaymentStatusRequest(statusRequest({ isDeleted: true }), 'TR000001', 'OR000001', deps({
+      getActor: async () => deniedActor,
+      updatePaymentStatus: async () => { changes.push('unexpected'); return true; },
+    }));
+    assert.ok([401, 403].includes(denied.status));
+  }
+  assert.equal((await handlePaymentStatusRequest(statusRequest({ isDeleted: true }, 'https://attacker.test'),
+    'TR000001', 'OR000001', deps())).status, 403);
+  assert.equal((await handlePaymentStatusRequest(statusRequest({ isDeleted: true }), 'TR000002', 'OR000001',
+    deps({ getSale: async (transactionNo) => transactionNo === 'TR000001' ? sale : null }))).status, 404);
+  assert.equal((await handlePaymentStatusRequest(statusRequest('{'), 'TR000001', 'OR000001',
+    deps())).status, 400);
+  assert.equal((await handlePaymentStatusRequest(statusRequest({ isDeleted: false }), 'TR000001', 'OR000001',
+    deps({ getSale: async () => ({ ...sale, recordStatus: 'inactive' }) }))).status, 409);
+  const parentRace = await handlePaymentStatusRequest(statusRequest({ isDeleted: false }), 'TR000001', 'OR000001', deps({
+    updatePaymentStatus: async () => { throw { code: '23514', message: 'active_parent_required' }; },
+  }));
+  assert.equal(parentRace.status, 409);
+  assert.equal(changes.length, 2);
+});
+
 test('Payment list page denies regular Users and loads sale context, balance and payment rows for Admins', async () => {
   const denied = await loadPaymentsPage('TR000001', deps({ getActor: async () => actor('user') }));
   assert.equal(denied.kind, 'forbidden');
@@ -140,6 +188,7 @@ async function mockPaymentServer() {
         eq(column, value) { call.filters.push([column, value]); return this; },
         order(column, options) { call.order = [...(call.order ?? []), [column, options]]; return this; },
         insert(values) { call.action = 'insert'; call.values = values; return this; },
+        update(values) { call.action = 'update'; call.values = values; return this; },
         async maybeSingle() {
           globalThis.__s4PaymentServer.calls.push(call);
           return { data: globalThis.__s4PaymentServer.rows[table]?.[0] ?? null, error: null };
@@ -173,6 +222,10 @@ test('Supabase adapter reads the agreed text balance view and writes no client-c
   await dependencies.createPayment('TR000001', { receiptNo: 'OR000002', paymentDate: '2026-01-22', amount: '1.00' });
   const insert = state.calls.find((call) => call.table === 'payment' && call.action === 'insert');
   assert.deepEqual(insert.values, { orno: 'OR000002', paydate: '2026-01-22', amount: '1.00', transno: 'TR000001' });
+  await dependencies.updatePaymentStatus('TR000001', 'OR000001', false);
+  const restore = state.calls.find((call) => call.table === 'payment' && call.action === 'update');
+  assert.deepEqual(restore.values, { is_deleted: false });
+  assert.deepEqual(restore.filters, [['transno', 'TR000001'], ['orno', 'OR000001'], ['is_deleted', true]]);
   assert.ok(state.calls.some((call) => call.table === 'sales_payment_balance' && /sales_total,payments_total,balance/.test(call.columns)));
   assert.ok(state.calls.some((call) => call.table === 'sales_active'));
 });
@@ -180,12 +233,15 @@ test('Supabase adapter reads the agreed text balance view and writes no client-c
 test('Payment route and page keep UI access manager-only and show cumulative balance fields', async () => {
   const page = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/payments/page.tsx', import.meta.url), 'utf8');
   const form = await readFile(new URL('../app/erp/modules/sales/payment-form.tsx', import.meta.url), 'utf8');
+  const action = await readFile(new URL('../app/erp/modules/sales/payment-status-action.tsx', import.meta.url), 'utf8');
   const salesPage = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
   const route = await readFile(new URL('../app/api/sales/[transactionNo]/payments/route.ts', import.meta.url), 'utf8');
+  const statusRoute = await readFile(new URL('../app/api/sales/[transactionNo]/payments/[receiptNo]/status/route.ts', import.meta.url), 'utf8');
   assert.match(page, /loadPaymentsPage/);
   assert.match(page, /sale\.paymentsTotal/);
   assert.match(page, /sale\.balance/);
   assert.match(page, /payment\.recordStatus/);
+  assert.match(page, /PaymentStatusAction/);
   assert.match(form, /name="receiptNo"/);
   assert.match(form, /name="paymentDate"/);
   assert.match(form, /name="amount"/);
@@ -193,4 +249,6 @@ test('Payment route and page keep UI access manager-only and show cumulative bal
   assert.match(salesPage, /\/payments/);
   assert.match(route, /handleCreatePaymentRequest/);
   assert.match(route, /handleListPaymentsRequest/);
+  assert.match(action, /\/status/);
+  assert.match(statusRoute, /handlePaymentStatusRequest/);
 });

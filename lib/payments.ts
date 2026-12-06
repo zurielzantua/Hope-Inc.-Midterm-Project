@@ -29,6 +29,7 @@ type Dependencies = {
   getSale: (transactionNo: string) => Promise<PaymentSale | null>;
   listPayments: (transactionNo: string) => Promise<PaymentRow[]>;
   createPayment: (transactionNo: string, input: PaymentInput) => Promise<void>;
+  updatePaymentStatus: (transactionNo: string, receiptNo: string, isDeleted: boolean) => Promise<boolean>;
 };
 
 const TRANSACTION_NO = /^TR\d{6}$/;
@@ -52,6 +53,11 @@ export function normalizePaymentAmount(value: unknown): string | null {
 
 function normalizedTransactionNo(value: unknown) {
   return typeof value === 'string' && TRANSACTION_NO.test(value.trim().toUpperCase())
+    ? value.trim().toUpperCase() : null;
+}
+
+function normalizedReceiptNo(value: unknown) {
+  return typeof value === 'string' && RECEIPT_NO.test(value.trim().toUpperCase())
     ? value.trim().toUpperCase() : null;
 }
 
@@ -147,5 +153,45 @@ export async function handleCreatePaymentRequest(request: Request, transactionNo
     if (isRecord(error) && error.code === '23505') return json(409, { error: 'That official receipt number is already in use.' });
     if (isRecord(error) && (error.code === '23503' || error.code === '23514')) return json(409, { error: 'The Sale is no longer available for payment.' });
     return json(503, { error: 'Payment could not be saved. Try again or contact an administrator.' });
+  }
+}
+
+export async function handlePaymentStatusRequest(
+  request: Request,
+  transactionNoValue: unknown,
+  receiptNoValue: unknown,
+  deps: Dependencies,
+) {
+  if (!checkRequestOrigin(request, deps.appOrigin).ok || !isJsonRequest(request)) {
+    return json(403, { error: 'Request not allowed.' });
+  }
+  const auth = await managerAccess(deps);
+  if ('response' in auth) return auth.response;
+  const transactionNo = normalizedTransactionNo(transactionNoValue);
+  const receiptNo = normalizedReceiptNo(receiptNoValue);
+  if (!transactionNo || !receiptNo) return json(404, { error: 'Payment not found.' });
+  const body = await readBody(request);
+  if (!isRecord(body) || Object.keys(body).length !== 1 || typeof body.isDeleted !== 'boolean') {
+    return json(400, { error: 'Choose a valid Payment status action.' });
+  }
+
+  try {
+    const sale = await deps.getSale(transactionNo);
+    if (!sale) return json(404, { error: 'Sale not found.' });
+    if (!body.isDeleted && sale.recordStatus === 'inactive') {
+      return json(409, { error: 'Restore the Sale before restoring this Payment.' });
+    }
+    if (!await deps.updatePaymentStatus(transactionNo, receiptNo, body.isDeleted)) {
+      return json(404, { error: 'Payment not found or its status has changed. Refresh the list.' });
+    }
+    return json(200, { saved: true });
+  } catch (error) {
+    if (isRecord(error) && error.code === '23514' && error.message === 'active_parent_required') {
+      return json(409, { error: 'Restore the Sale before restoring this Payment.' });
+    }
+    if (isRecord(error) && error.code === '23503') {
+      return json(409, { error: 'The Sale or Payment is no longer available.' });
+    }
+    return json(503, { error: 'Payment status could not be changed. Try again or contact an administrator.' });
   }
 }
