@@ -23,7 +23,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const { role, modules, rights } = result.access;
   const isManager = role === 'admin' || role === 'superadmin';
   const canAddSale = rights.includes('add_sale');
-  const notice = params.notice === 'created' ? 'Sale created. Its transaction number is shown in the list.' : null;
+  const canEditSale = rights.includes('edit_sale');
+  const notice = params.notice === 'created'
+    ? 'Sale created. Its transaction number is shown in the list.'
+    : params.notice === 'updated' ? 'Sale updated successfully.' : null;
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/sales">
@@ -84,6 +87,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       <th scope="col" className="px-4 py-3">Customer</th>
                       <th scope="col" className="px-4 py-3">Salesperson</th>
                       <th scope="col" className="px-4 py-3">Total</th>
+                      {canEditSale && <th scope="col" className="px-4 py-3">Actions</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
                     </tr>
@@ -98,6 +102,13 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         <td className="whitespace-nowrap px-4 py-3">
                           {sale.totalAmount === null ? <span title="At least one active line has no eligible price">Price unavailable</span> : sale.totalAmount}
                         </td>
+                        {canEditSale && <td className="whitespace-nowrap px-4 py-3">
+                          {sale.recordStatus !== 'inactive' && <Link
+                            href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
+                            className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                            Edit
+                          </Link>}
+                        </td>}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
                       </tr>

@@ -10,7 +10,10 @@ const compile = (source) => ts.transpileModule(source, {
 const originModule = uri(compile(await readFile(new URL('../lib/auth/request-origin.ts', import.meta.url), 'utf8')));
 const salesSource = compile((await readFile(new URL('../lib/sales.ts', import.meta.url), 'utf8'))
   .replace("from '@/lib/auth/request-origin'", `from '${originModule}'`));
-const { handleCreateSaleRequest, loadSalesList, isValidSalesDate, salesSearchFilter } = await import(uri(salesSource));
+const {
+  handleCreateSaleRequest, handleUpdateSaleRequest, loadSalesList, loadSaleEditPage,
+  isValidSalesDate, salesSearchFilter,
+} = await import(uri(salesSource));
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 after(() => {
   if (originalSecret === undefined) delete process.env.SUPABASE_SECRET_KEY;
@@ -25,15 +28,20 @@ const header = { salesDate: '2026-01-20', customerNo: 'c0001', employeeNo: '0000
 const request = (body, origin = 'https://hope.example.test') => new Request('https://hope.example.test/api/sales', {
   method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body),
 });
+const updateRequest = (body, origin = 'https://hope.example.test') => new Request('https://hope.example.test/api/sales/TR000125', {
+  method: 'PATCH', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body),
+});
 const dependencies = (overrides = {}) => ({
   appOrigin: 'https://hope.example.test',
   getActor: async () => actor(),
   listSales: async () => [],
   listCustomers: async () => [],
   listEligibleEmployees: async () => [],
+  getSaleForEdit: async (transactionNo) => ({ transactionNo, salesDate: '2026-01-01', customerNo: 'C0001', employeeNo: '00005' }),
   isCustomerActive: async () => true,
   isEmployeeEligible: async () => true,
   createSale: async () => 'TR000125',
+  updateSale: async () => true,
   ...overrides,
 });
 
@@ -110,11 +118,85 @@ test('New Sale rejects forged identifiers, invalid dates, cross-origin and ineli
   assert.equal(writes, 0);
 });
 
+test('Edit Sale requires edit_sale and updates only the validated header through its dependency', async () => {
+  let updated;
+  const response = await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
+    getActor: async () => actor('user', ['edit_sale']),
+    updateSale: async (transactionNo, input) => { updated = { transactionNo, ...input }; return true; },
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(updated, {
+    transactionNo: 'TR000125', salesDate: '2026-01-20', customerNo: 'C0001', employeeNo: '00005',
+  });
+  assert.deepEqual(await response.json(), { saved: true, transactionNo: 'TR000125' });
+
+  let writes = 0;
+  const denied = await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
+    getActor: async () => actor('user', ['add_sale']),
+    updateSale: async () => { writes += 1; return true; },
+  }));
+  assert.equal(denied.status, 403);
+  assert.equal(writes, 0);
+
+  const missingPrice = await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
+    getActor: async () => actor('user', ['edit_sale']),
+    updateSale: async () => { throw { code: '23514', message: 'sale_detail_price_not_available' }; },
+  }));
+  assert.equal(missingPrice.status, 409);
+  assert.match((await missingPrice.json()).error, /No changes were saved/);
+});
+
+test('Edit Sale rejects malformed keys, invalid headers, inactive references and missing active Sales', async () => {
+  const authorized = dependencies({ getActor: async () => actor('admin', ['edit_sale']) });
+  assert.equal((await handleUpdateSaleRequest(updateRequest(header), 'bad-key', authorized)).status, 400);
+  assert.equal((await handleUpdateSaleRequest(updateRequest({ ...header, salesDate: '2026-02-30' }), 'TR000125', authorized)).status, 400);
+  assert.equal((await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
+    getActor: async () => actor('admin', ['edit_sale']),
+    isEmployeeEligible: async () => false,
+  }))).status, 200); // Existing assignment is preserved; it is not a new salesperson selection.
+  assert.equal((await handleUpdateSaleRequest(updateRequest({ ...header, employeeNo: '00006' }), 'TR000125', dependencies({
+    getActor: async () => actor('admin', ['edit_sale']),
+    isEmployeeEligible: async () => false,
+  }))).status, 404);
+  assert.equal((await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
+    getActor: async () => actor('admin', ['edit_sale']),
+    getSaleForEdit: async () => null,
+    updateSale: async () => { throw new Error('must not update a missing Sale'); },
+  }))).status, 404);
+  assert.equal((await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
+    getActor: async () => actor('admin', ['edit_sale']),
+    updateSale: async () => false,
+  }))).status, 404);
+});
+
+test('Edit Sale page requires edit_sale and loads one active header with eligible options', async () => {
+  let requested;
+  const result = await loadSaleEditPage('TR000125', dependencies({
+    getActor: async () => actor('user', ['edit_sale']),
+    getSaleForEdit: async (transactionNo) => {
+      requested = transactionNo;
+      return { transactionNo, salesDate: '2026-01-01', customerNo: 'C0001', employeeNo: '00005' };
+    },
+    listCustomers: async (right) => { assert.equal(right, 'edit_sale'); return [{ customerNo: 'C0001', name: 'Acme' }]; },
+    listEligibleEmployees: async (right) => { assert.equal(right, 'edit_sale'); return [{ employeeNo: '00005', firstName: 'Jose', lastName: 'Reyes' }]; },
+  }));
+  assert.equal(result.kind, 'ok');
+  assert.equal(requested, 'TR000125');
+  assert.equal((await loadSaleEditPage('TR000125', dependencies({
+    getActor: async () => actor('user', ['add_sale']),
+  }))).kind, 'forbidden');
+  assert.equal((await loadSaleEditPage('invalid', dependencies())).kind, 'forbidden');
+});
+
 async function mockSalesServer({ role = 'user', rights = ['view_sale_detail'], rows = {} } = {}) {
   process.env.SUPABASE_SECRET_KEY = 'test-only-secret';
   const state = { access: { ...actor(role, rights), unavailable: false }, calls: [], rows, singles: {} };
   const accessModule = uri('export const loadCurrentErpModules = async () => globalThis.__s4SalesServer.access;');
   const adminModule = uri(`export const createSupabaseAdminClient = () => ({
+    rpc(name, args) {
+      globalThis.__s4SalesServer.calls.push({ rpc: name, args });
+      return Promise.resolve({ data: globalThis.__s4SalesServer.rpcResult ?? true, error: null });
+    },
     from(table) {
       const call = { table, filters: [] };
       const query = {
@@ -158,16 +240,60 @@ test('Sales data adapter ignores caller role and suppresses User status columns'
   assert.doesNotMatch(user.state.calls[0].columns, /is_deleted|stamp/);
 });
 
-test('Sales add form and routes expose generated transaction number without accepting it from clients', async () => {
+test('Edit Sale adapter reads only an active header and invokes the atomic database update', async () => {
+  const server = await mockSalesServer({ role: 'admin', rights: ['edit_sale'] });
+  server.state.singles.sales = {
+    transno: 'TR000125', salesdate: '2026-01-01', custno: 'C0001', empno: '00005',
+  };
+  const sale = await server.deps.getSaleForEdit('TR000125');
+  assert.deepEqual(sale, {
+    transactionNo: 'TR000125', salesDate: '2026-01-01', customerNo: 'C0001', employeeNo: '00005',
+  });
+  assert.deepEqual(server.state.calls[0].filters, [['transno', 'TR000125'], ['is_deleted', false]]);
+  const updated = await server.deps.updateSale('TR000125', {
+    salesDate: '2026-01-20', customerNo: 'C0002', employeeNo: '00007',
+  });
+  assert.equal(updated, true);
+  assert.deepEqual(server.state.calls.at(-1), {
+    rpc: 'update_sale_and_reprice',
+    args: { p_transno: 'TR000125', p_salesdate: '2026-01-20', p_custno: 'C0002', p_empno: '00007' },
+  });
+
+  const legacy = await mockSalesServer({ role: 'admin', rights: ['edit_sale'] });
+  legacy.state.singles.sales = {
+    transno: 'TR000126', salesdate: '2026-01-01', custno: null, empno: null,
+  };
+  assert.deepEqual(await legacy.deps.getSaleForEdit('TR000126'), {
+    transactionNo: 'TR000126', salesDate: '2026-01-01', customerNo: null, employeeNo: null,
+  });
+});
+
+test('Sales add/edit forms and routes enforce their separate rights', async () => {
   const form = await readFile(new URL('../app/erp/modules/sales/sale-header-form.tsx', import.meta.url), 'utf8');
   const route = await readFile(new URL('../app/api/sales/route.ts', import.meta.url), 'utf8');
+  const editRoute = await readFile(new URL('../app/api/sales/[transno]/route.ts', import.meta.url), 'utf8');
   const page = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
+  const editPage = await readFile(new URL('../app/erp/modules/sales/[transno]/edit/page.tsx', import.meta.url), 'utf8');
   assert.match(form, /name="salesDate"/);
   assert.match(form, /name="customerNo"/);
   assert.match(form, /name="employeeNo"/);
   assert.doesNotMatch(form, /name="transNo"/);
   assert.match(form, /result\.transactionNo/);
   assert.match(route, /handleCreateSaleRequest/);
+  assert.match(editRoute, /PATCH/);
+  assert.match(editRoute, /handleUpdateSaleRequest/);
   assert.match(page, /canAddSale &&/);
+  assert.match(page, /canEditSale &&/);
+  assert.match(editPage, /loadSaleEditPage/);
+  assert.match(form, /Price History/);
   assert.match(page, /sale\.totalAmount === null/);
+});
+
+test('Sale header edit migration never price-checks or reprices inactive Sale Detail lines', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261206140000_s4_dev_01_sales_header_edit.sql', import.meta.url), 'utf8');
+  const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.update_sale_and_reprice'));
+  const check = fn.slice(fn.indexOf('IF v_date_changed AND EXISTS'), fn.indexOf('sale_detail_price_not_available'));
+  assert.match(check, /WHERE d\.transno = p_transno\s+AND NOT d\.is_deleted\s+AND latest\.unitprice IS NULL/);
+  assert.match(fn, /SET unitprice = \([\s\S]*?\)\s+WHERE d\.transno = p_transno\s+AND NOT d\.is_deleted;/);
+  assert.match(fn, /SET unitprice = NULL\s+WHERE d\.transno = p_transno\s+AND d\.is_deleted/);
 });

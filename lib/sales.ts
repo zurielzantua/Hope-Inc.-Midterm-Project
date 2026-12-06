@@ -18,16 +18,24 @@ export type SalesListRow = {
   recordStatus?: 'active' | 'inactive';
   stamp?: string | null;
 };
+export type SalesEditRecord = {
+  transactionNo: string;
+  salesDate: string;
+  customerNo: string | null;
+  employeeNo: string | null;
+};
 
 type Dependencies = {
   appOrigin?: string;
   getActor: () => Promise<SalesActor | null>;
   listSales: (params: { status: SalesStatusFilter; search: string }) => Promise<SalesListRow[]>;
-  listCustomers: () => Promise<SalesCustomerOption[]>;
-  listEligibleEmployees: () => Promise<SalesEmployeeOption[]>;
-  isCustomerActive: (customerNo: string) => Promise<boolean>;
-  isEmployeeEligible: (employeeNo: string) => Promise<boolean>;
+  listCustomers: (requiredRight?: string) => Promise<SalesCustomerOption[]>;
+  listEligibleEmployees: (requiredRight?: string) => Promise<SalesEmployeeOption[]>;
+  getSaleForEdit: (transactionNo: string) => Promise<SalesEditRecord | null>;
+  isCustomerActive: (customerNo: string, requiredRight?: string) => Promise<boolean>;
+  isEmployeeEligible: (employeeNo: string, requiredRight?: string) => Promise<boolean>;
   createSale: (input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<string>;
+  updateSale: (transactionNo: string, input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<boolean>;
 };
 
 const CUSTOMER_NO = /^[A-Z0-9-]{1,5}$/;
@@ -142,7 +150,38 @@ export async function loadNewSalePage(deps: Dependencies) {
   }
 }
 
-async function requestActor(request: Request, deps: Dependencies) {
+export async function loadSaleEditPage(transactionNoValue: unknown, deps: Dependencies) {
+  let actor: SalesActor | null;
+  try { actor = await deps.getActor(); }
+  catch { return { kind: 'unavailable' as const }; }
+  if (!actor) return { kind: 'unauthenticated' as const };
+  if (actor.unavailable) return { kind: 'unavailable' as const };
+  if (!validRole(actor.role) || !actor.modules.some(({ code }) => code === 'sales') || !actor.rights.includes('edit_sale')) {
+    return { kind: 'forbidden' as const };
+  }
+  if (typeof transactionNoValue !== 'string' || !/^TR\d{6}$/.test(transactionNoValue)) {
+    return { kind: 'not-found' as const };
+  }
+  try {
+    const sale = await deps.getSaleForEdit(transactionNoValue);
+    if (!sale) return { kind: 'not-found' as const };
+    const [customers, employees] = await Promise.all([
+      deps.listCustomers('edit_sale'),
+      deps.listEligibleEmployees('edit_sale'),
+    ]);
+    return {
+      kind: 'ok' as const,
+      access: { role: actor.role as SalesRole, modules: actor.modules, rights: actor.rights },
+      sale,
+      customers,
+      employees,
+    };
+  } catch {
+    return { kind: 'unavailable' as const };
+  }
+}
+
+async function requestActor(request: Request, deps: Dependencies, requiredRight = 'add_sale') {
   if (!checkRequestOrigin(request, deps.appOrigin).ok || !isJsonRequest(request)) {
     return { response: json(403, { error: 'Request not allowed.' }) };
   }
@@ -151,8 +190,9 @@ async function requestActor(request: Request, deps: Dependencies) {
   catch { return { response: json(503, { error: 'Sales is temporarily unavailable.' }) }; }
   if (!actor) return { response: json(401, { error: 'Sign in to continue.' }) };
   if (actor.unavailable) return { response: json(503, { error: 'Sales is temporarily unavailable.' }) };
-  if (!validRole(actor.role) || !actor.modules.some(({ code }) => code === 'sales') || !actor.rights.includes('add_sale')) {
-    return { response: json(403, { error: 'You do not have permission to add a Sale.' }) };
+  if (!validRole(actor.role) || !actor.modules.some(({ code }) => code === 'sales') || !actor.rights.includes(requiredRight)) {
+    const action = requiredRight === 'edit_sale' ? 'edit' : 'add';
+    return { response: json(403, { error: `You do not have permission to ${action} a Sale.` }) };
   }
   return { actor };
 }
@@ -195,5 +235,46 @@ export async function handleCreateSaleRequest(request: Request, deps: Dependenci
       return json(409, { error: 'The selected Employee is no longer eligible for a new Sale.' });
     }
     return json(503, { error: 'Sale could not be created. Try again or contact an administrator.' });
+  }
+}
+
+export async function handleUpdateSaleRequest(request: Request, transactionNo: unknown, deps: Dependencies) {
+  const auth = await requestActor(request, deps, 'edit_sale');
+  if ('response' in auth) return auth.response;
+  if (typeof transactionNo !== 'string' || !/^TR\d{6}$/.test(transactionNo)) {
+    return json(400, { error: 'Enter a valid transaction number.' });
+  }
+  const input = parseSaleHeader(await readBody(request));
+  if (!input) return json(400, { error: 'Choose a valid Sales Date, active Customer, and eligible Employee.' });
+
+  try {
+    const currentSale = await deps.getSaleForEdit(transactionNo);
+    if (!currentSale) return json(404, { error: 'The active Sale could not be found.' });
+    const [customerActive, employeeEligible] = await Promise.all([
+      input.customerNo === currentSale.customerNo
+        ? Promise.resolve(true)
+        : deps.isCustomerActive(input.customerNo, 'edit_sale'),
+      input.employeeNo === currentSale.employeeNo
+        ? Promise.resolve(true)
+        : deps.isEmployeeEligible(input.employeeNo, 'edit_sale'),
+    ]);
+    if (!customerActive || !employeeEligible) {
+      return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
+    }
+    if (!await deps.updateSale(transactionNo, input)) {
+      return json(404, { error: 'The active Sale could not be found.' });
+    }
+    return json(200, { saved: true, transactionNo });
+  } catch (error) {
+    if (isRecord(error) && error.code === '23514' && error.message === 'sale_detail_price_not_available') {
+      return json(409, { error: 'The Sales Date cannot be changed because at least one line has no eligible Price History price. No changes were saved.' });
+    }
+    if (isRecord(error) && error.code === '23514' && error.message === 'active_parent_required') {
+      return json(409, { error: 'The selected Customer or Employee is no longer eligible. Refresh and choose an active record.' });
+    }
+    if (isRecord(error) && error.code === '23503') {
+      return json(400, { error: 'The selected Customer or Employee is unavailable.' });
+    }
+    return json(503, { error: 'Sale could not be updated. Try again or contact an administrator.' });
   }
 }

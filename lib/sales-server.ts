@@ -1,5 +1,5 @@
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
-import type { SalesActor, SalesCustomerOption, SalesEmployeeOption, SalesListRow, SalesRole, SalesStatusFilter } from '@/lib/sales';
+import type { SalesActor, SalesCustomerOption, SalesEditRecord, SalesEmployeeOption, SalesListRow, SalesRole, SalesStatusFilter } from '@/lib/sales';
 import { salesSearchFilter } from '@/lib/sales';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
@@ -147,20 +147,40 @@ export function salesDependencies() {
       if (transactionNos.some((transactionNo) => !totals.has(transactionNo))) throw new Error('Missing Sales total row');
       return salesRows.map((row) => mapSalesRow(row, role, customerNames, employeeNames, totals));
     },
-    listCustomers() {
-      return requireSalesAccess('add_sale').then(() => listOptions('customer_active', 'custno,custname', ['custname', 'custno'], mapCustomer));
+    listCustomers(requiredRight = 'add_sale') {
+      return requireSalesAccess(requiredRight).then(() => listOptions('customer_active', 'custno,custname', ['custname', 'custno'], mapCustomer));
     },
-    listEligibleEmployees() {
-      return requireSalesAccess('add_sale').then(() => listOptions('employee_active', 'empno,firstname,lastname', ['lastname', 'firstname', 'empno'], mapEmployee));
+    listEligibleEmployees(requiredRight = 'add_sale') {
+      return requireSalesAccess(requiredRight).then(() => listOptions('employee_active', 'empno,firstname,lastname', ['lastname', 'firstname', 'empno'], mapEmployee));
     },
-    async isCustomerActive(customerNo: string) {
-      await requireSalesAccess('add_sale');
+    async getSaleForEdit(transactionNo: string): Promise<SalesEditRecord | null> {
+      await requireSalesAccess('edit_sale');
+      const { data, error } = await adminClient().from('sales').select('transno,salesdate,custno,empno')
+        .eq('transno', transactionNo).eq('is_deleted', false).maybeSingle();
+      if (error) throw error;
+      if (data === null) return null;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid Sale header');
+      const row = data as Record<string, unknown>;
+      if (row.transno !== transactionNo || typeof row.salesdate !== 'string' ||
+          (row.custno !== null && typeof row.custno !== 'string') ||
+          (row.empno !== null && typeof row.empno !== 'string')) {
+        throw new Error('Invalid Sale header');
+      }
+      return {
+        transactionNo: row.transno,
+        salesDate: row.salesdate,
+        customerNo: nullableString(row.custno),
+        employeeNo: nullableString(row.empno),
+      };
+    },
+    async isCustomerActive(customerNo: string, requiredRight = 'add_sale') {
+      await requireSalesAccess(requiredRight);
       const { data, error } = await adminClient().from('customer_active').select('custno').eq('custno', customerNo).maybeSingle();
       if (error) throw error;
       return Boolean(data);
     },
-    async isEmployeeEligible(employeeNo: string) {
-      await requireSalesAccess('add_sale');
+    async isEmployeeEligible(employeeNo: string, requiredRight = 'add_sale') {
+      await requireSalesAccess(requiredRight);
       const { data, error } = await adminClient().from('employee_active').select('empno').eq('empno', employeeNo).is('sepdate', null).maybeSingle();
       if (error) throw error;
       return Boolean(data);
@@ -177,6 +197,18 @@ export function salesDependencies() {
         throw new Error('Invalid generated Sales transaction number');
       }
       return data.transno;
+    },
+    async updateSale(transactionNo: string, input: { salesDate: string; customerNo: string; employeeNo: string }) {
+      await requireSalesAccess('edit_sale');
+      const { data, error } = await adminClient().rpc('update_sale_and_reprice', {
+        p_transno: transactionNo,
+        p_salesdate: input.salesDate,
+        p_custno: input.customerNo,
+        p_empno: input.employeeNo,
+      });
+      if (error) throw error;
+      if (typeof data !== 'boolean') throw new Error('Invalid Sale edit result');
+      return data;
     },
   };
 }
