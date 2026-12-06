@@ -48,7 +48,7 @@ AS $function$
 $function$;
 
 CREATE FUNCTION public.report_top_sales(p_from date, p_to date, p_top_n integer)
-RETURNS TABLE (transno varchar(8), salesdate date, custno varchar(5), custname varchar, sales_total text)
+RETURNS TABLE (transno varchar(8), salesdate date, custno varchar(5), custname varchar, sales_total text, employee_name text)
 LANGUAGE sql STABLE SECURITY INVOKER
 SET search_path = ''
 AS $function$
@@ -56,12 +56,14 @@ AS $function$
            s.salesdate,
            s.custno,
            c.custname,
-           t.total_amount AS sales_total
+           t.total_amount AS sales_total,
+           NULLIF(concat_ws(' ', NULLIF(btrim(e.firstname), ''), NULLIF(btrim(e.lastname), '')), '') AS employee_name
       FROM public.sales_active AS s
       JOIN public.sales_totals AS t
         ON t.transno = s.transno
        AND t.total_amount IS NOT NULL
       LEFT JOIN public.customer_active AS c ON c.custno = s.custno
+      LEFT JOIN public.employee_active AS e ON e.empno = s.empno
      WHERE p_from IS NOT NULL
        AND p_to IS NOT NULL
        AND p_from <= p_to

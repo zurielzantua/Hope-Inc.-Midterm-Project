@@ -22,7 +22,7 @@ The Student Guide §3.7 shows Top Products ranked by Sales Amount; quantity is r
 |---|---|---|
 | `report_top_customers(date,date,integer)` | `custno`, `custname`, `sales_total` | Sales total descending, Customer No. ascending |
 | `report_top_products(date,date,integer)` | `prodcode`, `description`, `total_quantity`, `sales_total` | Sales amount descending, then quantity descending, Product Code ascending |
-| `report_top_sales(date,date,integer)` | `transno`, `salesdate`, `custno`, `custname`, `sales_total` | Sales total descending, Sales Date descending, Transaction No. descending |
+| `report_top_sales(date,date,integer)` | `transno`, `salesdate`, `custno`, `custname`, `sales_total`, `employee_name` | Sales total descending, Sales Date descending, Transaction No. descending |
 
 All queries use active Sales, active Products/Customers, the S4-DBA-01 `v_saleline`/`sales_totals` contracts, and the Sales Date for effective-price amounts. A Sale with an unavailable total is excluded as a whole from all three rankings so a partial line sum cannot look like a complete transaction. The application reports this exclusion to the user.
 

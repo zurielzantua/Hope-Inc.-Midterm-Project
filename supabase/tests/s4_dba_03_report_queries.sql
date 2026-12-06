@@ -87,6 +87,7 @@ DECLARE
     v_code text;
     v_total text;
     v_quantity text;
+    v_employee text;
 BEGIN
     SELECT custno, sales_total INTO v_code, v_total
       FROM public.report_top_customers(v_from, v_to, 1);
@@ -100,10 +101,11 @@ BEGIN
         RAISE EXCEPTION 'Top Products quantity/amount mismatch: %, %, %', v_code, v_quantity, v_total;
     END IF;
 
-    SELECT transno, sales_total INTO v_code, v_total
+    SELECT transno, sales_total, employee_name INTO v_code, v_total, v_employee
       FROM public.report_top_sales(v_from, v_to, 1);
-    IF v_code IS DISTINCT FROM v_sale OR v_total IS DISTINCT FROM '25.00' THEN
-        RAISE EXCEPTION 'Top Sales ranking mismatch: %, %', v_code, v_total;
+    IF v_code IS DISTINCT FROM v_sale OR v_total IS DISTINCT FROM '25.00'
+       OR v_employee IS DISTINCT FROM 'Report Fixture' THEN
+        RAISE EXCEPTION 'Top Sales ranking/employee mismatch: %, %, %', v_code, v_total, v_employee;
     END IF;
 
     IF (SELECT count(*) FROM public.report_top_sales(v_to + 1, v_to + 31, 10)) <> 0
