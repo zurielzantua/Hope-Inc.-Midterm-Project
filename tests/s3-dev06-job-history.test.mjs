@@ -231,6 +231,23 @@ async function mockJobHistoryServer({ role = 'user', rights = ['view_job_history
   return { state, deps: jobHistoryDependencies() };
 }
 
+test('Job options and history labels read the job table jobdesc column', async () => {
+  const { state, deps } = await mockJobHistoryServer({
+    rows: {
+      job_active: [{ jobcode: 'PR1', jobdesc: 'Programmer' }],
+      jobhistory_active: [{ empno: '00001', jobcode: 'PR1', deptcode: null, effdate: '2026-01-01', salary: '50000.00' }],
+    },
+  });
+
+  assert.deepEqual(await deps.listActiveJobs(), [{ jobCode: 'PR1', description: 'Programmer' }]);
+  assert.equal(state.calls[0].columns, 'jobcode,jobdesc');
+
+  state.calls.length = 0;
+  const history = await deps.listHistory('00001', 'user', true);
+  assert.equal(history[0].jobDescription, 'Programmer');
+  assert.equal(state.calls.find(({ table }) => table === 'job_active').columns, 'jobcode,jobdesc');
+});
+
 test('Server edit query omits salary unless the current actor has View Job History', async () => {
   const user = await mockJobHistoryServer({ role: 'user', rights: ['edit_job_history'] });
   user.state.singleRows.jobhistory_active = { jobcode: 'PR1', deptcode: 'IT', effdate: '2026-01-01', salary: '60000.00' };
