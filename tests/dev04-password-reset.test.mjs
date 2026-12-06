@@ -34,11 +34,6 @@ function dependencies(overrides = {}) {
       if (overrides.verifyError) throw overrides.verifyError;
       return overrides.verified ?? true;
     },
-    verifyRecoverySession: async (accessToken, refreshToken) => {
-      calls.push(['verifyRecoverySession', accessToken, refreshToken]);
-      if (overrides.sessionVerifyError) throw overrides.sessionVerifyError;
-      return overrides.sessionVerified ?? true;
-    },
     getRecoveryUser: async () => {
       calls.push(['getRecoveryUser']);
       if (overrides.statusError) throw overrides.statusError;
@@ -139,15 +134,14 @@ test('recovery verification fixes the token type and rejects invalid, expired, o
   assert.equal((await handleVerifyPasswordReset(post('/api/auth/password-reset/verify', { tokenHash: 'opaque-token-hash' }), dependencies({ verified: false }))).status, 400);
 });
 
-test('default Supabase recovery session tokens can establish a reset session', async () => {
+test('ordinary access and refresh tokens cannot establish a password-reset session', async () => {
   const deps = dependencies();
   const response = await handleVerifyPasswordReset(post('/api/auth/password-reset/verify', {
     accessToken: 'recovery-access-token',
     refreshToken: 'recovery-refresh-token',
   }), deps);
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: 'verified' });
-  assert.deepEqual(deps.calls, [['verifyRecoverySession', 'recovery-access-token', 'recovery-refresh-token']]);
+  assert.equal(response.status, 400);
+  assert.deepEqual(deps.calls, []);
 });
 
 test('recovery verification validates input and fails closed on provider errors', async () => {
@@ -189,4 +183,9 @@ test('recovery email keeps the one-time token in the URL fragment', async () => 
   const template = await readFile(new URL('../supabase/templates/password_recovery.html', import.meta.url), 'utf8');
   assert.match(template, /\{\{ \.RedirectTo \}\}#token_hash=\{\{ \.TokenHash \}\}&amp;type=recovery/);
   assert.doesNotMatch(template, /\?token_hash=/);
+
+  const form = await readFile(new URL('../app/reset-password/reset-password-form.tsx', import.meta.url), 'utf8');
+  assert.match(form, /body: JSON\.stringify\(\{ tokenHash \}\)/);
+  assert.doesNotMatch(form, /SessionTokens|body: JSON\.stringify\(\{ accessToken/);
+  assert.match(form, /fragment\.has\('access_token'\).*fragment\.has\('refresh_token'\)/s);
 });

@@ -144,6 +144,16 @@ URL hash), establish the session, and then call
 invites cannot use a PKCE code verifier created in the admin's browser, so use
 the token-hash/OTP verification flow or implicit flow for invites.
 
+Password recovery is stricter: the recovery email supplies its one-time
+`token_hash` in the URL fragment, and the server redeems it with
+`verifyOtp({ type: 'recovery' })`. Only that successful redemption creates the
+short-lived, signed `hope_password_recovery` cookie, bound to the verified
+Supabase user and session. The status and completion endpoints require that
+binding; an ordinary authenticated session or caller-supplied access/refresh
+tokens are not proof of a recovery link. The signing key is the existing
+server-only `SUPABASE_SECRET_KEY`. This protects the local reset endpoint but
+does not replace an isolated end-to-end test of email delivery and link expiry.
+
 Creating an Auth user does not create an `app_user` row. The trusted
 registration/provisioning path must insert it with `service_role`; a migration
 cannot create Auth users or passwords safely.
