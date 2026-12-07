@@ -15,6 +15,15 @@ function unavailable(userId: string, role: string): ErpModuleAccess {
   return { userId, role, modules: [], rights: [], unavailable: true };
 }
 
+// Guide §1.2 / Figs. 6-7: Superadmin can do everything and Admin manages all modules,
+// so both roles receive every active module and right in the catalogue. Users keep the
+// rights assigned to them in user_permission. The role comes from the server-verified
+// session (authorizeRequest), never from the client. Admin still cannot see or change
+// Superadmin accounts; that rule lives in User Management, not here.
+export function hasAllErpRights(role: string) {
+  return role === 'admin' || role === 'superadmin';
+}
+
 export async function loadCurrentErpModules(): Promise<ErpModuleAccess | null> {
   const access = await authorizeRequest();
   if (!access.allowed) return null;
@@ -33,23 +42,25 @@ export async function loadCurrentErpModules(): Promise<ErpModuleAccess | null> {
     return unavailable(userId, access.role);
   }
 
-  const { data: assignments, error: assignmentError } = await adminClient
-    .from('user_permission')
-    .select('right_id')
-    .eq('auth_user_id', userId)
-    .eq('is_deleted', false);
-  if (assignmentError) return unavailable(userId, access.role);
-
-  const rightIds = Array.from(new Set((assignments ?? [])
-    .map((assignment) => assignment.right_id)
-    .filter((rightId) => Number.isSafeInteger(rightId) && rightId > 0)));
-  if (rightIds.length === 0) return { userId, role: access.role, modules: [], rights: [], unavailable: false };
-
-  const { data: rights, error: rightError } = await adminClient
+  let rightQuery = adminClient
     .from('right_catalog')
-    .select('right_id,module_id,right_code')
-    .in('right_id', rightIds)
-    .eq('is_deleted', false);
+    .select('right_id,module_id,right_code');
+  if (!hasAllErpRights(access.role)) {
+    const { data: assignments, error: assignmentError } = await adminClient
+      .from('user_permission')
+      .select('right_id')
+      .eq('auth_user_id', userId)
+      .eq('is_deleted', false);
+    if (assignmentError) return unavailable(userId, access.role);
+
+    const rightIds = Array.from(new Set((assignments ?? [])
+      .map((assignment) => assignment.right_id)
+      .filter((rightId) => Number.isSafeInteger(rightId) && rightId > 0)));
+    if (rightIds.length === 0) return { userId, role: access.role, modules: [], rights: [], unavailable: false };
+    rightQuery = rightQuery.in('right_id', rightIds);
+  }
+
+  const { data: rights, error: rightError } = await rightQuery.eq('is_deleted', false);
   if (rightError) return unavailable(userId, access.role);
 
   const moduleIds = Array.from(new Set((rights ?? [])
