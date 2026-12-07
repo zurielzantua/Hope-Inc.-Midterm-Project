@@ -45,5 +45,17 @@ export function departmentListDependencies() {
       if (error || !Array.isArray(data)) throw error ?? new Error('Invalid department query result');
       return data.map((row: unknown) => mapDepartment(row, role));
     },
+    async countDepartments({ search }: { search: string }) {
+      const client = adminClient();
+      const count = async (isDeleted: boolean) => {
+        let query = client.from('department').select('deptcode', { count: 'exact', head: true }).eq('is_deleted', isDeleted);
+        if (search) query = query.or(departmentSearchFilter(search));
+        const { count: total, error } = await query;
+        if (error || typeof total !== 'number') throw error ?? new Error('Invalid department count result');
+        return total;
+      };
+      const [active, inactive] = await Promise.all([count(false), count(true)]);
+      return { active, inactive };
+    },
   };
 }

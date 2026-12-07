@@ -104,7 +104,7 @@ function mapJob(value: unknown): HistoryJobOption {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Job record');
   const row = value as Record<string, unknown>;
   if (typeof row.jobcode !== 'string') throw new Error('Invalid Job record');
-  return { jobCode: row.jobcode, description: nullableString(row.description) };
+  return { jobCode: row.jobcode, description: nullableString(row.jobdesc) };
 }
 
 function mapDepartment(value: unknown): HistoryDepartmentOption {
@@ -153,7 +153,7 @@ export function jobHistoryDependencies() {
       const departmentCodes = Array.from(new Set(records.map(({ departmentCode }) => departmentCode)
         .filter((code): code is string => code !== null)));
       const [jobs, departments] = await Promise.all([
-        jobCodes.length ? adminClient().from(userView ? 'job_active' : 'job').select('jobcode,description').in('jobcode', jobCodes)
+        jobCodes.length ? adminClient().from(userView ? 'job_active' : 'job').select('jobcode,jobdesc').in('jobcode', jobCodes)
           .then(({ data: rows, error: lookupError }) => {
             if (lookupError || !Array.isArray(rows)) throw lookupError ?? new Error('Invalid Job result');
             return rows.map(mapJob);
@@ -191,7 +191,7 @@ export function jobHistoryDependencies() {
       };
     },
     listActiveJobs() {
-      return listOptions('job_active', 'jobcode,description', 'jobcode', mapJob);
+      return listOptions('job_active', 'jobcode,jobdesc', 'jobcode', mapJob);
     },
     listActiveDepartments() {
       return listOptions('department_active', 'deptcode,deptname', 'deptcode', mapDepartment);
