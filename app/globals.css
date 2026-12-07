@@ -126,3 +126,40 @@ button:disabled {
     transition: none;
   }
 }
+
+/* Printing and Save as PDF (guide section 3.7): only the report content is printed. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  .print-report h1 {
+    font-size: 16pt;
+  }
+
+  .print-report table {
+    width: 100%;
+    font-size: 9.5pt;
+  }
+
+  .print-report thead {
+    display: table-header-group;
+  }
+
+  .print-report tr {
+    break-inside: avoid;
+  }
+
+  .print-report th {
+    background: #eee !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

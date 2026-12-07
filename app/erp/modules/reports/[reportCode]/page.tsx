@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../erp-shell';
 import { loadReportPage } from '@/lib/reports';
 import { reportDependencies } from '@/lib/reports-server';
-import { ReportPrintButton } from '../print-button';
+import { ReportPrintActions } from '../print-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,28 +57,29 @@ export default async function ReportPage({ params, searchParams }: ReportPagePro
 
   return (
     <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/modules/reports">
-      <Link href="/erp/modules/reports" className="text-sm font-medium text-teal underline">← Reports</Link>
-      <section className="mt-4 rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
+      <Link href="/erp/modules/reports" className="text-sm font-medium text-teal underline print:hidden">← Reports</Link>
+      <section className="print-report mt-4 rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7 print:mt-0 print:rounded-none print:border-0 print:p-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal">Reports / Read-only</p>
+            <p className="hidden text-xs font-semibold print:block">HOPE, INC. · ERP SYSTEM</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-teal print:hidden">Reports / Read-only</p>
             <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{result.report.title}</h1>
             {result.report.subtitle && <p className="mt-2 text-sm text-muted">{result.report.subtitle}</p>}
           </div>
-          <ReportPrintButton />
+          <ReportPrintActions title={result.report.title} />
         </header>
         {result.report.rows.length === 0 ? (
           <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No rows match this report.</p>
         ) : (
-          <div className="mt-5 overflow-x-auto rounded-md border border-line">
-            <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
+          <div className="mt-5 overflow-x-auto rounded-md border border-line print:overflow-visible print:rounded-none print:border-0">
+            <table className="w-full min-w-[48rem] border-collapse text-left text-sm print:min-w-0">
               <caption className="sr-only">{result.report.title}</caption>
               <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                 <tr>{result.report.columns.map((column) => <th key={column.key} scope="col" className="px-4 py-3">{column.label}</th>)}</tr>
               </thead>
               <tbody>
                 {result.report.rows.map((row, index) => <tr key={`${index}-${row.employeeNo ?? row.productCode ?? row.effectiveDate ?? ''}`} className="border-t border-line bg-surface text-ink">
-                  {result.report.columns.map((column) => <td key={column.key} className="whitespace-nowrap px-4 py-3">{row[column.key] || '—'}</td>)}
+                  {result.report.columns.map((column) => <td key={column.key} className="whitespace-nowrap px-4 py-3 print:whitespace-normal print:px-2 print:py-1">{row[column.key] || '—'}</td>)}
                 </tr>)}
               </tbody>
             </table>

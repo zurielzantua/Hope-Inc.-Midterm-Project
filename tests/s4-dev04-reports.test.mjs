@@ -230,7 +230,16 @@ test('Report pages provide print/PDF and Employee History selection without sens
   assert.match(indexPage, /loadReportIndex/);
   assert.match(reportPage, /loadReportPage/);
   assert.match(reportPage, /name="employee"/);
-  assert.match(reportPage, /ReportPrintButton/);
+  assert.match(reportPage, /<ReportPrintActions title=\{result\.report\.title\} \/>/);
   assert.match(printButton, /window\.print\(\)/);
+  assert.match(printButton, />Print<\/button>/);
+  assert.match(printButton, />Save as PDF<\/button>/);
+  assert.match(printButton, /print:hidden/);
+  assert.match(reportPage, /← Reports<\/Link>/);
+  assert.match(reportPage, /print:hidden">← Reports/);
+  const shell = await readFile(new URL('../app/erp/erp-shell.tsx', import.meta.url), 'utf8');
+  assert.match(shell, /<aside className="[^"]*print:hidden/);
+  const css = await readFile(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /@media print/);
   assert.doesNotMatch(reportPage, /birthDate|password|token/i);
 });
