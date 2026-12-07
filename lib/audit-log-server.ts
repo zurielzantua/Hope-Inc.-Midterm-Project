@@ -1,5 +1,5 @@
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
-import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, type AuditFilters, type AuditLogRow } from '@/lib/audit-log';
+import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, auditActorLabel, isAuthUserId, type AuditFilters, type AuditLogRow } from '@/lib/audit-log';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
@@ -37,8 +37,25 @@ function mapAuditRow(value: unknown): AuditLogRow {
     action: row.action as AuditLogRow['action'],
     recordKey: row.record_key,
     actor: row.action_by,
+    actorLabel: row.action_by,
     actionAt: row.action_at,
   };
+}
+
+async function withReadableActors(admin: ReturnType<typeof adminClient>, rows: AuditLogRow[]) {
+  const ids = Array.from(new Set(rows.map(({ actor }) => actor).filter(isAuthUserId).map((id) => id.toLowerCase())));
+  const emailByAuthId = new Map<string, string>();
+  if (ids.length) {
+    const { data, error } = await admin.from('app_user').select('auth_user_id,email').in('auth_user_id', ids);
+    if (error || !Array.isArray(data)) throw error ?? new Error('Audit actors are unavailable');
+    for (const value of data) {
+      const user = record(value);
+      if (typeof user.auth_user_id === 'string' && typeof user.email === 'string') {
+        emailByAuthId.set(user.auth_user_id.toLowerCase(), user.email);
+      }
+    }
+  }
+  return rows.map((row) => ({ ...row, actorLabel: auditActorLabel(row.actor, emailByAuthId) }));
 }
 
 function nextDate(value: string) {
@@ -58,7 +75,8 @@ export function auditLogDependencies() {
     async listAuditLog(filters: AuditFilters) {
       await requireSuperadmin();
       // Do not select old_values/new_values; they can contain sensitive record fields.
-      let query = adminClient().from('audit_log_superadmin')
+      const admin = adminClient();
+      let query = admin.from('audit_log_superadmin')
         .select('audit_id,table_name,action,record_key,action_by,action_at');
       if (filters.actor) query = query.eq('action_by', filters.actor);
       if (filters.action) query = query.eq('action', filters.action);
@@ -71,7 +89,8 @@ export function auditLogDependencies() {
         .order('audit_id', { ascending: false }).range(start, start + AUDIT_PAGE_SIZE);
       if (error || !Array.isArray(data)) throw error ?? new Error('Audit rows are unavailable');
       const mapped = data.map(mapAuditRow);
-      return { rows: mapped.slice(0, AUDIT_PAGE_SIZE), hasNextPage: mapped.length > AUDIT_PAGE_SIZE };
+      const rows = await withReadableActors(admin, mapped.slice(0, AUDIT_PAGE_SIZE));
+      return { rows, hasNextPage: mapped.length > AUDIT_PAGE_SIZE };
     },
   };
 }

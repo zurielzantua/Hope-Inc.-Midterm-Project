@@ -109,7 +109,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                   <td className="whitespace-nowrap px-4 py-3">{new Intl.DateTimeFormat('en-PH', {
                     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila',
                   }).format(new Date(row.actionAt))}</td>
-                  <td className="px-4 py-3">{row.actor}</td>
+                  <td className="px-4 py-3" title={row.actorLabel === row.actor ? undefined : row.actor}>{row.actorLabel}</td>
                   <td className="whitespace-nowrap px-4 py-3">{row.action}</td>
                   <td className="whitespace-nowrap px-4 py-3">{row.tableName}</td>
                   <td className="break-all px-4 py-3">{row.recordKey || '—'}</td>

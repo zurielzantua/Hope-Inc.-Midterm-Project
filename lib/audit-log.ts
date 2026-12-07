@@ -22,10 +22,26 @@ export type AuditLogRow = {
   action: AuditAction;
   recordKey: string | null;
   actor: string;
+  actorLabel: string;
   actionAt: string;
 };
 export type AuditFilters = { actor: string; action: AuditAction | ''; table: string; recordKey: string; from: string; to: string; page: number };
 export type AuditPageData = { filters: AuditFilters; rows: AuditLogRow[]; hasPreviousPage: boolean; hasNextPage: boolean };
+
+const AUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isAuthUserId(value: string) {
+  return AUTH_UUID.test(value);
+}
+
+// Readable identity for the Actor column. New rows already store the user's email
+// (S1-DBA-06 audit actor contract); older rows may hold the bare auth uuid, which is
+// resolved through app_user. System writes read "System (<role>)".
+export function auditActorLabel(actor: string, emailByAuthId: ReadonlyMap<string, string>) {
+  if (isAuthUserId(actor)) return emailByAuthId.get(actor.toLowerCase()) ?? `Unknown user (${actor})`;
+  if (actor.startsWith('system:')) return `System (${actor.slice('system:'.length) || 'unknown'})`;
+  return actor;
+}
 
 type Dependencies = {
   getActor: () => Promise<AuditActor | null>;
