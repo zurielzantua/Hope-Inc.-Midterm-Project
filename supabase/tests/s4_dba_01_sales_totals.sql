@@ -132,7 +132,7 @@ SET LOCAL ROLE service_role;
 DO $test$
 DECLARE
     v_sale text := pg_catalog.current_setting('hope.s4_dba_01.priced_sale');
-    v_unpriced_sale text := 'TR000075'; -- seeded legacy Sale with no effective price for NB0005
+    v_restored_sale text := 'TR000075'; -- legacy Sale whose NB0005 price row was restored (HopeDB_audit.sql.txt:1038)
     v_empty_sale text := pg_catalog.current_setting('hope.s4_dba_01.empty_sale');
     v_inactive_sale text := pg_catalog.current_setting('hope.s4_dba_01.inactive_sale');
     v_unit text;
@@ -153,27 +153,29 @@ BEGIN
         RAISE EXCEPTION 'Priced transaction total is incorrect: total %, unpriced %', v_total, v_unpriced;
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1 FROM public.pricehist_active
+         WHERE effdate = DATE '2011-02-01' AND prodcode = 'NB0005' AND unitprice = 1184.72
+    ) THEN
+        RAISE EXCEPTION 'HopeDB Price History row 2011-02-01 NB0005 1184.72 is missing';
+    END IF;
+
     SELECT unitprice, linetotal INTO v_unit, v_line
-      FROM public.v_saleline WHERE transno = v_unpriced_sale;
-    IF v_unit IS NOT NULL OR v_line IS NOT NULL THEN
-        RAISE EXCEPTION 'Missing eligible price must remain NULL, got unit %, line %', v_unit, v_line;
+      FROM public.v_saleline WHERE transno = v_restored_sale AND prodcode = 'NB0005';
+    IF v_unit IS DISTINCT FROM '1184.72' OR v_line IS DISTINCT FROM '5923.60' THEN
+        RAISE EXCEPTION 'Restored NB0005 line is not priced from 2011-02-01: unit %, line %', v_unit, v_line;
     END IF;
     SELECT total_amount, unpriced_line_count INTO v_total, v_unpriced
-      FROM public.sales_totals WHERE transno = v_unpriced_sale;
-    IF v_total IS NOT NULL OR v_unpriced < 1 THEN
-        RAISE EXCEPTION 'Incomplete transaction must report NULL total and an unpriced line';
+      FROM public.sales_totals WHERE transno = v_restored_sale;
+    IF v_total IS NULL OR v_unpriced <> 0
+       OR v_total::numeric <> (SELECT sum(linetotal::numeric) FROM public.v_saleline WHERE transno = v_restored_sale) THEN
+        RAISE EXCEPTION 'Restored legacy transaction total is incorrect: total %, unpriced %', v_total, v_unpriced;
     END IF;
 
-    SELECT unitprice, linetotal INTO v_unit, v_line
-      FROM public.v_saleline WHERE transno = v_unpriced_sale AND prodcode = 'NB0005';
-    IF v_unit IS NOT NULL OR v_line IS NOT NULL THEN
-        RAISE EXCEPTION 'Legacy line without an effective price must remain explicitly unpriced';
-    END IF;
-
-    -- Full legacy-NULL assertion. The controlled fresh replay baseline has 26
-    -- NULL snapshot rows, all for NB0005. Compare the complete set rather than
-    -- one sample so a priced row left NULL, or an unpriced row given an invented
-    -- value, fails even when the database also contains synthetic fixtures.
+    -- Full legacy-NULL assertion. After restoring the HopeDB NB0005 price row
+    -- the controlled fresh replay baseline has 0 NULL snapshot rows (it had 26,
+    -- all NB0005, before 20261207100000). Compare the complete set so a priced
+    -- row left NULL, or an unpriced row given an invented value, fails.
     SELECT count(*) INTO v_unpriced
       FROM public.salesdetail d
       JOIN public.sales s USING (transno)
@@ -191,6 +193,9 @@ BEGIN
     IF v_unpriced <> v_expected_null THEN
         RAISE EXCEPTION 'Legacy NULL snapshot count mismatch: actual %, expected %',
             v_unpriced, v_expected_null;
+    END IF;
+    IF v_unpriced <> 0 THEN
+        RAISE EXCEPTION 'Expected 0 active NULL unit-price snapshots after the NB0005 restore, got %', v_unpriced;
     END IF;
     SELECT count(*) INTO v_priced_null
       FROM public.salesdetail d
