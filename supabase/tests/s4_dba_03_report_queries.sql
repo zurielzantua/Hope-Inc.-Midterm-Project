@@ -117,14 +117,17 @@ BEGIN
        OR (SELECT count(*) FROM public.report_top_sales(v_from, v_to, 100)) <> 3 THEN
         RAISE EXCEPTION 'Top report row counts are incorrect';
     END IF;
-    IF EXISTS (
+    -- S4-DBA-01 (20261207100000) restores the HopeDB price row
+    -- 2011-02-01 NB0005 1184.72, so the legacy NB0005 Sales are priced and
+    -- must now appear in the Top reports (previously 26 NULL rows were omitted).
+    IF NOT EXISTS (
         SELECT 1 FROM public.report_top_sales(DATE '2011-02-01', DATE '2011-02-01', 100)
          WHERE transno = 'TR000075'
-    ) OR EXISTS (
+    ) OR NOT EXISTS (
         SELECT 1 FROM public.report_top_products(DATE '2011-02-01', DATE '2011-02-01', 100)
          WHERE prodcode = 'NB0005'
     ) THEN
-        RAISE EXCEPTION 'Legacy Sales without an effective price must be omitted from Top reports';
+        RAISE EXCEPTION 'Legacy NB0005 Sales must appear in Top reports after the price row restore';
     END IF;
 END;
 $test$;
