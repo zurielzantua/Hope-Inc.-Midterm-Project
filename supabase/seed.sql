@@ -55,7 +55,9 @@ VALUES
     ('Q9002', 'Demo', 'Two', 'F', DATE '1991-02-02', DATE '2018-03-01', DATE '2023-12-31', false),
     ('Q9003', 'Demo', 'Three', 'M', DATE '1992-03-03', DATE '2019-04-01', NULL, false),
     ('Q9004', 'Demo', 'Four', 'F', DATE '1993-04-04', DATE '2022-05-01', NULL, false),
-    ('Q9005', 'Demo', 'Five', 'F', DATE '1994-05-05', DATE '2024-01-01', NULL, false);
+    ('Q9005', 'Demo', 'Five', 'F', DATE '1994-05-05', DATE '2024-01-01', NULL, false),
+    -- Guide E-004 watch-out: separated AND soft-deleted are independent states.
+    ('Q9006', 'Demo', 'Six', 'M', DATE '1988-06-06', DATE '2017-01-02', DATE '2021-06-30', false);
 
 INSERT INTO public.jobhistory (empno, jobcode, effdate, salary, deptcode, is_deleted)
 VALUES
@@ -64,10 +66,11 @@ VALUES
     ('Q9002', 'Q913', DATE '2018-03-01', 900.00, 'Q92', false),
     ('Q9003', 'Q914', DATE '2019-04-01', 800.00, 'Q93', true),
     ('Q9004', 'Q911', DATE '2022-05-01', 700.00, 'Q91', false),
-    ('Q9004', 'Q912', DATE '2035-01-01', 1100.00, 'Q92', false);
+    ('Q9004', 'Q912', DATE '2035-01-01', 1100.00, 'Q92', false),
+    ('Q9006', 'Q913', DATE '2017-01-02', 850.00, 'Q92', true);
 
 -- Deleted demo parents retain only deleted history; active parents have active children.
-UPDATE public.employee SET is_deleted = true WHERE empno = 'Q9003';
+UPDATE public.employee SET is_deleted = true WHERE empno IN ('Q9003', 'Q9006');
 UPDATE public.department SET is_deleted = true WHERE deptcode = 'Q93';
 UPDATE public.job SET is_deleted = true WHERE jobcode = 'Q914';
 

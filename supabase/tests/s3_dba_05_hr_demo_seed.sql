@@ -12,8 +12,8 @@ DECLARE
 BEGIN
     IF (SELECT count(*) FROM public.department WHERE deptcode LIKE 'Q9%') <> 3
        OR (SELECT count(*) FROM public.job WHERE jobcode LIKE 'Q9%') <> 4
-       OR (SELECT count(*) FROM public.employee WHERE empno LIKE 'Q9%') <> 5
-       OR (SELECT count(*) FROM public.jobhistory WHERE empno LIKE 'Q9%') <> 6 THEN
+       OR (SELECT count(*) FROM public.employee WHERE empno LIKE 'Q9%') <> 6
+       OR (SELECT count(*) FROM public.jobhistory WHERE empno LIKE 'Q9%') <> 7 THEN
         RAISE EXCEPTION 'HR demo fixture counts do not match the deterministic seed';
     END IF;
 
@@ -23,6 +23,24 @@ BEGIN
        OR NOT EXISTS (SELECT 1 FROM public.employee WHERE empno = 'Q9005' AND NOT is_deleted)
        OR EXISTS (SELECT 1 FROM public.jobhistory WHERE empno = 'Q9005') THEN
         RAISE EXCEPTION 'active, separated, deleted or no-history Employee cases are missing';
+    END IF;
+
+    -- Guide E-004 watch-out: one Employee is both separated and soft-deleted,
+    -- with a valid separation date and only soft-deleted history.
+    IF NOT EXISTS (
+        SELECT 1 FROM public.employee
+         WHERE empno = 'Q9006' AND is_deleted
+           AND sepdate IS NOT NULL AND sepdate >= hiredate
+    ) OR EXISTS (
+        SELECT 1 FROM public.jobhistory WHERE empno = 'Q9006' AND NOT is_deleted
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.jobhistory WHERE empno = 'Q9006' AND is_deleted
+    ) THEN
+        RAISE EXCEPTION 'separated-and-deleted Employee fixture (E-004) is missing or inconsistent';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.employee WHERE empno LIKE 'Q9%' AND sepdate < hiredate) THEN
+        RAISE EXCEPTION 'HR demo seed has a separation date before the hire date';
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM public.jobhistory WHERE empno = 'Q9003' AND jobcode = 'Q914' AND deptcode = 'Q93' AND is_deleted)
