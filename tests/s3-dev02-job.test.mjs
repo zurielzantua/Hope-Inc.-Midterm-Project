@@ -150,10 +150,11 @@ async function mockListServer({ role = 'user', result = { data: [], error: null 
     from(table) {
       const call = { table, filters: [] };
       const query = {
-        select(columns) { call.columns = columns; return this; },
+        select(columns, options) { call.columns = columns; if (options) call.selectOptions = options; return this; },
         eq(column, value) { call.filters.push([column, value]); return this; },
         or(filter) { call.filter = filter; return this; },
         order(column, options) { call.order = [column, options]; globalThis.__jobListServer.queries.push(call); return Promise.resolve(globalThis.__jobListServer.result); },
+        then(resolve, reject) { globalThis.__jobListServer.queries.push(call); return Promise.resolve(globalThis.__jobListServer.result).then(resolve, reject); },
       };
       return query;
     },
@@ -226,4 +227,38 @@ test('Jobs and Departments tabs link to implemented HR routes', async () => {
   assert.match(page, /rights\.includes\('edit_job'\)/);
   assert.match(page, /rights\.includes\('delete_job'\)/);
   assert.match(page, /const canRestore = isManager/);
+});
+
+test('Job list returns server-side status counts for managers only', async () => {
+  let counted = 0;
+  const deps = (role) => ({
+    getAccess: async () => actor(role),
+    listJobs: async () => [],
+    countJobs: async ({ search }) => { counted += 1; assert.equal(search, 'mgr'); return { active: 5, inactive: 2 }; },
+  });
+  const admin = await loadJobList({ search: ' mgr ', status: 'active' }, deps('admin'));
+  assert.deepEqual(admin.counts, { active: 5, inactive: 2, all: 7 });
+  const user = await loadJobList({ search: 'mgr' }, deps('user'));
+  assert.equal(user.counts, undefined);
+  assert.equal(counted, 1);
+  const failing = await loadJobList({}, { ...deps('superadmin'), countJobs: async () => { throw new Error('down'); } });
+  assert.equal(failing.kind, 'unavailable');
+});
+
+test('Job count adapter uses exact head counts per status with the escaped search filter', async () => {
+  const admin = await mockListServer({ role: 'admin', result: { count: 4, error: null } });
+  assert.deepEqual(await admin.deps.countJobs({ search: 'x_y' }), { active: 4, inactive: 4 });
+  assert.equal(admin.state.queries.length, 2);
+  for (const query of admin.state.queries) {
+    assert.equal(query.table, 'job');
+    assert.deepEqual(query.selectOptions, { count: 'exact', head: true });
+    assert.match(query.filter, /x\\\\_y/);
+  }
+  assert.deepEqual(admin.state.queries.map((query) => query.filters), [[['is_deleted', false]], [['is_deleted', true]]]);
+});
+
+test('Job page shows Active/Inactive/All tabs with counts instead of a status select', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/jobs/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /<select id="job-status"/);
+  assert.match(page, /isManager && result\.counts && \(\s*<RecordStatusTabs/);
 });

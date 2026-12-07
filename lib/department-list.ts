@@ -9,6 +9,7 @@ export type DepartmentListRow = {
   stamp?: string | null;
 };
 export type DepartmentListFilters = { search: string; status: DepartmentStatusFilter };
+export type DepartmentStatusCounts = { active: number; inactive: number; all: number };
 export type DepartmentListAccess = {
   role: string;
   modules: ErpModule[];
@@ -20,10 +21,11 @@ type DepartmentQuery = DepartmentListFilters & { role: DepartmentRole };
 type Dependencies = {
   getAccess: () => Promise<DepartmentListAccess | null>;
   listDepartments: (query: DepartmentQuery) => Promise<DepartmentListRow[]>;
+  countDepartments?: (query: { search: string }) => Promise<{ active: number; inactive: number }>;
 };
 type Access = { role: DepartmentRole; modules: ErpModule[]; rights: string[] };
 export type DepartmentListResult =
-  | { kind: 'ok'; access: Access; filters: DepartmentListFilters; departments: DepartmentListRow[] }
+  | { kind: 'ok'; access: Access; filters: DepartmentListFilters; departments: DepartmentListRow[]; counts?: DepartmentStatusCounts }
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'invalid'; access: Access; message: string }
@@ -72,8 +74,13 @@ export async function loadDepartmentList(
   const filters = { search, status };
 
   try {
-    const departments = await deps.listDepartments({ role, ...filters });
-    return { kind: 'ok', access, filters, departments };
+    const [departments, counted] = await Promise.all([
+      deps.listDepartments({ role, ...filters }),
+      role !== 'user' && deps.countDepartments ? deps.countDepartments({ search }) : Promise.resolve(null),
+    ]);
+    if (!counted) return { kind: 'ok', access, filters, departments };
+    const counts = { active: counted.active, inactive: counted.inactive, all: counted.active + counted.inactive };
+    return { kind: 'ok', access, filters, departments, counts };
   } catch {
     return { kind: 'unavailable', access };
   }
@@ -101,6 +108,7 @@ export async function handleDepartmentListRequest(request: Request, deps: Depend
   if (result.kind === 'unavailable') return privateJson(503, { error: 'Department records are temporarily unavailable.' });
   return privateJson(200, {
     departments: result.departments,
+    ...(result.counts ? { counts: result.counts } : {}),
     search: result.filters.search,
     status: result.filters.status,
   });
