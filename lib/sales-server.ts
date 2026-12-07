@@ -1,6 +1,6 @@
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
-import type { SalesActor, SalesCustomerOption, SalesEmployeeOption, SalesListRow, SalesRole, SalesStatusFilter } from '@/lib/sales';
-import { salesSearchFilter } from '@/lib/sales';
+import type { SalesActor, SalesCustomerOption, SalesEditRecord, SalesEmployeeOption, SalesListRow, SalesRole, SalesStatusFilter } from '@/lib/sales';
+import { customerNameSearchFilter, employeeNameSearchFilter, salesSearchFilter } from '@/lib/sales';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
@@ -85,6 +85,38 @@ function mapTotal(value: unknown) {
   return { transactionNo: row.transno, total, unpriced: row.unpriced_line_count };
 }
 
+const NAME_MATCH_LIMIT = 500;
+
+function matchedCodes(rows: unknown, column: 'custno' | 'empno') {
+  if (!Array.isArray(rows)) throw new Error('Invalid Sales name search result');
+  return rows.map((row) => {
+    const value = row && typeof row === 'object' && !Array.isArray(row) ? (row as Record<string, unknown>)[column] : undefined;
+    if (typeof value !== 'string') throw new Error('Invalid Sales name search result');
+    return value;
+  });
+}
+
+/** Builds the Sales search clause, resolving customer and salesperson names to codes on the server. */
+async function salesSearchClause(search: string, userView: boolean) {
+  const client = adminClient();
+  const [customers, employees] = await Promise.all([
+    client.from(userView ? 'customer_active' : 'customer').select('custno')
+      .or(customerNameSearchFilter(search)).limit(NAME_MATCH_LIMIT),
+    client.from(userView ? 'employee_active' : 'employee').select('empno')
+      .or(employeeNameSearchFilter(search)).limit(NAME_MATCH_LIMIT),
+  ]);
+  if (customers.error) throw customers.error;
+  if (employees.error) throw employees.error;
+  return salesSearchFilter(search, {
+    customerNos: matchedCodes(customers.data, 'custno'),
+    employeeNos: matchedCodes(employees.data, 'empno'),
+  });
+}
+
+function validSalesSearch(search: string) {
+  return search.length <= 100 && !/[\u0000-\u001f\u007f]/.test(search);
+}
+
 async function listOptions<T>(table: 'customer_active' | 'employee_active', columns: string, order: string[], mapper: (value: unknown) => T) {
   let query = adminClient().from(table).select(columns);
   if (table === 'employee_active') query = query.is('sepdate', null);
@@ -113,7 +145,7 @@ export function salesDependencies() {
       let query = adminClient().from(userView ? 'sales_active' : 'sales')
         .select(userView ? 'transno,salesdate,custno,empno' : 'transno,salesdate,custno,empno,is_deleted,stamp');
       if (!userView && status !== 'all') query = query.eq('is_deleted', status === 'inactive');
-      if (search) query = query.or(salesSearchFilter(search));
+      if (search) query = query.or(await salesSearchClause(search, userView));
       const { data, error } = await query.order('salesdate', { ascending: false }).order('transno', { ascending: false });
       if (error || !Array.isArray(data)) throw error ?? new Error('Invalid Sales list result');
       if (data.length === 0) return [];
@@ -147,20 +179,56 @@ export function salesDependencies() {
       if (transactionNos.some((transactionNo) => !totals.has(transactionNo))) throw new Error('Missing Sales total row');
       return salesRows.map((row) => mapSalesRow(row, role, customerNames, employeeNames, totals));
     },
-    listCustomers() {
-      return requireSalesAccess('add_sale').then(() => listOptions('customer_active', 'custno,custname', ['custname', 'custno'], mapCustomer));
+    async countSales({ search }: { search: string }) {
+      const access = await requireSalesAccess();
+      if (access.role === 'user') throw new Error('Sales status counts are manager-only');
+      if (!validSalesSearch(search)) throw new Error('Invalid Sales filters');
+      const clause = search ? await salesSearchClause(search, false) : null;
+      const client = adminClient();
+      const count = async (isDeleted: boolean) => {
+        let query = client.from('sales').select('transno', { count: 'exact', head: true }).eq('is_deleted', isDeleted);
+        if (clause) query = query.or(clause);
+        const { count: total, error } = await query;
+        if (error || typeof total !== 'number') throw error ?? new Error('Invalid Sales count result');
+        return total;
+      };
+      const [active, inactive] = await Promise.all([count(false), count(true)]);
+      return { active, inactive };
     },
-    listEligibleEmployees() {
-      return requireSalesAccess('add_sale').then(() => listOptions('employee_active', 'empno,firstname,lastname', ['lastname', 'firstname', 'empno'], mapEmployee));
+    listCustomers(requiredRight = 'add_sale') {
+      return requireSalesAccess(requiredRight).then(() => listOptions('customer_active', 'custno,custname', ['custname', 'custno'], mapCustomer));
     },
-    async isCustomerActive(customerNo: string) {
-      await requireSalesAccess('add_sale');
+    listEligibleEmployees(requiredRight = 'add_sale') {
+      return requireSalesAccess(requiredRight).then(() => listOptions('employee_active', 'empno,firstname,lastname', ['lastname', 'firstname', 'empno'], mapEmployee));
+    },
+    async getSaleForEdit(transactionNo: string): Promise<SalesEditRecord | null> {
+      await requireSalesAccess('edit_sale');
+      const { data, error } = await adminClient().from('sales').select('transno,salesdate,custno,empno')
+        .eq('transno', transactionNo).eq('is_deleted', false).maybeSingle();
+      if (error) throw error;
+      if (data === null) return null;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid Sale header');
+      const row = data as Record<string, unknown>;
+      if (row.transno !== transactionNo || typeof row.salesdate !== 'string' ||
+          (row.custno !== null && typeof row.custno !== 'string') ||
+          (row.empno !== null && typeof row.empno !== 'string')) {
+        throw new Error('Invalid Sale header');
+      }
+      return {
+        transactionNo: row.transno,
+        salesDate: row.salesdate,
+        customerNo: nullableString(row.custno),
+        employeeNo: nullableString(row.empno),
+      };
+    },
+    async isCustomerActive(customerNo: string, requiredRight = 'add_sale') {
+      await requireSalesAccess(requiredRight);
       const { data, error } = await adminClient().from('customer_active').select('custno').eq('custno', customerNo).maybeSingle();
       if (error) throw error;
       return Boolean(data);
     },
-    async isEmployeeEligible(employeeNo: string) {
-      await requireSalesAccess('add_sale');
+    async isEmployeeEligible(employeeNo: string, requiredRight = 'add_sale') {
+      await requireSalesAccess(requiredRight);
       const { data, error } = await adminClient().from('employee_active').select('empno').eq('empno', employeeNo).is('sepdate', null).maybeSingle();
       if (error) throw error;
       return Boolean(data);
@@ -189,6 +257,18 @@ export function salesDependencies() {
         .maybeSingle();
       if (error) throw error;
       return Boolean(data);
+    },
+    async updateSale(transactionNo: string, input: { salesDate: string; customerNo: string; employeeNo: string }) {
+      await requireSalesAccess('edit_sale');
+      const { data, error } = await adminClient().rpc('update_sale_and_reprice', {
+        p_transno: transactionNo,
+        p_salesdate: input.salesDate,
+        p_custno: input.customerNo,
+        p_empno: input.employeeNo,
+      });
+      if (error) throw error;
+      if (typeof data !== 'boolean') throw new Error('Invalid Sale edit result');
+      return data;
     },
   };
 }
