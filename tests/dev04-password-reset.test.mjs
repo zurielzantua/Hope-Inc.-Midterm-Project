@@ -189,3 +189,37 @@ test('recovery email keeps the one-time token in the URL fragment', async () => 
   assert.doesNotMatch(form, /SessionTokens|body: JSON\.stringify\(\{ accessToken/);
   assert.match(form, /fragment\.has\('access_token'\).*fragment\.has\('refresh_token'\)/s);
 });
+
+// Isolates the reset-link rule from the shared origin check (covered by its own tests).
+const trustingOriginUrl = `data:text/javascript;base64,${Buffer.from(
+  "export const checkRequestOrigin = () => ({ ok: true }); export const isJsonRequest = () => true;",
+).toString('base64')}`;
+const isolatedOutput = ts.transpileModule(
+  (await readFile(new URL('../lib/auth/password-reset.ts', import.meta.url), 'utf8'))
+    .replace("from '@/lib/auth/request-origin'", `from '${trustingOriginUrl}'`),
+  { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+).outputText;
+const { handlePasswordResetRequest: requestWithTrustedOrigin } =
+  await import(`data:text/javascript;base64,${Buffer.from(isolatedOutput).toString('base64')}`);
+
+test('production builds send reset links to an http app URL only on a loopback host', async (t) => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  t.after(() => { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; });
+
+  for (const appOrigin of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
+    const deps = dependencies();
+    deps.appOrigin = appOrigin;
+    const response = await requestWithTrustedOrigin(post('/api/auth/password-reset/request', { email: 'user@example.test' }, appOrigin), deps);
+    assert.equal(response.status, 202, appOrigin);
+    assert.equal(deps.calls[0][2], `${appOrigin}/reset-password`);
+  }
+
+  for (const appOrigin of ['http://hope.example', 'http://192.168.1.10:3000', 'http://localhost.attacker.example:3000']) {
+    const deps = dependencies();
+    deps.appOrigin = appOrigin;
+    const response = await requestWithTrustedOrigin(post('/api/auth/password-reset/request', { email: 'user@example.test' }, appOrigin), deps);
+    assert.equal(response.status, 503, appOrigin);
+    assert.equal(deps.calls.length, 0);
+  }
+});

@@ -22,7 +22,9 @@ function recoveryRedirect(appOrigin: string | undefined) {
   try {
     if (!appOrigin) return null;
     const origin = new URL(appOrigin);
-    const localHttp = process.env.NODE_ENV !== 'production' && origin.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(origin.hostname);
+    // Plain http is only acceptable for a loopback host (for example a local
+    // production build served by `next start`). Every other host needs https.
+    const localHttp = origin.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
     if ((!localHttp && origin.protocol !== 'https:') || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) return null;
     return new URL('/reset-password', origin.origin).toString();
   } catch {
