@@ -25,6 +25,8 @@ export type EmployeeListFilters = {
   recordStatus: EmployeeRecordStatus;
   employmentStatus: EmploymentStatus;
 };
+export type EmployeeStatusCounts = { active: number; inactive: number; all: number };
+export type EmployeeCountQuery = { search: string; employmentStatus: EmploymentStatus };
 export type EmployeeListAccess = {
   userId: string;
   role: string;
@@ -41,6 +43,7 @@ export type EmployeeQuery = EmployeeListFilters & {
 type Dependencies = {
   getAccess: () => Promise<EmployeeListAccess | null>;
   listEmployees: (query: EmployeeQuery) => Promise<EmployeeListRow[]>;
+  countEmployees?: (query: EmployeeCountQuery) => Promise<{ active: number; inactive: number }>;
 };
 type Access = {
   role: EmployeeRole;
@@ -50,7 +53,7 @@ type Access = {
   canViewJobHistory: boolean;
 };
 export type EmployeeListResult =
-  | { kind: 'ok'; access: Access; filters: EmployeeListFilters; employees: EmployeeListRow[] }
+  | { kind: 'ok'; access: Access; filters: EmployeeListFilters; employees: EmployeeListRow[]; counts?: EmployeeStatusCounts }
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'invalid'; access: Access; message: string }
@@ -113,13 +116,20 @@ export async function loadEmployeeList(
   const filters = { search, recordStatus, employmentStatus };
 
   try {
-    const employees = await deps.listEmployees({
-      role,
-      ...filters,
-      includeBirthDate: canViewBirthDate,
-      includeCurrentPosition: canViewJobHistory,
-    });
-    return { kind: 'ok', access, filters, employees };
+    const [employees, counted] = await Promise.all([
+      deps.listEmployees({
+        role,
+        ...filters,
+        includeBirthDate: canViewBirthDate,
+        includeCurrentPosition: canViewJobHistory,
+      }),
+      role !== 'user' && deps.countEmployees
+        ? deps.countEmployees({ search, employmentStatus })
+        : Promise.resolve(null),
+    ]);
+    if (!counted) return { kind: 'ok', access, filters, employees };
+    const counts = { active: counted.active, inactive: counted.inactive, all: counted.active + counted.inactive };
+    return { kind: 'ok', access, filters, employees, counts };
   } catch {
     return { kind: 'unavailable', access };
   }
@@ -149,6 +159,7 @@ export async function handleEmployeeListRequest(request: Request, deps: Dependen
   if (result.kind === 'unavailable') return privateJson(503, { error: 'Employee records are temporarily unavailable.' });
   return privateJson(200, {
     employees: result.employees,
+    ...(result.counts ? { counts: result.counts } : {}),
     search: result.filters.search,
     recordStatus: result.filters.recordStatus,
     employmentStatus: result.filters.employmentStatus,

@@ -271,7 +271,7 @@ test('Department data adapter writes only allowed fields and uses compare-and-se
 });
 
 test('Department page keeps actions behind current rights and role variants', async () => {
-  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/erp/modules/human-resources/departments/page.tsx', import.meta.url), 'utf8');
   const server = await readFile(new URL('../lib/department-list-server.ts', import.meta.url), 'utf8');
   assert.match(page, /rights\.includes\('add_department'\)/);
   assert.match(page, /rights\.includes\('edit_department'\)/);
@@ -314,7 +314,7 @@ test('Department count adapter uses exact head counts per status with the escape
 });
 
 test('Department page shows Active/Inactive/All tabs with counts instead of a status select', async () => {
-  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/erp/modules/human-resources/departments/page.tsx', import.meta.url), 'utf8');
   const tabs = await readFile(new URL('../app/erp/record-status-tabs.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /<select id="department-status"/);
   assert.match(page, /isManager && result\.counts && \(\s*<RecordStatusTabs/);
