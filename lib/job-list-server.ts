@@ -41,5 +41,17 @@ export function jobListDependencies() {
       if (error || !Array.isArray(data)) throw error ?? new Error('Invalid job query result');
       return data.map((row: unknown) => mapJob(row, role));
     },
+    async countJobs({ search }: { search: string }) {
+      const client = adminClient();
+      const count = async (isDeleted: boolean) => {
+        let query = client.from('job').select('jobcode', { count: 'exact', head: true }).eq('is_deleted', isDeleted);
+        if (search) query = query.or(jobSearchFilter(search));
+        const { count: total, error } = await query;
+        if (error || typeof total !== 'number') throw error ?? new Error('Invalid job count result');
+        return total;
+      };
+      const [active, inactive] = await Promise.all([count(false), count(true)]);
+      return { active, inactive };
+    },
   };
 }
