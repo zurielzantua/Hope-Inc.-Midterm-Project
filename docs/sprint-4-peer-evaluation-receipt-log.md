@@ -37,3 +37,35 @@ Prepared by `gabrielzantua` for Zuriel’s review; this does not record or infer
 - Issue [#80](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/80) remains open with no issue comments. This evidence-only draft publishes a receipt-status log; no public GitHub/repository receipt evidence or approved collection process was identified in the records reviewed.
 - No teammate was contacted and no private or off-repository collection system was accessed. Every individual receipt remains **unknown / pending verification**; absence of public evidence is not evidence that a person did not submit.
 - Zuriel must confirm the approved private process and verify receipt status with each member. Keep response content and ratings out of this repository and public issue/PR threads.
+
+## 2026-12-07 correction and blank template
+
+Rechecked with GitHub on 2026-12-07.
+
+- Draft PR #250 for this task was **closed without merging** on 2026-12-05, as was every PR from #205 through #251. This branch is re-published in a new PR. Issue #80 is still open.
+- No peer-evaluation receipts have been verified, and every member's receipt status is still **pending verification**. This log contains no scores, ratings or feedback, and none should be added here.
+
+The blank form below is for the team's approved private process only. Copy it into that private location. Do not fill it in, or commit it filled in, in this repository or in any public issue or PR thread.
+
+| Field | Value |
+|---|---|
+| Evaluator | _(name — private copy only)_ |
+| Team member evaluated | _(name)_ |
+| Role | _(Developer / DB Admin / UI/UX / Scrum Master / Tester)_ |
+| Contribution to sprint tasks | _(rating per the approved scale — private)_ |
+| Reliability and communication | _(rating per the approved scale — private)_ |
+| Quality of work | _(rating per the approved scale — private)_ |
+| Teamwork | _(rating per the approved scale — private)_ |
+| Comments | _(private)_ |
+
+The repository records receipt status only:
+
+| Team member | Received (yes / no / unknown) | Date verified | Verified by |
+|---|---|---|---|
+| Gabriel · `gabrielzantua` | unknown | — | — |
+| Marco · `marcoasegurado` | unknown | — | — |
+| Elish · `ElishLim` | unknown | — | — |
+| Zuriel · `zurielzantua` | unknown | — | — |
+| Laurence · `laurencechua` | unknown | — | — |
+
+The rating scale and criteria above are placeholders. Zuriel must replace them with the school- or team-approved form before collection starts.
