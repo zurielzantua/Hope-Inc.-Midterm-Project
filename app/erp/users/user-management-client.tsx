@@ -242,14 +242,14 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
     }
   }
 
-  const showRoleFilter = actorRole === 'superadmin';
+  const showRoleFilter = actorRole === 'superadmin' || actorRole === 'admin';
 
   return (
     <section className="rounded-xl border border-line bg-surface p-4 shadow-xl sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-navy">User Management</h1>
-          <p className="mt-1 text-sm text-muted">{actorRole === 'admin' ? 'Manage User accounts.' : 'Manage User and Admin accounts.'}</p>
+          <p className="mt-1 text-sm text-muted">{actorRole === 'admin' ? 'Manage User accounts. Admin accounts are view-only.' : 'Manage User and Admin accounts.'}</p>
         </div>
         <button type="button" className="button-primary" onClick={openAdd}>+ Add User</button>
       </div>
@@ -267,7 +267,7 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
           <label className="flex items-center gap-2 text-sm text-muted">
             <span>Role:</span>
             <select className="form-input min-h-10 w-auto py-2" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
-              <option value="all">All</option><option value="user">User</option><option value="admin">Admin</option><option value="superadmin">Superadmin</option>
+              <option value="all">All</option><option value="user">User</option><option value="admin">Admin</option>{actorRole === 'superadmin' && <option value="superadmin">Superadmin</option>}
             </select>
           </label>
         )}

@@ -42,7 +42,8 @@ test('role hierarchy limits Admins and leaves Superadmin account safety to the d
   assert.equal(canManageUserRole('superadmin', 'admin'), true);
   assert.equal(canManageUserRole('superadmin', 'superadmin'), true);
   assert.equal(canManageUserRole('user', 'user'), false);
-  assert.deepEqual(visibleRoleCodes('admin'), ['user']);
+  assert.deepEqual(visibleRoleCodes('admin'), ['user', 'admin']);
+  assert.equal(visibleRoleCodes('admin').includes('superadmin'), false);
   assert.deepEqual(visibleRoleCodes('superadmin'), ['user', 'admin', 'superadmin']);
 });
 

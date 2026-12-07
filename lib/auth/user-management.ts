@@ -64,8 +64,12 @@ export function canManageUserRole(actorRole: string, targetRole: string) {
   return actorRole === 'admin' && targetRole === 'user';
 }
 
+/**
+ * Admins see User and Admin rows (Admin rows are read-only for them, including
+ * their own); Superadmin accounts stay hidden. Superadmins see every role.
+ */
 export function visibleRoleCodes(actorRole: ManagerRole): ManagedRole[] {
-  return actorRole === 'admin' ? ['user'] : ['user', 'admin', 'superadmin'];
+  return actorRole === 'admin' ? ['user', 'admin'] : ['user', 'admin', 'superadmin'];
 }
 
 export function accountStatusLabel(account: { is_deleted: boolean; is_blocked: boolean; account_state: string }) {
