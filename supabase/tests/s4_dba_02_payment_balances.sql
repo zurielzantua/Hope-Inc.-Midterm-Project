@@ -13,13 +13,11 @@ SELECT 'C' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 4)
        'OR' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS receipt_two,
        'OR' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS receipt_three,
        'OR' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS null_receipt,
-       'OR' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS zero_receipt
-\gset
-
-SELECT s.transno AS legacy_unpriced_sale, s.custno AS legacy_unpriced_customer
-  FROM public.sales_active AS s
-  JOIN public.sales_totals AS t USING (transno)
- WHERE s.transno = 'TR000075' AND t.total_amount IS NULL
+       'OR' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS zero_receipt,
+       'U' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 4)) AS legacy_unpriced_customer,
+       'Q' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 5)) AS unpriced_product,
+       'TX' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS legacy_unpriced_sale,
+       'OR' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS unpriced_receipt
 \gset
 
 BEGIN;
@@ -63,6 +61,35 @@ VALUES
     (:'receipt_two', DATE '2025-01-21', 4.00, :'sale_one', FALSE),
     (:'receipt_three', DATE '2025-01-22', 5.00, :'sale_two', FALSE);
 UPDATE public.sales SET is_deleted = TRUE WHERE transno = :'empty_sale';
+
+-- Synthetic legacy unpriced Sale. Once S4-DBA-01 restores the NB0005 price,
+-- the HopeDB data has no unpriced Sale left, so the test builds its own: a
+-- Product with no Price History and a Sale Detail whose unit-price snapshot
+-- is NULL, as the pre-snapshot legacy rows had. The snapshot trigger rejects
+-- unpriced inserts, so it is disabled for this one insert only. The ALTERs
+-- are rolled back with the rest of the test.
+INSERT INTO public.customer (custno, custname, address, payterm)
+VALUES (:'legacy_unpriced_customer', 'DBA02 Unpriced', 'Test address', '30D');
+INSERT INTO public.product (prodcode, description, unit)
+VALUES (:'unpriced_product', 'S4 DBA 02 Unpriced Product', 'ea');
+INSERT INTO public.sales (transno, salesdate, custno, empno)
+VALUES (:'legacy_unpriced_sale', DATE '2025-01-22', :'legacy_unpriced_customer', :'test_employee');
+ALTER TABLE public.salesdetail DISABLE TRIGGER salesdetail_biu_snapshot_unitprice;
+INSERT INTO public.salesdetail (transno, prodcode, quantity, unitprice)
+VALUES (:'legacy_unpriced_sale', :'unpriced_product', 3.00, NULL);
+ALTER TABLE public.salesdetail ENABLE TRIGGER salesdetail_biu_snapshot_unitprice;
+INSERT INTO public.payment (orno, paydate, amount, transno, is_deleted)
+VALUES (:'unpriced_receipt', DATE '2025-01-22', 7.00, :'legacy_unpriced_sale', FALSE);
+
+DO $test$
+BEGIN
+    IF (SELECT t.total_amount
+          FROM public.sales_totals AS t
+         WHERE t.transno = current_setting('hope.s4_dba_02.legacy_unpriced_sale')) IS NOT NULL THEN
+        RAISE EXCEPTION 'Synthetic unpriced Sale fixture must have a NULL total';
+    END IF;
+END;
+$test$;
 
 DO $test$
 BEGIN
@@ -151,7 +178,7 @@ BEGIN
     END IF;
     SELECT sales_total, payments_total, balance INTO v_sales, v_payments, v_balance
       FROM public.sales_payment_balance WHERE transno = v_legacy_unpriced_sale;
-    IF v_sales IS NOT NULL OR v_balance IS NOT NULL OR v_payments IS NULL THEN
+    IF v_sales IS NOT NULL OR v_balance IS NOT NULL OR v_payments IS DISTINCT FROM '7.00' THEN
         RAISE EXCEPTION 'Legacy Sale without an effective price must keep NULL total/balance';
     END IF;
     SELECT sales_total, payments_total, balance INTO v_sales, v_payments, v_balance
@@ -171,7 +198,7 @@ BEGIN
 
     SELECT sales_total, payments_total, balance INTO v_sales, v_payments, v_balance
       FROM public.customer_payment_balance WHERE custno = v_legacy_unpriced_customer;
-    IF v_sales IS NOT NULL OR v_balance IS NOT NULL OR v_payments IS NULL THEN
+    IF v_sales IS NOT NULL OR v_balance IS NOT NULL OR v_payments IS DISTINCT FROM '7.00' THEN
         RAISE EXCEPTION 'Customer with a legacy unpriced Sale must keep NULL sales total/balance';
     END IF;
 
