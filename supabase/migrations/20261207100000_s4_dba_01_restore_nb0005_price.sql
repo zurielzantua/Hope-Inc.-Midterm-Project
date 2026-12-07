@@ -1,3 +1,5 @@
+BEGIN;
+
 -- S4-DBA-01 fix: restore the HopeDB Price History row that the base migration
 -- dropped, and backfill the Sale Detail unit-price snapshots it left NULL.
 --
@@ -89,3 +91,5 @@ BEGIN
     END IF;
 END;
 $migration$;
+
+COMMIT;

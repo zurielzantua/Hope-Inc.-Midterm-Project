@@ -1,3 +1,5 @@
+BEGIN;
+
 -- S4-DBA-01: snapshot each Sale Detail's effective price so later Price History
 -- corrections cannot rewrite historical Sales amounts. Legacy rows without an
 -- eligible price remain explicitly unpriced instead of receiving an invented value.
@@ -125,3 +127,5 @@ COMMENT ON VIEW public.v_saleline IS
     'One row per active Sale Detail; unit price is snapshotted at line creation so later Price History edits do not alter past Sales.';
 COMMENT ON VIEW public.sales_totals IS
     'Active line totals from snapshotted unit prices; incomplete legacy Sales have NULL totals and a positive unpriced-line count.';
+
+COMMIT;
