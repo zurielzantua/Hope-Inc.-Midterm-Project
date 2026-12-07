@@ -1,18 +1,17 @@
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
+// URL.hostname keeps the brackets for IPv6 literals.
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export type OriginFailure = 'untrusted' | 'misconfigured';
 export type OriginCheck = { ok: true } | { ok: false; reason: OriginFailure };
 export type RedirectResolution = { ok: true; redirectTo: string } | { ok: false; reason: OriginFailure };
 
-function isLocalDevelopment() {
-  return process.env.NODE_ENV !== 'production';
-}
-
 function parseConfiguredOrigin(configured: string) {
   try {
     const url = new URL(configured);
     if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
-    const loopbackHttp = isLocalDevelopment() && url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+    // Plain http is only acceptable for a loopback host (for example a local
+    // production build served by `next start`). Every other host needs https.
+    const loopbackHttp = url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
     if (!loopbackHttp && url.protocol !== 'https:') return null;
     return url.origin;
   } catch {
@@ -20,10 +19,10 @@ function parseConfiguredOrigin(configured: string) {
   }
 }
 
-function isLoopbackPair(originHeader: string, requestOrigin: string) {
+function isLoopbackPair(originHeader: string, otherOrigin: string) {
   try {
     const header = new URL(originHeader);
-    const request = new URL(requestOrigin);
+    const request = new URL(otherOrigin);
     return header.protocol === 'http:' && request.protocol === 'http:' &&
       header.port === request.port &&
       LOOPBACK_HOSTS.has(header.hostname) && LOOPBACK_HOSTS.has(request.hostname);
@@ -35,8 +34,10 @@ function isLoopbackPair(originHeader: string, requestOrigin: string) {
 /**
  * Rejects cross-site form posts while accepting the browser origin the request
  * actually arrived on. A configured app URL may name a different public origin
- * (for example behind a proxy); localhost and 127.0.0.1 are interchangeable
- * only outside production.
+ * (for example behind a proxy). The loopback hosts localhost, 127.0.0.1 and
+ * [::1] are interchangeable over http only when their ports match, because
+ * `next start` reports the host as localhost even when the browser used
+ * 127.0.0.1. Any other host must match exactly.
  */
 export function checkRequestOrigin(request: Request, configured: string | undefined): OriginCheck {
   let requestOrigin: string;
@@ -57,7 +58,8 @@ export function checkRequestOrigin(request: Request, configured: string | undefi
 
   if (origin === requestOrigin) return { ok: true };
   if (configuredOrigin && origin === configuredOrigin) return { ok: true };
-  if (isLocalDevelopment() && isLoopbackPair(origin, requestOrigin)) return { ok: true };
+  if (isLoopbackPair(origin, requestOrigin)) return { ok: true };
+  if (configuredOrigin && isLoopbackPair(origin, configuredOrigin)) return { ok: true };
   return { ok: false, reason: 'untrusted' };
 }
 
