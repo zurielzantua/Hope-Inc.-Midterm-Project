@@ -19,7 +19,7 @@ export default async function SystemSettingsPage() {
       </header>
       <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
         <h1 className="font-display text-2xl font-bold text-navy">System Settings</h1>
-        <p className="mt-2 text-sm text-muted">This page is restricted to Superadmins. Configuration controls are outside DEV-08.</p>
+        <p className="mt-2 text-sm text-muted">System Settings are available to Superadmins only. Use the Audit Log to review who added, edited, deleted or restored records, and when.</p>
         <Link href="/erp/settings/audit-log" className="mt-5 inline-flex button-primary">Open Audit Log</Link>
       </section>
     </ErpShell>
