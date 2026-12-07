@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { employeeListDependencies } from '@/lib/employee-list-server';
 import { loadEmployeeList } from '@/lib/employee-list';
 import { ErpShell } from '../../../erp-shell';
+import { RecordStatusTabs } from '../../../record-status-tabs';
 import { HrSectionNavigation } from '../hr-section-navigation';
 
 export const dynamic = 'force-dynamic';
@@ -77,23 +78,19 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
           <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{result.message}</p>
         ) : (
           <>
+            {isManager && result.counts && (
+              <RecordStatusTabs basePath="/erp/modules/human-resources/employees" current={result.filters.recordStatus}
+                counts={result.counts} search={result.filters.search} label="Employee record status"
+                statusParam="recordStatus" extraParams={{ employmentStatus: result.filters.employmentStatus === 'all' ? '' : result.filters.employmentStatus }} />
+            )}
             <form action="/erp/modules/human-resources/employees" method="get"
-              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-end">
+              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
               <div>
                 <label htmlFor="employee-search" className="mb-1 block text-sm font-medium text-ink">Search employees</label>
                 <input id="employee-search" name="q" type="search" maxLength={100}
                   defaultValue={result.filters.search} placeholder="Employee No., first name or last name" className="form-input" />
               </div>
-              {isManager && (
-                <div>
-                  <label htmlFor="employee-record-status" className="mb-1 block text-sm font-medium text-ink">Record Status</label>
-                  <select id="employee-record-status" name="recordStatus" defaultValue={result.filters.recordStatus} className="form-input">
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="all">All</option>
-                  </select>
-                </div>
-              )}
+              {isManager && <input type="hidden" name="recordStatus" value={result.filters.recordStatus} />}
               <div>
                 <label htmlFor="employee-employment-status" className="mb-1 block text-sm font-medium text-ink">Employment</label>
                 <select id="employee-employment-status" name="employmentStatus" defaultValue={result.filters.employmentStatus} className="form-input">
