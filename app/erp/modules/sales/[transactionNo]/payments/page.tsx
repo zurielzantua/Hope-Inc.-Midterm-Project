@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../../erp-shell';
-import { loadPaymentsPage } from '@/lib/payments';
+import { loadPaymentsPage, PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { paymentDependencies } from '@/lib/payments-server';
 import { PaymentForm } from '../../payment-form';
+import { PaymentStatusAction } from '../../payment-status-action';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,7 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
           </dl>
         </header>
 
+        <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
         {sale.recordStatus === 'inactive' && <p className="mt-4 text-sm text-muted">This Sale is inactive; new Payments cannot be recorded.</p>}
         {sale.recordStatus === 'active' && sale.salesTotal === null && <p role="alert" className="mt-4 text-sm text-error">A Payment cannot be recorded while one or more Sale lines lack an eligible price.</p>}
@@ -65,6 +67,7 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
                   <th scope="col" className="px-4 py-3">Amount</th>
                   <th scope="col" className="px-4 py-3">Status</th>
                   <th scope="col" className="px-4 py-3">Stamp</th>
+                  <th scope="col" className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -74,6 +77,12 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
                   <td className="whitespace-nowrap px-4 py-3">{payment.amount ?? '—'}</td>
                   <td className="whitespace-nowrap px-4 py-3">{payment.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>
                   <td className="px-4 py-3">{payment.stamp || '—'}</td>
+                  <td className="px-4 py-3">
+                    {payment.recordStatus === 'inactive' && sale.recordStatus === 'inactive'
+                      ? <span className="text-xs text-muted">Restore Sale first</span>
+                      : <PaymentStatusAction transactionNo={sale.transactionNo} receiptNo={payment.receiptNo}
+                          isDeleted={payment.recordStatus === 'inactive'} />}
+                  </td>
                 </tr>)}
               </tbody>
             </table>

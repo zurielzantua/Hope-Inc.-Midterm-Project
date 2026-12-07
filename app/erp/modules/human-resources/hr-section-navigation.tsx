@@ -1,10 +1,10 @@
 import Link from 'next/link';
 
-export function HrSectionNavigation({ current }: { current: 'departments' | 'jobs' | 'employees' }) {
+export function HrSectionNavigation({ current }: { current: 'employees' | 'jobs' | 'departments' }) {
   const tabs = [
-    { id: 'departments', href: '/erp/modules/human-resources', label: 'Departments' },
-    { id: 'jobs', href: '/erp/modules/human-resources/jobs', label: 'Jobs' },
     { id: 'employees', href: '/erp/modules/human-resources/employees', label: 'Employees' },
+    { id: 'jobs', href: '/erp/modules/human-resources/jobs', label: 'Jobs' },
+    { id: 'departments', href: '/erp/modules/human-resources/departments', label: 'Departments' },
   ] as const;
 
   return (

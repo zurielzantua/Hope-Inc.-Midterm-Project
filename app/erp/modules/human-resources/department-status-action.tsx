@@ -36,7 +36,7 @@ export function DepartmentStatusAction({ departmentCode, isDeleted, canDelete, c
       }
       const query = new URLSearchParams(window.location.search);
       query.set('notice', nextIsDeleted ? 'deleted' : 'restored');
-      router.replace(`/erp/modules/human-resources?${query.toString()}`);
+      router.replace(`/erp/modules/human-resources/departments?${query.toString()}`);
     } catch {
       setError('Department status could not be changed. Check your connection and try again.');
     } finally {

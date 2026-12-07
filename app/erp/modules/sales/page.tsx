@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
+import { RecordStatusTabs } from '../../record-status-tabs';
+import { PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { loadSalesList } from '@/lib/sales';
 import { salesDependencies } from '@/lib/sales-server';
 
@@ -27,7 +29,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const canAddDetails = rights.includes('add_sale_detail');
   const canOpenDetails = canViewDetails || canAddDetails;
   const canManagePayments = isManager;
-  const notice = params.notice === 'created' ? 'Sale created. Its transaction number is shown in the list.' : null;
+  const canEditSale = rights.includes('edit_sale');
+  const notice = params.notice === 'created'
+    ? 'Sale created. Its transaction number is shown in the list.'
+    : params.notice === 'updated' ? 'Sale updated successfully.' : null;
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/sales">
@@ -49,27 +54,27 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
           </div>
         </div>
 
+        {!canManagePayments && (
+          <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
+        )}
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
 
         {result.kind === 'invalid' ? (
           <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{result.message}</p>
         ) : (
           <>
+            {isManager && result.counts && (
+              <RecordStatusTabs basePath="/erp/modules/sales" current={result.filters.status}
+                counts={result.counts} search={result.filters.search} label="Sales record status" />
+            )}
             <form action="/erp/modules/sales" method="get"
-              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
+              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
               <div>
                 <label htmlFor="sales-search" className="mb-1 block text-sm font-medium text-ink">Search Sales</label>
                 <input id="sales-search" name="q" type="search" maxLength={100}
-                  defaultValue={result.filters.search} placeholder="Transaction, Customer No. or Employee No." className="form-input" />
+                  defaultValue={result.filters.search} placeholder="Transaction No., customer or salesperson (code or name)" className="form-input" />
               </div>
-              {isManager && <div>
-                <label htmlFor="sales-status" className="mb-1 block text-sm font-medium text-ink">Record Status</label>
-                <select id="sales-status" name="status" defaultValue={result.filters.status} className="form-input">
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                  <option value="all">All</option>
-                </select>
-              </div>}
+              {isManager && <input type="hidden" name="status" value={result.filters.status} />}
               <div className="flex items-center gap-3">
                 <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">Search</button>
                 <Link href="/erp/modules/sales" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Clear</Link>
@@ -93,6 +98,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       <th scope="col" className="px-4 py-3">Total</th>
                       {canOpenDetails && <th scope="col" className="px-4 py-3">Sale Detail</th>}
                       {canManagePayments && <th scope="col" className="px-4 py-3">Payments</th>}
+                      {canEditSale && <th scope="col" className="px-4 py-3">Edit</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
                     </tr>
@@ -114,6 +120,13 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         {canManagePayments && <td className="whitespace-nowrap px-4 py-3">
                           <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
                             className="font-medium text-teal underline">View Payments</Link>
+                        </td>}
+                        {canEditSale && <td className="whitespace-nowrap px-4 py-3">
+                          {sale.recordStatus !== 'inactive' && <Link
+                            href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
+                            className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                            Edit
+                          </Link>}
                         </td>}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}

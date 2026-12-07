@@ -129,5 +129,23 @@ export function paymentDependencies() {
       });
       if (error) throw error;
     },
+    async updatePaymentStatus(transactionNo: string, receiptNo: string, isDeleted: boolean) {
+      await requirePaymentManager();
+      if (!isDeleted) {
+        const { data: activeSale, error: saleError } = await adminClient().from('sales_active')
+          .select('transno').eq('transno', transactionNo).maybeSingle();
+        if (saleError) throw saleError;
+        if (!activeSale) throw { code: '23514', message: 'active_parent_required' };
+      }
+      const { data, error } = await adminClient().from('payment')
+        .update({ is_deleted: isDeleted })
+        .eq('transno', transactionNo)
+        .eq('orno', receiptNo)
+        .eq('is_deleted', !isDeleted)
+        .select('orno')
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    },
   };
 }
