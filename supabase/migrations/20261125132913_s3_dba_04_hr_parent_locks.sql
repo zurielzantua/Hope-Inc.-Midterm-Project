@@ -1,3 +1,5 @@
+BEGIN;
+
 -- S3-DBA-04: serialize active HR child writes against parent soft deletion.
 -- Apply as a normal transactional migration; do not run statement-by-statement.
 
@@ -111,3 +113,5 @@ DROP TRIGGER IF EXISTS sales_bi_require_active_employee ON public.sales;
 CREATE TRIGGER sales_bi_require_active_employee
     BEFORE INSERT OR UPDATE OF empno, is_deleted ON public.sales
     FOR EACH ROW EXECUTE FUNCTION public.trg_require_active_hr_parents();
+
+COMMIT;
