@@ -1,3 +1,5 @@
+BEGIN;
+
 -- S4-DBA-05: prevent active Details and Payments from racing with Sale deactivation.
 -- Lock child relations before parents. NOWAIT makes active writes abort this
 -- transaction instead of leaving a cross-table wait cycle across foreign keys.
@@ -107,3 +109,5 @@ CREATE TRIGGER payment_bi_require_active_sale
 
 COMMENT ON CONSTRAINT payment_active_transno_required ON public.payment IS
     'Every active Payment must reference its Sale; inactive legacy rows may retain NULL transno.';
+
+COMMIT;
