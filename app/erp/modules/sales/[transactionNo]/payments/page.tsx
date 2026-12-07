@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../../erp-shell';
-import { loadPaymentsPage } from '@/lib/payments';
+import { loadPaymentsPage, PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { paymentDependencies } from '@/lib/payments-server';
 import { PaymentForm } from '../../payment-form';
 import { PaymentStatusAction } from '../../payment-status-action';
@@ -48,6 +48,7 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
           </dl>
         </header>
 
+        <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
         {sale.recordStatus === 'inactive' && <p className="mt-4 text-sm text-muted">This Sale is inactive; new Payments cannot be recorded.</p>}
         {sale.recordStatus === 'active' && sale.salesTotal === null && <p role="alert" className="mt-4 text-sm text-error">A Payment cannot be recorded while one or more Sale lines lack an eligible price.</p>}

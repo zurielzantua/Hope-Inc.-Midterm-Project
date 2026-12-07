@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
 import { RecordStatusTabs } from '../../record-status-tabs';
+import { PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { loadSalesList } from '@/lib/sales';
 import { salesDependencies } from '@/lib/sales-server';
 
@@ -50,6 +51,9 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
           {canAddSale && <Link href="/erp/modules/sales/new" className="button-primary">New Sale</Link>}
         </div>
 
+        {!canManagePayments && (
+          <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
+        )}
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
 
         {result.kind === 'invalid' ? (

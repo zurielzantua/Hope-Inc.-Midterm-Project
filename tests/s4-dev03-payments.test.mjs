@@ -252,3 +252,14 @@ test('Payment route and page keep UI access manager-only and show cumulative bal
   assert.match(action, /\/status/);
   assert.match(statusRoute, /handlePaymentStatusRequest/);
 });
+
+test('UI explains that Payments are manager-only because the 36-right catalogue has no Payment right', async () => {
+  assert.match(paymentsModule.PAYMENTS_MANAGER_ONLY_NOTE, /Admin and Superadmin/);
+  assert.match(paymentsModule.PAYMENTS_MANAGER_ONLY_NOTE, /36 rights/);
+  const salesPage = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
+  assert.match(salesPage, /!canManagePayments && \(\s*<p role="note"[^>]*>\{PAYMENTS_MANAGER_ONLY_NOTE\}/);
+  const paymentsPage = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/payments/page.tsx', import.meta.url), 'utf8');
+  assert.match(paymentsPage, /\{PAYMENTS_MANAGER_ONLY_NOTE\}/);
+  const rights = await readFile(new URL('../lib/auth/user-rights.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(rights, /payment/i);
+});

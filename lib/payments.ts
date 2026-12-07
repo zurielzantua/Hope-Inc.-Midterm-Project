@@ -61,6 +61,14 @@ function normalizedReceiptNo(value: unknown) {
     ? value.trim().toUpperCase() : null;
 }
 
+/**
+ * Design decision (S4-DEV-03 / S4-DEV-06): the guide's rights catalogue has exactly 36 rights and none
+ * covers Payments or balances. Rather than inventing a 37th right, Payments and balances are restricted
+ * to Admin/Superadmin accounts, enforced on the server and explained in the UI with this text.
+ */
+export const PAYMENTS_MANAGER_ONLY_NOTE =
+  'Payments and balances are managed by Admin and Superadmin accounts only. The rights catalogue (36 rights) has no Payment right, so this access cannot be granted to User accounts.';
+
 function authorizedRole(actor: SalesActor | null): actor is SalesActor & { role: 'admin' | 'superadmin' } {
   // The guide has no Payment-specific right, so the approved fallback is manager-only access.
   return Boolean(actor && !actor.unavailable &&
