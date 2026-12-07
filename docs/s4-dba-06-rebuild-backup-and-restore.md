@@ -218,7 +218,9 @@ What the four finalization migrations change:
 
 New SQL tests: `s1_dba_06_audit_actor_header.sql` and `s3_dba_02_employee_sepdate.sql`. Updated: `s4_dba_01_sales_totals.sql`, `s4_dba_03_report_queries.sql` and `s3_dba_05_hr_demo_seed.sql`.
 
-### Rebuild status for this inventory
+### Rebuild status for this inventory (as of 2026-12-07)
+
+Superseded by the 2026-12-08 local Supabase rebuild below.
 
 **The live rebuild replay and `scripts/backup-restore-test.sh` were NOT re-run for the 37-migration set in this session.** Docker/Supabase was unavailable on the machine, so no database could be started. The last executed evidence is the 33-migration replay and restore recorded above (2026-11-30). Migrations #34–#37 and the test changes were reviewed by reading only: names checked against earlier migrations, sample data checked statically.
 
@@ -234,3 +236,66 @@ HOPE_BACKUP_NON_PRODUCTION=YES HOPE_BACKUP_SOURCE_DB=<db>_test HOPE_RESTORE_DB=h
 Run `s2_dba_03_validation_constraints.sql` in its own empty database, as noted above. Record the results here. Do not copy figures from the earlier runs.
 
 Any migration added after this inventory must be appended to the table above.
+
+## Local Supabase rebuild — 2026-12-08
+
+Environment: local Supabase started with Supabase CLI 3.0.0 (the version pinned in `package-lock.json`) on Docker 29.9.1. The rebuild used a local-only integration of every task branch. No hosted database was touched.
+
+### Rebuild from migrations
+
+- **Without the transaction fix, the rebuild fails** at `20261122081413_s2_dba_04_active_child_parent_lock.sql` with `LOCK TABLE can only be used in transaction blocks (SQLSTATE 25P01)`. Supabase CLI v3 no longer wraps each migration file in a transaction.
+- **With the fix, all 37 migrations and `supabase/seed.sql` applied.** The fix adds an explicit `BEGIN;` as the first statement and `COMMIT;` as the last line of each migration that uses a top-level `LOCK TABLE`:
+  - `20261122081413_s2_dba_04_active_child_parent_lock.sql` (S2-DBA-04, follow-up on `s2/dba-04`)
+  - `20261125132913_s3_dba_04_hr_parent_locks.sql` (S3-DBA-04)
+  - `20261125153010_s4_dba_01_sales_line_totals.sql` and `20261207100000_s4_dba_01_restore_nb0005_price.sql` (S4-DBA-01)
+  - `20261129235500_s4_dba_05_active_sales_children_lock.sql` (S4-DBA-05)
+
+The S2-DBA-04 file is already merged and applied to the hosted project. Editing it is a deliberate, behaviour-preserving exception to the forward-only rule. Hosted migration history is keyed by version, so the file will not run there again. On a fresh rebuild it now runs as one transaction, the same way it ran under the older CLI.
+
+### SQL tests against the rebuilt database
+
+PASS (23): `hope_audit_user`, `hope_first_password_claim`, `hope_first_password_rls`, `hope_product_price_as_of`, `s1_dba_06_audit_actor_header`, `s2_dba_01_customer_product_active_views`, `s2_dba_04_child_record_delete_rules`, `s2_dba_05_seed_fixtures`, `s2_dba_06_product_prices_as_of`, `s3_dba_01_employee_current_job`, `s3_dba_02_employee_sepdate`, `s3_dba_02_job_history_unique_date`, `s3_dba_03_app_user_employee_link`, `s3_dba_04_hr_parent_rules`, `s3_dba_05_hr_demo_seed`, `s3_dba_06_hr_indexes`, `s3_dev08_hr_salary_access`, `s4_dba_01_sales_totals`, `s4_dba_03_report_queries`, `s4_dba_04_audit_log_view`, `s4_dba_05_sales_child_lifecycle`, `s4_dev_01_sales_header_edit`, `s4_dev01_transaction_number`.
+
+FAIL (1): `s4_dba_02_payment_balances`. The test looked up legacy Sale TR000075 as an unpriced Sale. S4-DBA-01 restores the NB0005 price, so that Sale is now priced and the lookup returned no rows. The test is being fixed on `s4/dba-02` to build its own synthetic unpriced Sale. Later on 2026-12-08, the rewritten test (`s4/dba-02` commit `5af024e`) passed against the same rebuilt local database and rolled back its fixtures.
+
+Tests that need a fresh empty database:
+
+| Test | Result |
+|---|---|
+| `hope_last_superadmin_guard` | PASS |
+| `hope_superadmin_actor_attribution` | PASS |
+| `hope_last_superadmin_guard_concurrency.sql` | PASS |
+| `hope_user_permission_management` | FAIL at line 214: `permission denied for table app_user` |
+| `s2_dba_03_validation_constraints` | Not run (needs its own empty database) |
+
+The `hope_user_permission_management` failure already exists: the test fails the same way on `origin/setup/initial-project-structure`. It comes from the role grants in the Supabase Postgres image. The test belongs to S1-DEV-07 and does not point to a defect in a DBA migration.
+
+### Concurrency scripts
+
+Each script ran in a `*_test` copy of the database with `HOPE_NON_PRODUCTION=YES`.
+
+| Script | Result |
+|---|---|
+| `s2_dba_04_child_parent_concurrency` | PASS |
+| `s3_dba_04_hr_parent_concurrency` | PASS |
+| `s4_dba_05_migration_lock_gate` | PASS |
+| `s4_dba_05_sales_concurrency` | PASS |
+
+### Backup and restore
+
+`scripts/backup-restore-test.sh` passed. A custom-format dump was restored into `hope_restore_test_20261208`, and the source and restored counts matched:
+
+| Table | Rows |
+|---|---:|
+| JobHistory | 64 |
+| Customer | 86 |
+| Product | 63 |
+| PriceHist | 88 |
+| Sales | 124 |
+| SalesDetail | 313 |
+| Payment | 165 |
+| Audit Log | 422 |
+
+### Rule for future migrations (Supabase CLI v3)
+
+Supabase CLI v3 does not wrap migration files in a transaction. Any migration that uses `LOCK TABLE` (or any other statement that is only valid inside a transaction block, such as a top-level `SET LOCAL`) must start with an explicit `BEGIN;` and end with `COMMIT;`.

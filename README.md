@@ -190,6 +190,7 @@ npx supabase db reset       # drop, re-apply every supabase/migrations/* file in
 ```
 
 - Migrations are **forward-only**. Never edit a migration that has been merged or applied; add a new timestamped file.
+- Supabase CLI v3 (3.0.0 is pinned in `package-lock.json`) does **not** wrap migration files in a transaction. A migration that uses `LOCK TABLE` (or any other statement that needs a transaction block, such as a top-level `SET LOCAL`) must start with `BEGIN;` and end with `COMMIT;`. Without that wrap, `db reset` stops with SQLSTATE 25P01.
 - `supabase/seed.sql` holds synthetic demo data only, with no real employee data.
 - Shared/hosted database: `scripts/db-push.sh` runs `supabase db push --dry-run` and asks for confirmation before pushing. Apply hosted migrations only with team authorization.
 - The full migration inventory and the rebuild/backup evidence are in `docs/s4-dba-06-rebuild-backup-and-restore.md`.
