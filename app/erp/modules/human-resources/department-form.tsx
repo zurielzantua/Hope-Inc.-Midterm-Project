@@ -39,7 +39,7 @@ export function DepartmentForm({ mode, role, department }: DepartmentFormProps) 
         setError(typeof result?.error === 'string' ? result.error : 'Department could not be saved. Try again.');
         return;
       }
-      router.replace(`/erp/modules/human-resources?notice=${mode === 'add' ? 'created' : 'updated'}`);
+      router.replace(`/erp/modules/human-resources/departments?notice=${mode === 'add' ? 'created' : 'updated'}`);
     } catch {
       setError('Department could not be saved. Check your connection and try again.');
     } finally {
@@ -103,7 +103,7 @@ export function DepartmentForm({ mode, role, department }: DepartmentFormProps) 
           {error && <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
 
           <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-            <Link href="/erp/modules/human-resources" className="button-secondary">Cancel</Link>
+            <Link href="/erp/modules/human-resources/departments" className="button-secondary">Cancel</Link>
             <button type="submit" disabled={saving} className="button-primary disabled:cursor-wait disabled:opacity-60">
               {saving ? 'Saving…' : isEdit ? 'Save Department' : 'Add Department'}
             </button>
