@@ -2,8 +2,8 @@
 
 Issue: [#84 — Release checklist and demo script](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/84)
 Owner: Scrum Master · Zuriel
-State: **Draft — local preview only; not release approval**
-Snapshot: 2026-12-02
+State: **Draft — not release approval**
+Snapshot: 2026-12-02 (demo script and merge order revised 2026-12-07)
 
 **GitHub check (2026-12-02):** Issue #84 remains open; all 30 Sprint 4 issues remain open, and no S4 task PR was found. Local test and non-GitHub platform observations below retain their recorded dates and were not rerun or refreshed in this documentation update.
 
@@ -18,6 +18,22 @@ Validation on the published heads:
 - S3 stack validation used by S4-DEV-01: 68/68 `s3-dev*` tests and a passing build.
 
 The release decision below is unchanged: **NOT READY**. No S4 task PR is merged; Tester evidence, S4-UIX-05 actual-screen review, hosted Supabase/Auth/RLS verification, deployment identity, SMTP delivery and owner approvals remain open gates.
+
+## 2026-12-07 correction
+
+Rechecked with GitHub on 2026-12-07. The 2026-12-05 update above is no longer accurate:
+
+- The S4 task PRs it lists (Developer #228–#235, DBA #206 and #236–#240, UI/UX #241–#244, Scrum Master #245–#247) were all **closed without merging** on 2026-12-05. So was every other PR from #205 through #251. GitHub does not record a reason.
+- `setup/initial-project-structure` is still at `6f229eb`, which contains Sprints 1–2 only. No Sprint 3 or Sprint 4 task is merged, so merged S3/S4 velocity remains 0.
+- On 2026-12-07 the task branches began to be re-published as new PRs to `setup/initial-project-structure`. S3-DEV-01 #198 is still open. The UI/UX PRs are #252–#259, #261 and #262. The Developer, DBA and Scrum Master PRs are being opened in the same pass, so use the GitHub PR list for their current numbers. None is reviewed or merged.
+- The 2026-12-07 finalization pass compared the build with the Student Guide and found the gaps below. Each one is being fixed on its owning task branch. None is merged, and none is claimed as verified here:
+  - The base migration omits the `2011-02-01` NB0005 price row from the reference data, so 26 NB0005 sale lines have no unit price. They show "Price unavailable", drop out of the Top reports and cannot take payments. Fix: S4-DBA-01, PR #265 (new forward-only migration).
+  - Business writes run through the service-role client, so stamps and `audit_log.action_by` record `system:service_role` instead of the signed-in user (guide §2.3, §4.3). Database side: S1-DBA-06, PR #260. App wiring: S4-DEV-08.
+  - Lists use a status drop-down instead of the Admin-only Active / Inactive / All tabs with counts (guide Fig. 9). Fixes: S2-DEV-01, S2-DEV-04, S3-DEV-01, S3-DEV-02, S3-DEV-03, S4-DEV-01.
+  - The dashboard has no live stat cards or Quick Actions, and a Superadmin/Admin without rights rows sees "No modules assigned" (guide §1.2, §3.2). Fix: S1-DEV-08.
+  - Sales routes mix the `[transno]` and `[transactionNo]` dynamic segments. Fix: consolidate on `[transactionNo]` in S4-DEV-01.
+  - Printed reports include the sidebar and header. Fix: print styles in S4-DEV-04.
+- This correction records GitHub and branch state only. It does not record a meeting, review, approval, merge or new test run.
 
 ## Evidence available for this draft
 
@@ -34,7 +50,7 @@ The release decision below is unchanged: **NOT READY**. No S4 task PR is merged;
 ### Ownership, issues and PRs
 
 - [ ] Zuriel verifies the Sprint 3 handoff and completes S4-SM-02 #96 using actual impediments and task states.
-- [ ] Each owner reviews their exact branch and opens one task PR linked to the matching issue; no S4 PR currently exists in GitHub.
+- [ ] Each owner reviews their exact branch and has one open task PR linked to the matching issue. The 2026-12-05 PRs #205–#251 were closed unmerged; check the current re-published PRs.
 - [ ] PR base is `setup/initial-project-structure`; task diff contains only its assigned issue; required independent reviews and current checks pass.
 - [ ] Scrum Master verifies required predecessor PRs and merges in dependency order; do not merge from this checklist.
 - [ ] Laurence independently executes S4-TST-01–06 (#92, #85, #82, #81, #76, #75) and publishes actual evidence. No Tester result is presumed.
@@ -49,23 +65,68 @@ The release decision below is unchanged: **NOT READY**. No S4 task PR is merged;
 - [ ] Sales, Payments, Reports and Audit operate in an authorized isolated environment; Admin/Superadmin payment restrictions and Superadmin-only audit access are checked through direct requests as well as navigation.
 - [ ] First-password invitation, reset email delivery, callbacks, expiry/reuse rejection and subsequent login are freshly verified with authorized test accounts; earlier fixes alone are not proof.
 - [ ] Vercel production commit, environment, Supabase project and module/rights visibility are confirmed. A passing preview build is not production verification.
+- [ ] Finalization fixes are merged and verified: NB0005 price row (S4-DBA-01), audit actor attribution (S1-DBA-06 + S4-DEV-08), Admin status tabs with counts (S2-DEV-01, S2-DEV-04, S3-DEV-01–03, S4-DEV-01), dashboard live stats, Quick Actions and the Superadmin/Admin role model (S1-DEV-08), sales routes consolidated on `[transactionNo]` (S4-DEV-01), and report print styles (S4-DEV-04).
 
 ### Release decision
 
-**Current decision: NOT READY for production/demo sign-off.** The recorded combined local validation includes the Developer preview and DBA migration drafts, but those DBA files and the S4-DEV-02 fix are an uncommitted overlay rather than task commits. No S4 task PR exists, and all S4 issues remain open. Hosted Supabase Auth/PostgREST/RLS, the Vercel project match, SMTP delivery, actual-screen UIX-05 review, Tester evidence, and owner PR reviews remain unverified or outstanding.
+**Current decision (2026-12-07): NOT READY for production/demo sign-off.** The DBA and Developer work is now committed on its task branches, but no S3 or S4 task PR is merged, and all S3/S4 issues remain open. The finalization fixes listed above are not merged. Hosted Supabase Auth/PostgREST/RLS, the Vercel project match, SMTP delivery, actual-screen UIX-05 review, Tester evidence, and owner PR reviews remain unverified or outstanding.
 
-## Live demonstration sequence
+## Merge order (as of 2026-12-07)
 
-Use an authorized isolated deployment with synthetic fixtures. Do not use shared production records as demonstration fixtures. Confirm test accounts and credentials with the owners before the session; never place passwords, invitation tokens or service-role secrets in this file.
+No PR is merged; this is the order to merge in once real teammates have approved each PR. PR numbers change as branches are re-published, so the order is given by task. Check the GitHub PR list for each task's current open PR. Every PR targets `setup/initial-project-structure`. After each merge, the next stacked PR's diff should shrink to its own task.
 
-1. **Access and role context.** Sign in using the approved Admin/Superadmin and User test accounts. Show only the modules and actions each account is actually assigned. If authentication/email setup has not been reverified, do not claim the password setup/reset flow is release-ready.
-2. **Sales list and header** — `/erp/modules/sales`, `/erp/modules/sales/new` (#99). Search an existing Sale; create a header using an eligible Customer, Employee and Sales Date. Show the generated, non-editable Transaction No. and server-managed Status/Stamp.
-3. **Sale Details** — `/erp/modules/sales/[transactionNo]/details` (#93). Add a Product line and Quantity. Confirm unit price is selected from Price History effective on the Sale Date, future prices are excluded, line and Sale totals update, and missing price/invalid quantity is rejected.
-4. **Payments and balances** — `/erp/modules/sales/[transactionNo]/payments`, `/erp/modules/sales/customer-balances` (#90, #86). As Admin/Superadmin, record a unique OR No., Payment Date and positive Amount. Show `Sale Total − active Payments = Remaining Balance`; show that an inactive Sale or unpriced total cannot accept a new Payment. As User, verify Payment data is unavailable.
-5. **Reports** — `/erp/modules/reports` (#89, #87). Open Product Master List, Active Employees, All Employees, Employee Job History, Top Customers, Top Products and Top Sales. Demonstrate per-report rights, date/Top N filters and Print / Save as PDF. Employee Job History requires both its report right and HR `view_job_history`; do not expose salary otherwise.
-6. **Audit** — `/erp/settings/audit-log` (#77). As Superadmin, filter by actor, action, table, record key and Manila date range. Confirm the view contains summary fields only and no old/new record payloads. Verify direct access is denied to other roles.
-7. **Delete/restore and integrity.** In a disposable fixture, demonstrate Sale/line soft-delete, manager-only restore and protection from deleting a parent with active children. Keep this step out of production data.
-8. **Close with evidence.** Show the deployed commit, current checks, migration/backup evidence and Tester result references only if those artifacts exist and are verified. Read unresolved items from the checklist as open gates, not as passed claims.
+Migrations replay by filename timestamp on a fresh rebuild. The order below keeps the merge order close to timestamp order. S1-DBA-06 (`20261207090000`) and the S4-DBA-01 NB0005 fix (`20261207100000`) are the newest migrations. Any hosted application of migrations stays a DB Admin decision.
+
+1. **Sprint 1–2 follow-ups (base: integration):** S1-DEV-04 verified recovery link; S1-DBA-06 audit actor; S1-DEV-08 dashboard and role model; the S2-DEV-03 and S2-DEV-06 follow-up fixes; the S2-DEV-01 and S2-DEV-04 status-tab fixes; S2-SM-04 (#264), then S2-SM-05 (#267).
+2. **Sprint 3 database:** S3-DBA-01 → S3-DBA-02 → S3-DBA-03 → S3-DBA-04 (migrations `20261125105453` … `20261125132913`), then S3-DBA-05 seed data.
+3. **Sprint 3 Developer stack, one at a time:** S3-DEV-01 (#198) → S3-DEV-02 → S3-DEV-03 → S3-DEV-04 → S3-DEV-05 → S3-DEV-06 → S3-DEV-07 → S3-DEV-08. Each branch is stacked on the previous one.
+4. **Sales foundation:** S4-DBA-01 (#265) → S4-DEV-01 (stacked on S3-DEV-08; migration `20261125154500`) → S3-DBA-06 (`20261129165339`, which sorts after S4-DEV-01).
+5. **Sales database contracts:** S4-DBA-02 → S4-DBA-03 → S4-DBA-04 → S4-DBA-05 (`20261129233000` … `20261129235500`).
+6. **Sprint 4 Developer stack:** S4-DEV-02 → S4-DEV-03 → S4-DEV-06 and S4-DEV-07 (both stacked on S4-DEV-03); S4-DEV-04 → S4-DEV-05 (branched from S4-DEV-01); S4-DEV-08 after S4-DBA-04 and S1-DBA-06.
+7. **Final database review:** S4-DBA-06, after every migration above is merged and the rebuild and backup are re-run.
+8. **Design and Scrum Master documents:** S3-UIX-01…04, then S3-UIX-05 (stacked on S3-UIX-04); S4-UIX-01…04, then S4-UIX-05 (stacked on S4-UIX-04); S3-SM-01…05; S4-SM-01…05. These are docs-only and can merge at any point, but the SM reports should be refreshed after the code merges.
+9. **Tester PRs:** Laurence owns these. Merge them only after Laurence's actual results and a teammate's review.
+
+## Role walkthrough (Student Guide §4.3)
+
+Use an authorized, isolated environment with synthetic data: a local `supabase db reset` with the seed, or an approved preview. Do not use shared production records. Credentials stay outside this file. Run the walkthrough once for each role. Record a result for a step only after it has actually been run. Until then, each step is a checklist item, not a passed test.
+
+### Setup (as Superadmin)
+
+1. Register a new account on the sign-in page (Register tab). Confirm it starts as **User** and cannot sign in until approved.
+2. Sign in as Superadmin. Open `/erp` and confirm the dashboard shows live counts (active customers, active products, open orders, revenue) and Quick Actions. This depends on S1-DEV-08.
+3. Open `/erp/users`. Approve the new account, then assign it a limited set of rights, e.g. Customer view/add and Sales view only. Create or prepare an **Admin** account.
+
+### Superadmin, then Admin (guide §4.3, row 1)
+
+4. **Customers, Products, Price History** (`/erp/modules/customer`, `/erp/modules/product`, `…/price-history`). Add, edit and delete a record. Confirm that:
+   - deleted rows stay visible and shaded;
+   - the Status and Stamp columns appear;
+   - Active / Inactive / All tabs show counts (Fig. 9);
+   - Restore works;
+   - the stamp changes after each Add, Edit and Delete and names the signed-in user, not `system:service_role` (S1-DBA-06 + S4-DEV-08).
+5. **Human Resources** (`/erp/modules/human-resources`): Employees, Jobs, Departments, then an employee's profile and Job History. Add a history row (effective date, salary). Confirm a separation date before the hire date is rejected (S3-DBA-02).
+6. **Sales** (`/erp/modules/sales`, `/erp/modules/sales/new`, `/erp/modules/sales/[transactionNo]/details`). Create a sale with an auto-numbered Transaction No., an active customer and an active employee. Add lines, and confirm the unit price is the one effective on the sale date. Open an NB0005 sale from TR000075–TR000124 and confirm it shows a price rather than "Price unavailable" (S4-DBA-01 NB0005 fix).
+7. **Payments and balances** (`/erp/modules/sales/[transactionNo]/payments`, `/erp/modules/sales/customer-balances`). Record an OR No., date and amount. Confirm balance = total − active payments. Payments stay manager-only because the 36-right catalogue has no payment right.
+8. **Reports** (`/erp/modules/reports`). Open all seven reports: Product Master List, Active Employees, All Employees, Employee Job History, Top Customers, Top Products and Top Sales. Use the From/To range and Top N. Use **Print** and **Save as PDF**, and confirm the output has no sidebar or header (S4-DEV-04 print styles).
+9. **Soft delete and restore**: delete a sale that has lines and payments, and confirm the delete rules and that its total becomes 0.00. Then restore it.
+10. **Audit log** (`/erp/settings/audit-log`, **Superadmin only**). Filter by actor, action, table and date. Confirm entries name the real user. As Admin, confirm the audit log is refused.
+11. **Admin limits:** signed in as Admin, confirm that Superadmin accounts are not listed and cannot be changed in `/erp/users`, and that every module is still manageable (guide §1.2).
+
+### User (guide §4.3, row 2)
+
+12. Sign in as the approved User. Confirm that:
+    - only the granted modules and buttons appear;
+    - Quick Actions without a right are greyed out;
+    - there are no deleted rows, no Status or Stamp columns and no status tabs.
+13. Call an API the User has no right for directly, e.g. a sales or report endpoint. Confirm the server refuses it, rather than the button only being hidden.
+14. As Superadmin, block the User. Confirm the blocked account cannot sign in.
+
+### Anyone (guide §4.3, row 3)
+
+15. Confirm that each sale total equals the sum of its active lines, and that a deleted sale totals 0.00.
+16. Confirm the reports agree with each other, e.g. Top Sales against the Sales list totals.
+17. Confirm a sale cannot reference a missing customer, employee or product.
 
 ## Fallbacks
 
