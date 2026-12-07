@@ -95,3 +95,11 @@ test('Customer balance screen shows the view values and Sales navigation exposes
   assert.match(salesPage, /customer-balances/);
   assert.match(salesPage, /canManagePayments/);
 });
+
+test('Customer balance screen explains the manager-only rule (no balance right in the 36-right catalogue)', async () => {
+  const page = await readFile(new URL('../app/erp/modules/sales/customer-balances/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /import \{ PAYMENTS_MANAGER_ONLY_NOTE \} from '@\/lib\/payments'/);
+  assert.match(page, /<p role="note"[^>]*>\{PAYMENTS_MANAGER_ONLY_NOTE\}<\/p>/);
+  const rights = await readFile(new URL('../lib/auth/user-rights.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(rights, /balance|payment/i);
+});

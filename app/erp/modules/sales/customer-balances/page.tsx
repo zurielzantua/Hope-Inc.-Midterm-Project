@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../erp-shell';
 import { loadCustomerBalancesPage } from '@/lib/customer-balances';
+import { PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { customerBalanceDependencies } from '@/lib/customer-balances-server';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,7 @@ export default async function CustomerBalancesPage() {
           <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Customer Balances</h1>
           <p className="mt-2 text-sm text-muted">Sales totals minus recorded active receipts, using the database balance query.</p>
         </header>
+        <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
         {result.balances.length === 0 ? (
           <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No Customer balances to display.</p>
         ) : (
