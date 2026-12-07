@@ -37,6 +37,15 @@ export function isAuthUserId(value: string) {
 // Readable identity for the Actor column. New rows already store the user's email
 // (S1-DBA-06 audit actor contract); older rows may hold the bare auth uuid, which is
 // resolved through app_user. System writes read "System (<role>)".
+// Case-insensitive "contains" pattern for the Actor filter. LIKE wildcards typed by
+// the user (% and _) and the escape character are matched literally. PostgREST
+// also treats * as %, so a typed * becomes _ (exactly one character, which
+// still matches a literal *) instead of matching anything.
+export function auditActorPattern(value: string) {
+  const escaped = value.trim().replace(/[\\%_]/g, (character) => `\\${character}`).replace(/\*/g, '_');
+  return `%${escaped}%`;
+}
+
 export function auditActorLabel(actor: string, emailByAuthId: ReadonlyMap<string, string>) {
   if (isAuthUserId(actor)) return emailByAuthId.get(actor.toLowerCase()) ?? `Unknown user (${actor})`;
   if (actor.startsWith('system:')) return `System (${actor.slice('system:'.length) || 'unknown'})`;

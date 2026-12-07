@@ -10,7 +10,7 @@ const compile = (source) => ts.transpileModule(source, {
 const auditSource = await readFile(new URL('../lib/audit-log.ts', import.meta.url), 'utf8');
 const auditModuleUri = uri(compile(auditSource));
 const auditModule = await import(auditModuleUri);
-const { handleAuditLogRequest, loadAuditLogPage } = auditModule;
+const { auditActorPattern, handleAuditLogRequest, loadAuditLogPage } = auditModule;
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 after(() => {
   if (originalSecret === undefined) delete process.env.SUPABASE_SECRET_KEY;
@@ -81,6 +81,7 @@ async function mockAuditServer() {
     const query = {
       select(columns) { call.columns = columns; return this; },
       eq(column, value) { call.filters.push(['eq', column, value]); return this; },
+      ilike(column, value) { call.filters.push(['ilike', column, value]); return this; },
       gte(column, value) { call.filters.push(['gte', column, value]); return this; },
       lt(column, value) { call.filters.push(['lt', column, value]); return this; },
       order(column, options) { call.orders.push([column, options]); return this; },
@@ -116,7 +117,7 @@ test('Audit adapter queries bounded safe fields with validated filters and deter
   assert.equal(query.columns, 'audit_id,table_name,action,record_key,action_by,action_at');
   assert.doesNotMatch(query.columns, /old_values|new_values/);
   assert.deepEqual(query.filters, [
-    ['eq', 'action_by', 'test-user'], ['eq', 'action', 'DELETE'], ['eq', 'table_name', 'sales'],
+    ['ilike', 'action_by', '%test-user%'], ['eq', 'action', 'DELETE'], ['eq', 'table_name', 'sales'],
     ['eq', 'record_key', 'TR000001'],
     ['gte', 'action_at', '2026-11-01T00:00:00+08:00'], ['lt', 'action_at', '2026-11-30T00:00:00+08:00'],
   ]);
@@ -139,4 +140,28 @@ test('Audit page and settings navigation stay Superadmin-only and omit payload f
   assert.doesNotMatch(page, /old_values|new_values/);
   assert.match(settings, /\/erp\/settings\/audit-log/);
   assert.match(route, /handleAuditLogRequest/);
+});
+
+test('Actor filter is a case-insensitive partial match with LIKE wildcards taken literally', async () => {
+  assert.equal(auditActorPattern('  Ana@Hope '), '%Ana@Hope%');
+  assert.equal(auditActorPattern('100%_sure'), '%100\\%\\_sure%');
+  assert.equal(auditActorPattern('back\\slash'), '%back\\\\slash%');
+  assert.equal(auditActorPattern('a*b'), '%a_b%');
+
+  const { state, dependencies } = await mockAuditServer();
+  await dependencies.listAuditLog({ actor: 'HOPE.example', action: '', table: '', recordKey: '', from: '', to: '', page: 1 });
+  assert.deepEqual(state.calls[0].filters, [['ilike', 'action_by', '%HOPE.example%']]);
+  await dependencies.listAuditLog({ actor: '   ', action: '', table: '', recordKey: '', from: '', to: '', page: 1 });
+  assert.deepEqual(state.calls[1].filters, []);
+
+  state.access = actor('admin');
+  const before = state.calls.length;
+  await assert.rejects(() => dependencies.listAuditLog({ actor: 'hope', action: '', table: '', recordKey: '', from: '', to: '', page: 1 }));
+  assert.equal(state.calls.length, before);
+});
+
+test('System Settings shows user-facing wording only', async () => {
+  const settings = await readFile(new URL('../app/erp/settings/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(settings, /DEV-\d|outside DEV/);
+  assert.match(settings, /Superadmins only/);
 });

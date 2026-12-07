@@ -1,5 +1,5 @@
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
-import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, auditActorLabel, isAuthUserId, type AuditFilters, type AuditLogRow } from '@/lib/audit-log';
+import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, auditActorLabel, auditActorPattern, isAuthUserId, type AuditFilters, type AuditLogRow } from '@/lib/audit-log';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
@@ -78,7 +78,7 @@ export function auditLogDependencies() {
       const admin = adminClient();
       let query = admin.from('audit_log_superadmin')
         .select('audit_id,table_name,action,record_key,action_by,action_at');
-      if (filters.actor) query = query.eq('action_by', filters.actor);
+      if (filters.actor.trim()) query = query.ilike('action_by', auditActorPattern(filters.actor));
       if (filters.action) query = query.eq('action', filters.action);
       if (filters.table) query = query.eq('table_name', filters.table);
       if (filters.recordKey) query = query.eq('record_key', filters.recordKey);

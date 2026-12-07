@@ -55,7 +55,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
         <form action="/erp/settings/audit-log" method="get" className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label htmlFor="audit-actor" className="mb-1 block text-sm font-medium text-ink">Actor</label>
-            <input id="audit-actor" name="actor" type="search" maxLength={50} defaultValue={filters.actor} className="form-input" />
+            <input id="audit-actor" name="actor" type="search" maxLength={50} defaultValue={filters.actor} placeholder="Part of an email" className="form-input" />
           </div>
           <div>
             <label htmlFor="audit-action" className="mb-1 block text-sm font-medium text-ink">Action</label>
