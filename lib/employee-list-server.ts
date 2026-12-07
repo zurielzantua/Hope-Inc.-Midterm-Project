@@ -1,5 +1,5 @@
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
-import { employeeSearchFilter, type EmployeeListRow, type EmployeeQuery, type EmployeeRole } from '@/lib/employee-list';
+import { employeeSearchFilter, type EmployeeCountQuery, type EmployeeListRow, type EmployeeQuery, type EmployeeRole } from '@/lib/employee-list';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
@@ -103,6 +103,20 @@ export function employeeListDependencies() {
           currentEffectiveDate: null,
         }),
       }));
+    },
+    async countEmployees({ search, employmentStatus }: EmployeeCountQuery) {
+      const client = adminClient();
+      const count = async (isDeleted: boolean) => {
+        let query = client.from('employee').select('empno', { count: 'exact', head: true }).eq('is_deleted', isDeleted);
+        if (employmentStatus === 'employed') query = query.is('sepdate', null);
+        if (employmentStatus === 'separated') query = query.not('sepdate', 'is', null);
+        if (search) query = query.or(employeeSearchFilter(search));
+        const { count: total, error } = await query;
+        if (error || typeof total !== 'number') throw error ?? new Error('Invalid employee count result');
+        return total;
+      };
+      const [active, inactive] = await Promise.all([count(false), count(true)]);
+      return { active, inactive };
     },
   };
 }
