@@ -63,3 +63,19 @@ Velocity remains **0 merged tasks**. Published PRs are not merged velocity. The 
 - Laurence: publish the six S2 Tester outcomes and six S3 Tester deliverables independently.
 - Marco and Gabriel: verify the hosted Supabase/Vercel chain and the authentication flows before release sign-off.
 - Elish: complete the Figma handoff and actual UIX-05 review when the approved design path is available.
+
+## 2026-12-07 correction
+
+Rechecked with GitHub on 2026-12-07. The 2026-12-05 publication update above is no longer accurate:
+
+- Of the 22 published Sprint 3 task PRs counted above, every one except S3-DEV-01 #198 (that is, #207–#227) was **closed without merging** on 2026-12-05. So was every other PR from #205 through #251. GitHub does not record a reason. Only #198 stayed open.
+- `setup/initial-project-structure` is still at `6f229eb`, which contains Sprints 1–2 only. No Sprint 3 or Sprint 4 task is merged, so merged S3/S4 velocity remains 0.
+- On 2026-12-07 the task branches began to be re-published as new PRs to `setup/initial-project-structure`. S3-DEV-01 #198 is still open. The UI/UX PRs are #252–#259, #261 and #262. The Developer, DBA and Scrum Master PRs are being opened in the same pass, so use the GitHub PR list for their current numbers. None is reviewed or merged.
+- The 2026-12-07 finalization pass compared the build with the Student Guide and found the gaps below. Each one is being fixed on its owning task branch. None is merged, and none is claimed as verified here:
+  - The base migration omits the `2011-02-01` NB0005 price row from the reference data, so 26 NB0005 sale lines have no unit price. They show "Price unavailable", drop out of the Top reports and cannot take payments. Fix: S4-DBA-01, PR #265 (new forward-only migration).
+  - Business writes run through the service-role client, so stamps and `audit_log.action_by` record `system:service_role` instead of the signed-in user (guide §2.3, §4.3). Database side: S1-DBA-06, PR #260. App wiring: S4-DEV-08.
+  - Lists use a status drop-down instead of the Admin-only Active / Inactive / All tabs with counts (guide Fig. 9). Fixes: S2-DEV-01, S2-DEV-04, S3-DEV-01, S3-DEV-02, S3-DEV-03, S4-DEV-01.
+  - The dashboard has no live stat cards or Quick Actions, and a Superadmin/Admin without rights rows sees "No modules assigned" (guide §1.2, §3.2). Fix: S1-DEV-08.
+  - Sales routes mix the `[transno]` and `[transactionNo]` dynamic segments. Fix: consolidate on `[transactionNo]` in S4-DEV-01.
+  - Printed reports include the sidebar and header. Fix: print styles in S4-DEV-04.
+- This correction records GitHub and branch state only. It does not record a meeting, review, approval, merge or new test run.
