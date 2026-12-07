@@ -53,42 +53,91 @@ export function buildQuickActions(access: DashboardAccess): QuickAction[] {
     });
 }
 
-export type DashboardStatKey = 'customers' | 'products' | 'employees' | 'sales';
+export type DashboardStatKey = 'customers' | 'products' | 'employees' | 'sales' | 'openOrders' | 'revenue';
 export type DashboardStatDefinition = {
   key: DashboardStatKey;
   label: string;
   detail: string;
   module: ErpModule['code'];
+  format: 'count' | 'amount';
+  // Balance-derived figures follow the S4-DEV-03/06 decision: the 36-right catalogue has no
+  // payment right, so payments and balances are Admin/Superadmin only (with the Sales module).
+  managersOnly?: boolean;
 };
 
-// Each card is a live COUNT(*) on the server (guide §4.2). Open orders (balance > 0) and
-// revenue depend on the Sprint 4 sale-total and balance views (S4-DBA-01 / S4-DBA-02), which
-// do not exist on this base; add those cards with the sales work instead of guessing here.
+// Each card is a live server-side query (guide §3.2, §4.2). Counts are COUNT(*) on active rows;
+// Open Orders and Revenue come from the S4-DBA-02 sales_payment_balance view (active Sales only,
+// totals from S4-DBA-01 sales_totals, active payments only).
 export const dashboardStatDefinitions: readonly DashboardStatDefinition[] = [
-  { key: 'customers', label: 'Active Customers', detail: 'Customers not marked inactive', module: 'customer' },
-  { key: 'products', label: 'Active Products', detail: 'Products not marked inactive', module: 'product' },
-  { key: 'employees', label: 'Active Employees', detail: 'Active records with no separation date', module: 'human_resources' },
-  { key: 'sales', label: 'Sales Transactions', detail: 'Active sales transactions', module: 'sales' },
+  { key: 'customers', label: 'Active Customers', detail: 'Customers not marked inactive', module: 'customer', format: 'count' },
+  { key: 'products', label: 'Active Products', detail: 'Products not marked inactive', module: 'product', format: 'count' },
+  { key: 'employees', label: 'Active Employees', detail: 'Active records with no separation date', module: 'human_resources', format: 'count' },
+  { key: 'sales', label: 'Sales Transactions', detail: 'Active sales transactions', module: 'sales', format: 'count' },
+  { key: 'openOrders', label: 'Open Orders', detail: 'Active sales with a balance above 0.00', module: 'sales', format: 'count', managersOnly: true },
+  { key: 'revenue', label: 'Revenue', detail: 'Sum of active sale totals', module: 'sales', format: 'amount', managersOnly: true },
 ];
 
-export function visibleDashboardStats(access: Pick<DashboardAccess, 'modules'>) {
+export type DashboardStatAccess = Pick<DashboardAccess, 'modules'> & { role?: string };
+
+export function visibleDashboardStats(access: DashboardStatAccess) {
   const modules = new Set(access.modules.map(({ code }) => code));
-  return dashboardStatDefinitions.filter((stat) => modules.has(stat.module));
+  const manager = isDashboardManager(access.role ?? '');
+  return dashboardStatDefinitions.filter((stat) => modules.has(stat.module) && (!stat.managersOnly || manager));
 }
 
-export type DashboardStat = DashboardStatDefinition & { value: number | null };
+export type DashboardStat = DashboardStatDefinition & { value: number | string | null };
+
+const amountPattern = /^\d+\.\d{2}$/;
+
+function validStatValue(stat: DashboardStatDefinition, value: unknown): number | string | null {
+  if (stat.format === 'amount') return typeof value === 'string' && amountPattern.test(value) ? value : null;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
 
 export async function loadDashboardStats(
-  access: Pick<DashboardAccess, 'modules'>,
-  countStat: (key: DashboardStatKey) => Promise<number>,
+  access: DashboardStatAccess,
+  countStat: (key: DashboardStatKey) => Promise<number | string>,
 ): Promise<DashboardStat[]> {
   const stats = visibleDashboardStats(access);
   const results = await Promise.allSettled(stats.map((stat) => countStat(stat.key)));
   return stats.map((stat, index) => {
     const result = results[index];
-    const value = result.status === 'fulfilled' && Number.isSafeInteger(result.value) && result.value >= 0
-      ? result.value
-      : null;
-    return { ...stat, value };
+    return { ...stat, value: result.status === 'fulfilled' ? validStatValue(stat, result.value) : null };
   });
+}
+
+export type SaleBalanceSummary = { openOrders: number | null; revenue: string | null };
+
+const ZERO = BigInt(0);
+const HUNDRED = BigInt(100);
+
+function cents(value: unknown, signed: boolean): bigint {
+  const match = typeof value === 'string' ? /^(-?)(\d+)\.(\d{2})$/.exec(value) : null;
+  if (!match || (!signed && match[1])) throw new Error('Invalid sale balance amount');
+  const amount = BigInt(match[2]) * HUNDRED + BigInt(match[3]);
+  return match[1] ? -amount : amount;
+}
+
+// Summarises S4-DBA-02 sales_payment_balance rows with exact cent arithmetic. A legacy unpriced
+// Sale has a NULL total and balance, so neither figure can be stated honestly: both are null.
+export function summarizeSaleBalances(rows: readonly unknown[]): SaleBalanceSummary {
+  let openOrders = 0;
+  let revenue = ZERO;
+  let unpriced = false;
+  for (const value of rows) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid sale balance row');
+    const row = value as Record<string, unknown>;
+    if (typeof row.transno !== 'string') throw new Error('Invalid sale balance row');
+    if (row.sales_total === null) {
+      if (row.balance !== null) throw new Error('Invalid sale balance row');
+      unpriced = true;
+      continue;
+    }
+    revenue += cents(row.sales_total, false);
+    if (cents(row.balance, true) > ZERO) openOrders += 1;
+  }
+  if (unpriced) return { openOrders: null, revenue: null };
+  const whole = revenue / HUNDRED;
+  const fraction = (revenue % HUNDRED).toString().padStart(2, '0');
+  return { openOrders, revenue: `${whole}.${fraction}` };
 }
