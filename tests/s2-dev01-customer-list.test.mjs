@@ -341,10 +341,15 @@ test('status tab links keep the search and only use known statuses', () => {
 });
 
 test('status tabs component renders labelled links with counts and marks the current tab', async () => {
-  const source = (await readFile(new URL('../app/erp/status-tabs.tsx', import.meta.url), 'utf8'))
-    .replace("from 'next/link'", `from '${uri('export default function Link() {}')}'`)
-    .replace("from '@/lib/status-tabs'", `from '${statusTabsModule}'`);
   const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx; export const Fragment = Symbol.for("react.fragment");');
+  const linkModule = uri('export default function Link() {}');
+  // StatusTabs renders the shared RecordStatusTabs (one tab component for every list).
+  const recordTabsModule = uri(compile((await readFile(new URL('../app/erp/record-status-tabs.tsx', import.meta.url), 'utf8'))
+    .replace("from 'next/link'", `from '${linkModule}'`), true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`));
+  const source = (await readFile(new URL('../app/erp/status-tabs.tsx', import.meta.url), 'utf8'))
+    .replace("from 'next/link'", `from '${linkModule}'`)
+    .replace("from '@/lib/status-tabs'", `from '${statusTabsModule}'`)
+    .replace("from './record-status-tabs'", `from '${recordTabsModule}'`);
   const { StatusTabs } = await import(uri(compile(source, true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
   const tree = StatusTabs({ basePath: '/erp/modules/customer', label: 'Customer status', current: 'active', counts: { active: 3, inactive: 1, all: 4 } });
   const links = findElements(tree, (node) => node.type?.name === 'Link');
