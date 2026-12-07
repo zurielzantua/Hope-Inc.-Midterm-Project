@@ -162,3 +162,75 @@ For a migration upgrade, apply each migration in order and transactionally (for 
 ## Remaining release verification
 
 This is local PostgreSQL evidence with compatibility shims, not a hosted Supabase Auth, PostgREST, or hosted RLS test. No hosted migration was applied. Before production migration, first match the actual Vercel deployment to the Supabase project, then arrange an authorized off-site recovery path because the project is Free and has no managed backups. Review hosted role behavior before any migration. S4-DBA-01 through S4-DBA-05 remain local drafts pending Marco's review and publication; S4-DBA-06 remains an uncommitted evidence draft pending his review.
+
+## Final migration inventory — 2026-12-07
+
+The final review now covers **37 migrations**. The 33 counted above did not include the four added during finalization. A fresh rebuild must apply them in this timestamp order:
+
+| # | Version | Migration | Task / branch |
+|---:|---|---|---|
+| 1 | `20261019000001` | hope_base_tables | S1-DBA-02 (merged) |
+| 2 | `20261019000002` | hope_audit_soft_delete | S1-DBA-02 (merged) |
+| 3 | `20261019000003` | hope_enable_rls | S1-DBA-02 (merged) |
+| 4 | `20261102000001` | hope_accounts_permissions | S1-DBA-03 (merged) |
+| 5 | `20261102000002` | hope_rls_hardening | S1 (merged) |
+| 6 | `20261102000003` | hope_password_reset_tokens | S1-DBA-04 (merged) |
+| 7 | `20261103000001` | hope_seed_catalogues | S1-DBA-05 (merged) |
+| 8 | `20261104000001` | hope_first_password_rls | S1 (merged) |
+| 9 | `20261104000002` | hope_authenticated_audit_user | S1-DBA-06 (merged) |
+| 10 | `20261104231000` | hope_first_password_claim | S1 (merged) |
+| 11 | `20261104232710` | hope_first_password_json_boolean_marker | S1 (merged) |
+| 12 | `20261104233314` | hope_audit_stamp_auth_uuid | S1-DBA-06 (merged) |
+| 13 | `20261105013946` | hope_last_superadmin_guard | S1 (merged) |
+| 14 | `20261105022225` | hope_superadmin_actor_attribution | S1-DEV-06 (merged) |
+| 15 | `20261105033601` | dev06_require_completed_superadmin_actor | S1-DEV-06 (merged) |
+| 16 | `20261105040425` | dev07_user_permission_management | S1-DEV-07 (merged) |
+| 17 | `20261113000001` | hope_first_password_onboarding_fix | S1 (merged) |
+| 18 | `20261121075047` | s2_dba_01_customer_product_active_indexes | S2-DBA-01 (merged) |
+| 19 | `20261122053109` | s2_dba_02_product_price_as_of | S2-DBA-02 (merged) |
+| 20 | `20261122074126` | s2_dba_03_required_payterm_unit | S2-DBA-03 (merged) |
+| 21 | `20261122081413` | s2_dba_04_active_child_parent_lock | S2-DBA-04 (merged) |
+| 22 | `20261122134849` | s2_dba_06_batch_product_prices_as_of | S2-DBA-06 (merged) |
+| 23 | `20261125105453` | s3_dba_01_employee_current_job | S3-DBA-01 / `s3/dba-01` |
+| 24 | `20261125131921` | s3_dba_02_unique_employee_effective_date | S3-DBA-02 / `s3/dba-02` |
+| 25 | `20261125132614` | s3_dba_03_app_user_employee_link | S3-DBA-03 / `s3/dba-03` |
+| 26 | `20261125132913` | s3_dba_04_hr_parent_locks | S3-DBA-04 / `s3/dba-04` |
+| 27 | `20261125153010` | s4_dba_01_sales_line_totals | S4-DBA-01 / `s4/dba-01` |
+| 28 | `20261125154500` | s4_dev_01_sales_transaction_number | S4-DEV-01 (dev stack) |
+| 29 | `20261129165339` | s3_dba_06_hr_active_child_indexes | S3-DBA-06 / `s3/dba-06` |
+| 30 | `20261129233000` | s4_dba_02_payment_balance_views | S4-DBA-02 / `s4/dba-02` |
+| 31 | `20261129234500` | s4_dba_03_report_queries | S4-DBA-03 / `s4/dba-03` |
+| 32 | `20261129235000` | s4_dba_04_audit_log_superadmin_view | S4-DBA-04 / `s4/dba-04` |
+| 33 | `20261129235500` | s4_dba_05_active_sales_children_lock | S4-DBA-05 / `s4/dba-05` |
+| 34 | `20261206140000` | s4_dev_01_sales_header_edit | S4-DEV-01 / `s4/dev-01` |
+| 35 | `20261207090000` | s1_dba_06_audit_actor_header | S1-DBA-06 / `s1/dba-06` |
+| 36 | `20261207100000` | s4_dba_01_restore_nb0005_price | S4-DBA-01 / `s4/dba-01` |
+| 37 | `20261207110000` | s3_dba_02_employee_sepdate_after_hiredate | S3-DBA-02 / `s3/dba-02` |
+
+What the four finalization migrations change:
+
+- **#34 S4-DEV-01 header edit:** service-role `update_sale_and_reprice()` edits a Sale header. When the sale date changes, it re-snapshots line prices.
+- **#35 S1-DBA-06 audit actor:** `audit_user()` records the verified user's `app_user.email` for service-role writes that carry the server-set `x-hope-actor` header. The header is ignored for every other role. Contract: `docs/s1-dba-06-audit-actor-contract.md`.
+- **#36 S4-DBA-01 NB0005 restore:** restores HopeDB row `2011-02-01 NB0005 1184.72` (`HopeDB_audit.sql.txt:1038`), which the base migration dropped, and backfills the 26 NULL NB0005 snapshots on TR000075–TR000124.
+  - The earlier statement above that seeded legacy lines "remain NULL" no longer holds after #36. The expected count of active NULL snapshots is now **0**.
+  - The unit-price snapshot is a deliberate deviation from the guide's "derived data is not stored" rule (§2.2). It keeps past Sales stable when Price History is corrected.
+- **#37 S3-DBA-02 separation date:** adds `CHECK (sepdate IS NULL OR sepdate >= hiredate)`, first as NOT VALID and then validated after a pre-check. The HopeDB sample data and the S3-DBA-05 seed comply; the seed now includes separated-and-deleted employee Q9006.
+
+New SQL tests: `s1_dba_06_audit_actor_header.sql` and `s3_dba_02_employee_sepdate.sql`. Updated: `s4_dba_01_sales_totals.sql`, `s4_dba_03_report_queries.sql` and `s3_dba_05_hr_demo_seed.sql`.
+
+### Rebuild status for this inventory
+
+**The live rebuild replay and `scripts/backup-restore-test.sh` were NOT re-run for the 37-migration set in this session.** Docker/Supabase was unavailable on the machine, so no database could be started. The last executed evidence is the 33-migration replay and restore recorded above (2026-11-30). Migrations #34–#37 and the test changes were reviewed by reading only: names checked against earlier migrations, sample data checked statically.
+
+To produce the evidence before release:
+
+```sh
+npx supabase start
+npx supabase db reset
+for f in supabase/tests/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break; done
+HOPE_BACKUP_NON_PRODUCTION=YES HOPE_BACKUP_SOURCE_DB=<db>_test HOPE_RESTORE_DB=hope_restore_test_<suffix> scripts/backup-restore-test.sh
+```
+
+Run `s2_dba_03_validation_constraints.sql` in its own empty database, as noted above. Record the results here. Do not copy figures from the earlier runs.
+
+Any migration added after this inventory must be appended to the table above.

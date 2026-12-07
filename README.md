@@ -2,7 +2,7 @@
 
 This repository contains the HOPE Inc. ERP web application, built with Next.js App Router, React, Tailwind CSS, TypeScript, and Supabase.
 
-The Sprint 1 application includes registration, account and permission management, and a protected ERP dashboard. Supabase Auth manages identities and sessions; server-side authorization and database Row Level Security (RLS) protect access.
+The application covers all six modules from the HOPE ERP guide (§1.1): Customers, Products, Human Resources, Sales, Reports and User Management. Supabase Auth manages identities and sessions. Server-side authorization and database Row Level Security (RLS) protect access.
 
 ## Project Overview
 
@@ -48,30 +48,22 @@ The following security standards should be followed throughout the project:
 - Provide a maintainable, modular code structure
 - Prepare a strong foundation for future feature expansion
 
-## Recommended Folder Structure
+## Folder Structure
 
 ```bash
 .
-├── app/
-│   ├── api/
-│   ├── auth/
-│   ├── dashboard/
-│   └── globals.css
-├── components/
-│   ├── auth/
-│   ├── layout/
-│   └── ui/
-├── lib/
-│   ├── supabase/
-│   ├── utils/
-│   └── auth.ts
-├── public/
-├── .env.local.example
-├── package.json
-├── tailwind.config.ts
-├── next.config.js
-├── README.md
-└── tsconfig.json
+├── app/                 # Next.js App Router pages and API routes
+│   ├── api/             # server-side, permission-checked route handlers
+│   └── erp/             # protected ERP: dashboard, modules/, users/, settings/
+├── components/          # shared UI
+├── lib/                 # server/client helpers, Supabase clients, auth and rights checks
+├── scripts/             # check-supabase.mjs, db-push.sh, backup-restore-test.sh
+├── supabase/
+│   ├── migrations/      # forward-only, timestamp-ordered schema + data migrations
+│   ├── seed.sql         # synthetic demo fixtures loaded by `supabase db reset`
+│   └── tests/           # SQL (and .sh concurrency) regression tests
+├── tests/               # Node unit tests (*.test.mjs)
+└── docs/                # sprint, DBA, UI/UX and test documentation
 ```
 
 ## Getting Started
@@ -163,9 +155,20 @@ requests. Admins and Superadmins can open User Management; only Superadmins can
 open System Settings. Pending, blocked, deleted, and unauthorized accounts are
 denied protected access.
 
-The module destinations currently provide permission-gated workspace shells.
-Customer, Product, Human Resources, Sales, and Reports operations are planned for
-later sprints and are not implemented here.
+## Module Status
+
+All six guide modules are implemented. Each is permission-checked on the server, not just hidden in the UI.
+
+| Module | Status | Main screens |
+|---|---|---|
+| Customers | Implemented (Sprint 2) | List/search, create/edit, soft delete/restore with Status and Stamp |
+| Products | Implemented (Sprint 2) | List/search, create/edit, soft delete/restore, price history, current price as of a date |
+| Human Resources | Implemented (Sprint 3) | Employees, Jobs, Departments; job history (effective date, salary) gated by `view_job_history`; employee profile and timeline |
+| Sales | Implemented (Sprint 4) | Sales list and New Sale header, line items priced as of the sale date, payments, balances per transaction and customer, soft delete/restore |
+| Reports | Implemented (Sprint 4) | Seven reports with per-report rights, date range and Top N, Print / Save as PDF |
+| User Management | Implemented (Sprint 1) | Approve/block users, roles, the 36-right catalogue, Superadmin audit log viewer (`/erp/settings/audit-log`) |
+
+Users see active rows only, without Status or Stamp. Admins and Superadmins also see deleted rows, Status and Stamp.
 
 Before opening a Pull Request, run `npm run check:db`, `npm run build`, and the
 tests relevant to the task. Link the PR to its GitHub issue and request teammate
@@ -177,16 +180,58 @@ review.
 - Open a Pull Request targeting `setup/initial-project-structure` and reference the related issue.
 - Keep commits focused and descriptive; get teammate review before merging.
 
-## Planned Business Modules
+## Local Database: Setup, Reset and Seed
 
-- Sprint 2: Customers and Products
-- Sprint 3: Human Resources
-- Sprint 4: Sales and Reports
+Prerequisites: Docker and the Supabase CLI (`npx supabase`).
+
+```bash
+npx supabase start          # local Postgres, Auth and API
+npx supabase db reset       # drop, re-apply every supabase/migrations/* file in order, then load supabase/seed.sql
+```
+
+- Migrations are **forward-only**. Never edit a migration that has been merged or applied; add a new timestamped file.
+- `supabase/seed.sql` holds synthetic demo data only, with no real employee data.
+- Shared/hosted database: `scripts/db-push.sh` runs `supabase db push --dry-run` and asks for confirmation before pushing. Apply hosted migrations only with team authorization.
+- The full migration inventory and the rebuild/backup evidence are in `docs/s4-dba-06-rebuild-backup-and-restore.md`.
+
+## Tests
+
+Unit tests (Node built-in runner, no database required):
+
+```bash
+node --test tests/*.test.mjs
+```
+
+SQL regression tests run against a disposable local database after `npx supabase db reset`. Each test rolls back its own fixtures.
+
+```bash
+for f in supabase/tests/*.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break
+done
+```
+
+- `supabase/tests/s2_dba_03_validation_constraints.sql` needs its own empty database (see the file header).
+- The `supabase/tests/*.sh` concurrency scripts open parallel sessions. See each script's header for the variables it needs.
+- `DATABASE_URL` is the local connection string printed by `npx supabase status`. Never point the tests at a hosted or production database.
+
+Before opening a Pull Request, also run `npx tsc --noEmit` and `npm run build`.
+
+## Backup and Restore
+
+`scripts/backup-restore-test.sh` makes a custom-format `pg_dump` of a **non-production** database. It restores the dump into a new database and checks that the core table row counts match. It refuses to run unless all of these are set:
+
+```bash
+HOPE_BACKUP_NON_PRODUCTION=YES \
+HOPE_BACKUP_SOURCE_DB=<name ending in _test> \
+HOPE_RESTORE_DB=hope_restore_test_<suffix> \
+  scripts/backup-restore-test.sh
+```
+
+Connection settings come from the standard `PGHOST` / `PGPORT` / `PGUSER` / `PGPASSFILE` environment variables. Never pass passwords on the command line. The hosted project is on the Supabase Free plan, which has no managed backups, so take operator-managed exports before any hosted migration.
 
 ## Notes
 
-This project is under active development. See the Sprint 1 board and module map
-for task ownership and the planned module schedule.
+See `docs/` for the sprint boards, DBA contracts and test cases.
 
 ## License
 
