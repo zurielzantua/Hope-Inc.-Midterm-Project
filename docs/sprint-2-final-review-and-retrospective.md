@@ -73,3 +73,19 @@ This dated update supersedes only the publication state; the 2026-11-30 reconcil
 ## Decision
 
 **Sprint 2 is not accepted or closed.** It is not ready for the Sprint 3 entry gate while #142 is not integrated, #134 is unfinished, Tester acceptance remains partial/pending, and hosted authentication/RLS checks remain unverified.
+
+## 2026-12-07 correction
+
+Rechecked with GitHub on 2026-12-07. Two statements in the 2026-12-05 update are no longer accurate:
+
+- PR #205 (S2-SM-04 replacement) was **closed without merging** on 2026-12-05. The S2-SM-04 document is now published from `s2/sm-04` in [PR #264](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/264), which targets `setup/initial-project-structure`. It is open and not merged.
+- PR #206 (S4-DBA-01 fixture-order fix) was also **closed without merging** on 2026-12-05. The fixture fix is not in the integration branch through #206.
+
+Other current facts:
+
+- `setup/initial-project-structure` is still at `6f229eb`. The Sprint 2 integrated count remains 22 of 30.
+- The six Sprint 2 Tester PRs #199–#204 remain open and unreviewed.
+- S2-DEV-03 (#154) and S2-DEV-06 (#144) each have one follow-up fix commit on their task branches after their merged PRs (#180, #183). Those fixes are not yet integrated.
+- Finalization found a seed-data defect that also affects Sprint 2 price data: the base migration omits the `2011-02-01` NB0005 price row from the reference data. It is being fixed by a new forward-only migration on the S4-DBA-01 branch. Until that merges, 26 NB0005 sale lines have no unit price.
+
+The Decision below is unchanged: Sprint 2 is not accepted or closed. This correction records GitHub state only. It does not record a meeting, approval, merge or test run.
