@@ -9,6 +9,7 @@ export type JobListRow = {
   stamp?: string | null;
 };
 export type JobListFilters = { search: string; status: JobStatusFilter };
+export type JobStatusCounts = { active: number; inactive: number; all: number };
 export type JobListAccess = {
   role: string;
   modules: ErpModule[];
@@ -20,10 +21,11 @@ type JobQuery = JobListFilters & { role: JobRole };
 type Dependencies = {
   getAccess: () => Promise<JobListAccess | null>;
   listJobs: (query: JobQuery) => Promise<JobListRow[]>;
+  countJobs?: (query: { search: string }) => Promise<{ active: number; inactive: number }>;
 };
 type Access = { role: JobRole; modules: ErpModule[]; rights: string[] };
 export type JobListResult =
-  | { kind: 'ok'; access: Access; filters: JobListFilters; jobs: JobListRow[] }
+  | { kind: 'ok'; access: Access; filters: JobListFilters; jobs: JobListRow[]; counts?: JobStatusCounts }
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'invalid'; access: Access; message: string }
@@ -72,8 +74,13 @@ export async function loadJobList(
   const filters = { search, status };
 
   try {
-    const jobs = await deps.listJobs({ role, ...filters });
-    return { kind: 'ok', access, filters, jobs };
+    const [jobs, counted] = await Promise.all([
+      deps.listJobs({ role, ...filters }),
+      role !== 'user' && deps.countJobs ? deps.countJobs({ search }) : Promise.resolve(null),
+    ]);
+    if (!counted) return { kind: 'ok', access, filters, jobs };
+    const counts = { active: counted.active, inactive: counted.inactive, all: counted.active + counted.inactive };
+    return { kind: 'ok', access, filters, jobs, counts };
   } catch {
     return { kind: 'unavailable', access };
   }
@@ -99,5 +106,10 @@ export async function handleJobListRequest(request: Request, deps: Dependencies)
   if (result.kind === 'forbidden') return privateJson(403, { error: 'You do not have access to Human Resources.' });
   if (result.kind === 'invalid') return privateJson(400, { error: result.message });
   if (result.kind === 'unavailable') return privateJson(503, { error: 'Job records are temporarily unavailable.' });
-  return privateJson(200, { jobs: result.jobs, search: result.filters.search, status: result.filters.status });
+  return privateJson(200, {
+    jobs: result.jobs,
+    ...(result.counts ? { counts: result.counts } : {}),
+    search: result.filters.search,
+    status: result.filters.status,
+  });
 }

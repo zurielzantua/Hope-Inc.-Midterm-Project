@@ -3,15 +3,19 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { SalesCustomerOption, SalesEmployeeOption } from '@/lib/sales';
+import type { SalesCustomerOption, SalesEditRecord, SalesEmployeeOption } from '@/lib/sales';
 
-export function SaleHeaderForm({ customers, employees }: {
+export function SaleHeaderForm({ customers, employees, sale }: {
   customers: SalesCustomerOption[];
   employees: SalesEmployeeOption[];
+  sale?: SalesEditRecord;
 }) {
+  const isEditing = Boolean(sale);
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const hasCustomerChoices = customers.length > 0 || Boolean(sale);
+  const hasEmployeeChoices = employees.length > 0 || Boolean(sale);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,8 +29,8 @@ export function SaleHeaderForm({ customers, employees }: {
       employeeNo: String(form.get('employeeNo') ?? ''),
     };
     try {
-      const response = await fetch('/api/sales', {
-        method: 'POST',
+      const response = await fetch(sale ? `/api/sales/${encodeURIComponent(sale.transactionNo)}` : '/api/sales', {
+        method: sale ? 'PATCH' : 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
@@ -38,7 +42,7 @@ export function SaleHeaderForm({ customers, employees }: {
         return;
       }
       const transactionNo = typeof result?.transactionNo === 'string' ? result.transactionNo : '';
-      router.replace(`/erp/modules/sales?q=${encodeURIComponent(transactionNo)}&notice=created`);
+      router.replace(`/erp/modules/sales?q=${encodeURIComponent(transactionNo || sale?.transactionNo || '')}&notice=${isEditing ? 'updated' : 'created'}`);
     } catch {
       setError('Sale header could not be saved. Check your connection and try again.');
     } finally {
@@ -49,20 +53,29 @@ export function SaleHeaderForm({ customers, employees }: {
   return (
     <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Sales / New Sale</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">New Sale</h1>
-        <p className="mt-2 text-sm text-muted">Transaction No. is assigned automatically and cannot be edited.</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Sales / {isEditing ? 'Edit Sale' : 'New Sale'}</p>
+        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{isEditing ? 'Edit Sale' : 'New Sale'}</h1>
+        {sale ? (
+          <>
+            <p className="mt-2 text-sm text-muted">Transaction No. <span className="font-semibold text-ink">{sale.transactionNo}</span> cannot be edited.</p>
+            <p className="mt-1 text-sm text-muted">Changing the Sales Date reprices every Sale Detail from Price History. The update is rejected without saving if any line has no eligible price.</p>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Transaction No. is assigned automatically and cannot be edited.</p>
+        )}
       </header>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="sales-date" className="mb-1 block text-sm font-medium text-ink">Sales Date *</label>
-          <input id="sales-date" name="salesDate" type="date" required className="form-input" />
+          <input id="sales-date" name="salesDate" type="date" required defaultValue={sale?.salesDate ?? ''} className="form-input" />
         </div>
         <div>
           <label htmlFor="sales-customer" className="mb-1 block text-sm font-medium text-ink">Customer *</label>
-          <select id="sales-customer" name="customerNo" required defaultValue="" className="form-input">
+          <select id="sales-customer" name="customerNo" required defaultValue={sale?.customerNo ?? ''} className="form-input">
             <option value="" disabled>Select a Customer</option>
+            {sale?.customerNo && !customers.some(({ customerNo }) => customerNo === sale.customerNo) &&
+              <option value={sale.customerNo}>{sale.customerNo} · Current Assignment</option>}
             {customers.map((customer) => <option key={customer.customerNo} value={customer.customerNo}>
               {customer.customerNo}{customer.name ? ` · ${customer.name}` : ''}
             </option>)}
@@ -71,8 +84,10 @@ export function SaleHeaderForm({ customers, employees }: {
         </div>
         <div>
           <label htmlFor="sales-employee" className="mb-1 block text-sm font-medium text-ink">Salesperson *</label>
-          <select id="sales-employee" name="employeeNo" required defaultValue="" className="form-input">
+          <select id="sales-employee" name="employeeNo" required defaultValue={sale?.employeeNo ?? ''} className="form-input">
             <option value="" disabled>Select an eligible Employee</option>
+            {sale?.employeeNo && !employees.some(({ employeeNo }) => employeeNo === sale.employeeNo) &&
+              <option value={sale.employeeNo}>{sale.employeeNo} · Current Assignment</option>}
             {employees.map((employee) => <option key={employee.employeeNo} value={employee.employeeNo}>
               {employee.employeeNo}{[employee.firstName, employee.lastName].filter(Boolean).join(' ') ? ` · ${[employee.firstName, employee.lastName].filter(Boolean).join(' ')}` : ''}
             </option>)}
@@ -85,9 +100,9 @@ export function SaleHeaderForm({ customers, employees }: {
 
       <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
         <Link href="/erp/modules/sales" className="button-secondary">Cancel</Link>
-        <button type="submit" disabled={saving || customers.length === 0 || employees.length === 0}
+        <button type="submit" disabled={saving || !hasCustomerChoices || !hasEmployeeChoices}
           className="button-primary disabled:cursor-not-allowed disabled:opacity-60">
-          {saving ? 'Saving…' : 'Create Sale'}
+          {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Create Sale'}
         </button>
       </div>
     </form>

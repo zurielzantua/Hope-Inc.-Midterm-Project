@@ -30,11 +30,67 @@ async function requireReportAccess(report: ReportCode) {
       !access.modules.some(({ code }) => code === 'reports') || !access.rights.includes(reportRight[report])) {
     throw new Error('Report access is unavailable');
   }
-  if (report === 'employee-job-history' &&
-      (!access.modules.some(({ code }) => code === 'human_resources') || !access.rights.includes('view_job_history'))) {
-    throw new Error('Job History report access is unavailable');
-  }
   return access;
+}
+
+/**
+ * Employee Job History report rows. The salary column is selected only when the actor holds
+ * view_job_history, so salaries never leave the database for other report users.
+ */
+function reportSalary(value: unknown) {
+  if (value === null) return null;
+  const text = typeof value === 'number' ? String(value) : value;
+  if (typeof text !== 'string' || !/^\d+(?:\.\d{1,2})?$/.test(text)) throw new Error('Invalid Job History salary');
+  const [whole, fraction = ''] = text.split('.');
+  return `${whole}.${fraction.padEnd(2, '0')}`;
+}
+
+async function listReportJobHistory(employeeNo: string, role: JobHistoryRole, includeSalary: boolean) {
+  const userView = role === 'user';
+  const columns = ['jobcode,deptcode,effdate', includeSalary ? 'salary' : '', userView ? '' : 'is_deleted,stamp']
+    .filter(Boolean).join(',');
+  const { data, error } = await adminClient().from(userView ? 'jobhistory_active' : 'jobhistory')
+    .select(columns).eq('empno', employeeNo)
+    .order('effdate', { ascending: true }).order('jobcode', { ascending: true });
+  if (error || !Array.isArray(data)) throw error ?? new Error('Job History report is unavailable');
+  const rows = (data as unknown[]).map((value) => {
+    const row = record(value);
+    if (typeof row.jobcode !== 'string' || typeof row.effdate !== 'string') throw new Error('Invalid Job History report row');
+    const departmentCode = nullable(row.deptcode);
+    const result: {
+      effectiveDate: string; jobCode: string; jobDescription: string | null; departmentCode: string | null;
+      departmentName: string | null; salary?: string | null; recordStatus?: 'active' | 'inactive'; stamp?: string | null;
+    } = { effectiveDate: row.effdate, jobCode: row.jobcode, jobDescription: null, departmentCode, departmentName: null };
+    if (includeSalary) result.salary = reportSalary(row.salary);
+    if (!userView) {
+      if (typeof row.is_deleted !== 'boolean') throw new Error('Invalid Job History report row');
+      result.recordStatus = row.is_deleted ? 'inactive' : 'active';
+      result.stamp = nullable(row.stamp);
+    }
+    return result;
+  });
+  const jobCodes = Array.from(new Set(rows.map(({ jobCode }) => jobCode)));
+  const departmentCodes = Array.from(new Set(rows.map(({ departmentCode }) => departmentCode)
+    .filter((code): code is string => code !== null)));
+  const lookup = async (table: string, columns: string, key: string, codes: string[], label: string) => {
+    if (!codes.length) return new Map<string, string | null>();
+    const { data: found, error: lookupError } = await adminClient().from(table).select(columns).in(key, codes);
+    if (lookupError || !Array.isArray(found)) throw lookupError ?? new Error('Job History lookup is unavailable');
+    return new Map((found as unknown[]).map((value) => {
+      const row = record(value);
+      if (typeof row[key] !== 'string') throw new Error('Invalid Job History lookup row');
+      return [row[key] as string, nullable(row[label])];
+    }));
+  };
+  const [jobs, departments] = await Promise.all([
+    lookup(userView ? 'job_active' : 'job', 'jobcode,jobdesc', 'jobcode', jobCodes, 'jobdesc'),
+    lookup(userView ? 'department_active' : 'department', 'deptcode,deptname', 'deptcode', departmentCodes, 'deptname'),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    jobDescription: jobs.get(row.jobCode) ?? null,
+    departmentName: row.departmentCode ? departments.get(row.departmentCode) ?? null : null,
+  }));
 }
 
 function record(value: unknown) {
@@ -120,7 +176,8 @@ export function reportDependencies() {
         if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
         return data.map((value: unknown) => mapEmployee(value, false));
       }
-      let query = adminClient().from('employee').select('empno,firstname,lastname,gender,hiredate,sepdate,is_deleted,stamp');
+      const table = activeOnly ? 'employee_active' : 'employee';
+      let query = adminClient().from(table).select('empno,firstname,lastname,gender,hiredate,sepdate,is_deleted,stamp');
       if (activeOnly) query = query.is('sepdate', null);
       const { data, error } = await query.order('empno', { ascending: true });
       if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
@@ -141,18 +198,18 @@ export function reportDependencies() {
     },
     async getEmployeeHistory(employeeNo: string) {
       const access = await requireReportAccess('employee-job-history');
-      const history = jobHistoryDependencies();
+      const role = access.role as JobHistoryRole;
+      const includesSalary = access.rights.includes('view_job_history');
       const [employee, records] = await Promise.all([
-        history.getEmployee(employeeNo, access.role as JobHistoryRole),
-        history.listHistory(employeeNo),
+        jobHistoryDependencies().getEmployee(employeeNo, role),
+        listReportJobHistory(employeeNo, role, includesSalary),
       ]);
       if (!employee) return null;
       return {
         employeeNo,
         employeeName: [employee.firstName, employee.lastName].filter(Boolean).join(' ') || employeeNo,
-        records: records.map(({ effectiveDate, jobCode, jobDescription, departmentCode, departmentName, salary, recordStatus, stamp }) => ({
-          effectiveDate, jobCode, jobDescription, departmentCode, departmentName, salary, recordStatus, stamp,
-        })),
+        includesSalary,
+        records,
       };
     },
     async listTopCustomers(filters: { from: string; to: string; topN: number }): Promise<ReportRow[]> {

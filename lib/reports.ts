@@ -4,7 +4,7 @@ export const REPORTS = [
   { code: 'product-master-list', right: 'product_master_list', title: 'Product Master List', description: 'Active Products and their current effective prices.' },
   { code: 'active-employees', right: 'active_employees', title: 'Active Employees', description: 'Employees who have not separated.' },
   { code: 'all-employees', right: 'all_employees', title: 'All Employees', description: 'Employees, including separated staff.' },
-  { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', description: 'Chronological Job and Department assignments with authorized salary data.' },
+  { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', description: 'Chronological Job and Department assignments; salary appears only with the View Job History right.' },
   { code: 'top-customers', right: 'top_customers', title: 'Top Customers', description: 'Customers ranked by Sales in a date range.' },
   { code: 'top-products', right: 'top_products', title: 'Top Products', description: 'Products ranked by quantity and Sales amount.' },
   { code: 'top-sales', right: 'top_sales', title: 'Top Sales', description: 'Largest complete Sales in a date range.' },
@@ -22,6 +22,8 @@ export type ReportQuery = { employee?: unknown; from?: unknown; to?: unknown; to
 type ReportEmployeeHistory = {
   employeeNo: string;
   employeeName: string;
+  /** True only when the server read salaries because the actor holds view_job_history. */
+  includesSalary: boolean;
   records: Array<{
     effectiveDate: string;
     jobCode: string;
@@ -64,12 +66,10 @@ function accessFor(actor: { role: string; modules: ErpModule[]; rights: string[]
   return { role: actor.role as ReportAccess['role'], modules: actor.modules, rights: actor.rights };
 }
 
+// Guide section 3.7: a report opens with its own report right. For Employee Job History the
+// salary column is personal data (guide section 3.5), so it is shown only with View Job History.
 function canOpenReport(access: ReportAccess, definition: ReportDefinition) {
-  if (!access.rights.includes(definition.right)) return false;
-  if (definition.code === 'employee-job-history') {
-    return access.modules.some(({ code }) => code === 'human_resources') && access.rights.includes('view_job_history');
-  }
-  return true;
+  return access.rights.includes(definition.right);
 }
 
 function reportSelection(access: ReportAccess, code: unknown): ReportSelection | 'not_found' | 'forbidden' {
@@ -192,14 +192,16 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
     return { kind: 'ok', access, report: {
       code: definition.code,
       title: definition.title,
-      subtitle: `${history.employeeNo} · ${history.employeeName}`,
+      subtitle: history.includesSalary
+        ? `${history.employeeNo} · ${history.employeeName}`
+        : `${history.employeeNo} · ${history.employeeName} · Salary hidden: the View Job History right is not assigned.`,
       columns: [
         { key: 'effectiveDate', label: 'Effective Date' },
         { key: 'jobCode', label: 'Job Code' },
         { key: 'jobDescription', label: 'Job' },
         { key: 'departmentCode', label: 'Department Code' },
         { key: 'departmentName', label: 'Department' },
-        { key: 'salary', label: 'Salary' },
+        ...(history.includesSalary ? [{ key: 'salary', label: 'Salary' }] : []),
         ...(manager ? [{ key: 'recordStatus', label: 'Status' }, { key: 'stamp', label: 'Stamp' }] : []),
       ],
       rows: [...history.records]
@@ -210,7 +212,7 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
           jobDescription: record.jobDescription,
           departmentCode: record.departmentCode,
           departmentName: record.departmentName,
-          salary: record.salary ?? null,
+          ...(history.includesSalary ? { salary: record.salary ?? null } : {}),
           ...(manager ? { recordStatus: record.recordStatus ?? 'active', stamp: record.stamp ?? null } : {}),
         })),
     } };
