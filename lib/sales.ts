@@ -29,6 +29,7 @@ type Dependencies = {
   appOrigin?: string;
   getActor: () => Promise<SalesActor | null>;
   listSales: (params: { status: SalesStatusFilter; search: string }) => Promise<SalesListRow[]>;
+  countSales?: (params: { search: string }) => Promise<{ active: number; inactive: number }>;
   listCustomers: (requiredRight?: string) => Promise<SalesCustomerOption[]>;
   listEligibleEmployees: (requiredRight?: string) => Promise<SalesEmployeeOption[]>;
   getSaleForEdit: (transactionNo: string) => Promise<SalesEditRecord | null>;
@@ -71,14 +72,46 @@ function validRole(role: string): role is SalesRole {
   return roles.has(role as SalesRole);
 }
 
-export function salesSearchFilter(search: string) {
+export type SalesSearchMatches = { customerNos?: string[]; employeeNos?: string[] };
+export type SalesStatusCounts = { active: number; inactive: number; all: number };
+
+/** Quoted PostgREST ilike literal: LIKE wildcards and quotes are escaped so user text cannot alter the filter. */
+function ilikeLiteral(search: string) {
   const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
-  const literal = pattern.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-  return ['transno', 'custno', 'empno'].map((column) => `${column}.ilike."${literal}"`).join(',');
+  return `"${pattern.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+}
+
+function quotedValue(value: string) {
+  return `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+}
+
+/**
+ * Sales search: transaction, customer and employee numbers, plus the Sales whose
+ * customer or salesperson name matched (resolved server-side into code lists).
+ */
+export function salesSearchFilter(search: string, matches: SalesSearchMatches = {}) {
+  const literal = ilikeLiteral(search);
+  const filters = ['transno', 'custno', 'empno'].map((column) => `${column}.ilike.${literal}`);
+  if (matches.customerNos?.length) filters.push(`custno.in.(${matches.customerNos.map(quotedValue).join(',')})`);
+  if (matches.employeeNos?.length) filters.push(`empno.in.(${matches.employeeNos.map(quotedValue).join(',')})`);
+  return filters.join(',');
+}
+
+export function customerNameSearchFilter(search: string) {
+  return `custname.ilike.${ilikeLiteral(search)}`;
+}
+
+export function employeeNameSearchFilter(search: string) {
+  const filters = ['firstname', 'lastname'].map((column) => `${column}.ilike.${ilikeLiteral(search)}`);
+  const parts = search.split(/\s+/).filter(Boolean);
+  if (parts.length > 1) {
+    filters.push(`and(firstname.ilike.${ilikeLiteral(parts[0])},lastname.ilike.${ilikeLiteral(parts.slice(1).join(' '))})`);
+  }
+  return filters.join(',');
 }
 
 export type SalesListResult =
-  | { kind: 'ok'; access: { role: SalesRole; modules: ErpModule[]; rights: string[] }; filters: { search: string; status: SalesStatusFilter }; sales: SalesListRow[] }
+  | { kind: 'ok'; access: { role: SalesRole; modules: ErpModule[]; rights: string[] }; filters: { search: string; status: SalesStatusFilter }; sales: SalesListRow[]; counts?: SalesStatusCounts }
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'invalid'; access: { role: SalesRole; modules: ErpModule[]; rights: string[] }; message: string }
@@ -109,8 +142,13 @@ export async function loadSalesList(
   }
   const status = role === 'user' ? 'active' : (params.status as SalesStatusFilter | undefined) ?? 'all';
   try {
-    const sales = await deps.listSales({ search, status });
-    return { kind: 'ok', access, filters: { search, status }, sales };
+    const [sales, counted] = await Promise.all([
+      deps.listSales({ search, status }),
+      role !== 'user' && deps.countSales ? deps.countSales({ search }) : Promise.resolve(null),
+    ]);
+    if (!counted) return { kind: 'ok', access, filters: { search, status }, sales };
+    const counts = { active: counted.active, inactive: counted.inactive, all: counted.active + counted.inactive };
+    return { kind: 'ok', access, filters: { search, status }, sales, counts };
   } catch {
     return { kind: 'unavailable' };
   }
@@ -130,7 +168,7 @@ export async function handleSalesListRequest(request: Request, deps: Dependencie
   if (result.kind === 'forbidden') return json(403, { error: 'You do not have access to Sales.' });
   if (result.kind === 'invalid') return json(400, { error: result.message });
   if (result.kind === 'unavailable') return json(503, { error: 'Sales records are temporarily unavailable.' });
-  return json(200, { sales: result.sales });
+  return json(200, { sales: result.sales, ...(result.counts ? { counts: result.counts } : {}) });
 }
 
 export async function loadNewSalePage(deps: Dependencies) {

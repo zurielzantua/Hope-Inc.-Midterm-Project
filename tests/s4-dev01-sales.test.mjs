@@ -12,7 +12,7 @@ const salesSource = compile((await readFile(new URL('../lib/sales.ts', import.me
   .replace("from '@/lib/auth/request-origin'", `from '${originModule}'`));
 const {
   handleCreateSaleRequest, handleUpdateSaleRequest, loadSalesList, loadSaleEditPage,
-  isValidSalesDate, salesSearchFilter,
+  isValidSalesDate, salesSearchFilter, customerNameSearchFilter, employeeNameSearchFilter,
 } = await import(uri(salesSource));
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 after(() => {
@@ -200,7 +200,8 @@ async function mockSalesServer({ role = 'user', rights = ['view_sale_detail'], r
     from(table) {
       const call = { table, filters: [] };
       const query = {
-        select(columns) { call.columns = columns; return this; },
+        select(columns, options) { call.columns = columns; if (options) call.selectOptions = options; return this; },
+        limit(value) { call.limit = value; return this; },
         insert(values) { call.insert = values; return this; },
         eq(column, value) { call.filters.push([column, value]); return this; },
         is(column, value) { call.filters.push([column, 'is', value]); return this; },
@@ -209,7 +210,11 @@ async function mockSalesServer({ role = 'user', rights = ['view_sale_detail'], r
         order(column, options) { call.order = [...(call.order ?? []), [column, options]]; return this; },
         async maybeSingle() { globalThis.__s4SalesServer.calls.push(call); return { data: globalThis.__s4SalesServer.singles[table] ?? null, error: null }; },
         async single() { globalThis.__s4SalesServer.calls.push(call); return { data: globalThis.__s4SalesServer.singles[table] ?? null, error: null }; },
-        then(resolve, reject) { globalThis.__s4SalesServer.calls.push(call); return Promise.resolve({ data: globalThis.__s4SalesServer.rows[table] ?? [], error: null }).then(resolve, reject); },
+        then(resolve, reject) {
+          globalThis.__s4SalesServer.calls.push(call);
+          if (call.selectOptions?.head) return Promise.resolve({ data: null, count: globalThis.__s4SalesServer.counts?.[String(call.filters.find(([column]) => column === 'is_deleted')?.[1])] ?? 0, error: null }).then(resolve, reject);
+          return Promise.resolve({ data: globalThis.__s4SalesServer.rows[table] ?? [], error: null }).then(resolve, reject);
+        },
       };
       return query;
     },
@@ -296,4 +301,77 @@ test('Sale header edit migration never price-checks or reprices inactive Sale De
   assert.match(check, /WHERE d\.transno = p_transno\s+AND NOT d\.is_deleted\s+AND latest\.unitprice IS NULL/);
   assert.match(fn, /SET unitprice = \([\s\S]*?\)\s+WHERE d\.transno = p_transno\s+AND NOT d\.is_deleted;/);
   assert.match(fn, /SET unitprice = NULL\s+WHERE d\.transno = p_transno\s+AND d\.is_deleted/);
+});
+
+test('Sales search filters escape user text and add server-resolved name matches as quoted code lists', () => {
+  const filter = salesSearchFilter('Acme', { customerNos: ['C0001', 'C"2'], employeeNos: ['00005'] });
+  assert.match(filter, /^transno\.ilike\."%Acme%",custno\.ilike\."%Acme%",empno\.ilike\."%Acme%"/);
+  assert.ok(filter.includes('custno.in.("C0001","C\\"2")'));
+  assert.ok(filter.includes('empno.in.("00005")'));
+  assert.equal(salesSearchFilter('Acme', { customerNos: [], employeeNos: [] }).split(',').length, 3);
+
+  assert.equal(customerNameSearchFilter('a,b)'), 'custname.ilike."%a,b)%"');
+  const employee = employeeNameSearchFilter('Jose  Reyes');
+  assert.ok(employee.startsWith('firstname.ilike."%Jose  Reyes%",lastname.ilike."%Jose  Reyes%"'));
+  assert.ok(employee.endsWith('and(firstname.ilike."%Jose%",lastname.ilike."%Reyes%")'));
+  assert.equal(employeeNameSearchFilter('Reyes').split(',').length, 2);
+});
+
+test('Sales list resolves customer and salesperson names server-side from role-appropriate tables', async () => {
+  const user = await mockSalesServer({ role: 'user', rows: {
+    customer_active: [{ custno: 'C0001' }],
+    employee_active: [{ empno: '00005' }],
+    sales_active: [],
+  } });
+  await user.deps.listSales({ status: 'active', search: 'acme' });
+  const [customerLookup, employeeLookup] = user.state.calls;
+  assert.equal(customerLookup.table, 'customer_active');
+  assert.equal(customerLookup.filter, 'custname.ilike."%acme%"');
+  assert.equal(customerLookup.limit, 500);
+  assert.equal(employeeLookup.table, 'employee_active');
+  const salesQuery = user.state.calls.find(({ table }) => table === 'sales_active');
+  assert.ok(salesQuery.filter.includes('custno.in.("C0001")'));
+  assert.ok(salesQuery.filter.includes('empno.in.("00005")'));
+
+  const admin = await mockSalesServer({ role: 'admin', rows: { customer: [], employee: [], sales: [] } });
+  await admin.deps.listSales({ status: 'all', search: 'x' });
+  assert.deepEqual(admin.state.calls.slice(0, 2).map(({ table }) => table), ['customer', 'employee']);
+});
+
+test('Sales status counts are manager-only exact head counts that reuse the search clause', async () => {
+  const admin = await mockSalesServer({ role: 'admin', rows: { customer: [{ custno: 'C0001' }], employee: [] } });
+  admin.state.counts = { false: 120, true: 5 };
+  assert.deepEqual(await admin.deps.countSales({ search: 'acme' }), { active: 120, inactive: 5 });
+  const countCalls = admin.state.calls.filter(({ selectOptions }) => selectOptions?.head);
+  assert.equal(countCalls.length, 2);
+  for (const call of countCalls) {
+    assert.equal(call.table, 'sales');
+    assert.deepEqual(call.selectOptions, { count: 'exact', head: true });
+    assert.ok(call.filter.includes('custno.in.("C0001")'));
+  }
+
+  const user = await mockSalesServer({ role: 'user' });
+  await assert.rejects(user.deps.countSales({ search: '' }), /manager-only/);
+
+  let counted = 0;
+  const managers = await loadSalesList({ search: '' }, dependencies({
+    getActor: async () => actor('superadmin'),
+    countSales: async () => { counted += 1; return { active: 2, inactive: 1 }; },
+  }));
+  assert.deepEqual(managers.counts, { active: 2, inactive: 1, all: 3 });
+  const users = await loadSalesList({ search: '' }, dependencies({ countSales: async () => { counted += 1; return { active: 0, inactive: 0 }; } }));
+  assert.equal(users.counts, undefined);
+  assert.equal(counted, 1);
+});
+
+test('Sales page shows Active/Inactive/All tabs for managers and only [transactionNo] dynamic segments exist', async () => {
+  const page = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /<select id="sales-status"/);
+  assert.match(page, /isManager && result\.counts && \(\s*<RecordStatusTabs/);
+  const { readdir } = await import('node:fs/promises');
+  for (const dir of ['../app/api/sales/', '../app/erp/modules/sales/']) {
+    const entries = await readdir(new URL(dir, import.meta.url));
+    assert.equal(entries.includes('[transno]'), false, `${dir} must not contain [transno]`);
+    assert.equal(entries.includes('[transactionNo]'), true);
+  }
 });

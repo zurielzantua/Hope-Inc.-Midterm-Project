@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
+import { RecordStatusTabs } from '../../record-status-tabs';
 import { loadSalesList } from '@/lib/sales';
 import { salesDependencies } from '@/lib/sales-server';
 
@@ -51,21 +52,18 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
           <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{result.message}</p>
         ) : (
           <>
+            {isManager && result.counts && (
+              <RecordStatusTabs basePath="/erp/modules/sales" current={result.filters.status}
+                counts={result.counts} search={result.filters.search} label="Sales record status" />
+            )}
             <form action="/erp/modules/sales" method="get"
-              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
+              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
               <div>
                 <label htmlFor="sales-search" className="mb-1 block text-sm font-medium text-ink">Search Sales</label>
                 <input id="sales-search" name="q" type="search" maxLength={100}
-                  defaultValue={result.filters.search} placeholder="Transaction, Customer No. or Employee No." className="form-input" />
+                  defaultValue={result.filters.search} placeholder="Transaction No., customer or salesperson (code or name)" className="form-input" />
               </div>
-              {isManager && <div>
-                <label htmlFor="sales-status" className="mb-1 block text-sm font-medium text-ink">Record Status</label>
-                <select id="sales-status" name="status" defaultValue={result.filters.status} className="form-input">
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                  <option value="all">All</option>
-                </select>
-              </div>}
+              {isManager && <input type="hidden" name="status" value={result.filters.status} />}
               <div className="flex items-center gap-3">
                 <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">Search</button>
                 <Link href="/erp/modules/sales" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Clear</Link>
