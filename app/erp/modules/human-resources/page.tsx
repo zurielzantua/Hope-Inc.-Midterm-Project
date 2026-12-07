@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { departmentListDependencies } from '@/lib/department-list-server';
 import { loadDepartmentList } from '@/lib/department-list';
 import { ErpShell } from '../../erp-shell';
+import { RecordStatusTabs } from '../../record-status-tabs';
 import { DepartmentStatusAction } from './department-status-action';
 
 export const dynamic = 'force-dynamic';
@@ -72,22 +73,19 @@ export default async function HumanResourcesPage({ searchParams }: DepartmentPag
           <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{result.message}</p>
         ) : (
           <>
+            {isManager && result.counts && (
+              <RecordStatusTabs basePath="/erp/modules/human-resources" current={result.filters.status}
+                counts={result.counts} search={result.filters.search} label="Department status" />
+            )}
             <form action="/erp/modules/human-resources" method="get"
-              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
+              className={`mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 ${isManager ? 'md:grid-cols-[minmax(0,1fr)_auto]' : 'md:grid-cols-[minmax(0,1fr)_auto_auto]'} md:items-end`}>
               <div>
                 <label htmlFor="department-search" className="mb-1 block text-sm font-medium text-ink">Search departments</label>
                 <input id="department-search" name="q" type="search" maxLength={100}
                   defaultValue={result.filters.search} placeholder="Department code or name" className="form-input" />
               </div>
               {isManager ? (
-                <div>
-                  <label htmlFor="department-status" className="mb-1 block text-sm font-medium text-ink">Status</label>
-                  <select id="department-status" name="status" defaultValue={result.filters.status} className="form-input">
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="all">All</option>
-                  </select>
-                </div>
+                <input type="hidden" name="status" value={result.filters.status} />
               ) : (
                 <p className="pb-3 text-sm text-muted">Only active departments are shown.</p>
               )}

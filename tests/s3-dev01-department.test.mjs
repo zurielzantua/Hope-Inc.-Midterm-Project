@@ -203,7 +203,7 @@ async function mockServer({ role = 'user', result = { data: [], error: null } } 
     from(table) {
       const call = { table, filters: [] };
       const query = {
-        select(columns) { call.columns = columns; return this; },
+        select(columns, options) { call.columns = columns; if (options) call.selectOptions = options; return this; },
         insert(values) { call.insert = values; return this; },
         update(values) { call.update = values; return this; },
         eq(column, value) { call.filters.push([column, value]); return this; },
@@ -281,4 +281,43 @@ test('Department page keeps actions behind current rights and role variants', as
   assert.match(server, /'deptcode,deptname'/);
   assert.match(page, /Status/);
   assert.match(page, /Stamp/);
+});
+
+test('Department list returns server-side status counts for managers only', async () => {
+  let counted = 0;
+  const deps = (role) => ({
+    getAccess: async () => actor(role),
+    listDepartments: async () => [],
+    countDepartments: async ({ search }) => { counted += 1; assert.equal(search, 'ops'); return { active: 3, inactive: 1 }; },
+  });
+  const admin = await loadDepartmentList({ search: ' ops ', status: 'inactive' }, deps('admin'));
+  assert.deepEqual(admin.counts, { active: 3, inactive: 1, all: 4 });
+  const user = await loadDepartmentList({ search: 'ops' }, deps('user'));
+  assert.equal(user.counts, undefined);
+  assert.equal(counted, 1);
+
+  const failing = await loadDepartmentList({}, { ...deps('superadmin'), countDepartments: async () => { throw new Error('down'); } });
+  assert.equal(failing.kind, 'unavailable');
+});
+
+test('Department count adapter uses exact head counts per status with the escaped search filter', async () => {
+  const admin = await mockServer({ role: 'admin', result: { count: 2, error: null } });
+  const counts = await admin.deps.countDepartments({ search: 'a%b' });
+  assert.deepEqual(counts, { active: 2, inactive: 2 });
+  assert.equal(admin.state.queries.length, 2);
+  for (const query of admin.state.queries) {
+    assert.equal(query.table, 'department');
+    assert.deepEqual(query.selectOptions, { count: 'exact', head: true });
+    assert.match(query.filter, /a\\\\%b/);
+  }
+  assert.deepEqual(admin.state.queries.map((query) => query.filters), [[['is_deleted', false]], [['is_deleted', true]]]);
+});
+
+test('Department page shows Active/Inactive/All tabs with counts instead of a status select', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const tabs = await readFile(new URL('../app/erp/record-status-tabs.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /<select id="department-status"/);
+  assert.match(page, /isManager && result\.counts && \(\s*<RecordStatusTabs/);
+  assert.match(tabs, /\{tab\.label\} \(\{counts\[tab\.value\]\}\)/);
+  assert.match(tabs, /'Active'[\s\S]*'Inactive'[\s\S]*'All'/);
 });
