@@ -97,7 +97,7 @@ async function mockEmployeeServer({ role = 'user', rights = ['add_employee'], em
     from(table) {
       const call = { table, filters: [] };
       const query = {
-        select(columns) { call.columns = columns; return this; },
+        select(columns, options) { call.columns = columns; if (options) call.selectOptions = options; return this; },
         eq(column, value) { call.filters.push([column, value]); return this; },
         is(column, value) { call.filters.push([column, 'is', value]); return this; },
         not(column, operator, value) { call.filters.push([column, 'not', operator, value]); return this; },
@@ -106,6 +106,7 @@ async function mockEmployeeServer({ role = 'user', rights = ['add_employee'], em
         order(column, options) { call.order = [column, options]; return this; },
         then(resolve, reject) {
           globalThis.__employeeListServer.calls.push(call);
+          if (call.selectOptions?.head) return Promise.resolve({ data: null, count: globalThis.__employeeListServer.count ?? 0, error: null }).then(resolve, reject);
           return Promise.resolve({ data: globalThis.__employeeListServer.results[table] ?? [], error: null }).then(resolve, reject);
         },
       };
@@ -183,8 +184,11 @@ test('Employee API keeps role and right restrictions on direct requests', async 
   const adminBody = await adminResponse.json();
   assert.equal(adminBody.employees[0].birthDate, '1990-01-01');
   assert.equal('currentJobCode' in adminBody.employees[0], false);
-  assert.equal(admin.state.calls.length, 1);
-  assert.equal(admin.state.calls[0].table, 'employee');
+  const listCalls = admin.state.calls.filter((call) => !call.selectOptions?.head);
+  assert.equal(listCalls.length, 1);
+  assert.equal(listCalls[0].table, 'employee');
+  assert.deepEqual(adminBody.counts, { active: 0, inactive: 0, all: 0 });
+  assert.equal(admin.state.calls.some((call) => call.table === 'employee_current_job'), false);
 });
 
 test('Current-position view is never queried without View Job History', async () => {
@@ -222,4 +226,56 @@ test('Employee page reveals birth dates only for managers and history-derived fi
   assert.match(server, /'empno,firstname,lastname,gender,hiredate,sepdate'/);
   assert.match(server, /employee_current_job/);
   assert.ok(!server.includes('salary'));
+});
+
+test('Employee list returns record-status counts for managers only, honouring search and employment filters', async () => {
+  let counted = 0;
+  const deps = (role) => ({
+    getAccess: async () => access(role),
+    listEmployees: async () => [],
+    countEmployees: async (query) => {
+      counted += 1;
+      assert.deepEqual(query, { search: 'ana', employmentStatus: 'separated' });
+      return { active: 6, inactive: 1 };
+    },
+  });
+  const admin = await loadEmployeeList({ search: ' ana ', employmentStatus: 'separated' }, deps('admin'));
+  assert.deepEqual(admin.counts, { active: 6, inactive: 1, all: 7 });
+  const user = await loadEmployeeList({ search: 'ana', employmentStatus: 'separated' }, deps('user'));
+  assert.equal(user.counts, undefined);
+  assert.equal(counted, 1);
+  const failing = await loadEmployeeList({}, { ...deps('superadmin'), countEmployees: async () => { throw new Error('down'); } });
+  assert.equal(failing.kind, 'unavailable');
+});
+
+test('Employee count adapter runs exact head counts on the employee table per record status', async () => {
+  const { state, deps } = await mockEmployeeServer({ role: 'admin' });
+  state.count = 3;
+  assert.deepEqual(await deps.countEmployees({ search: 'li', employmentStatus: 'employed' }), { active: 3, inactive: 3 });
+  assert.equal(state.calls.length, 2);
+  for (const call of state.calls) {
+    assert.equal(call.table, 'employee');
+    assert.deepEqual(call.selectOptions, { count: 'exact', head: true });
+    assert.match(call.filter, /empno\.ilike/);
+  }
+  assert.deepEqual(state.calls.map((call) => call.filters), [
+    [['is_deleted', false], ['sepdate', 'is', null]],
+    [['is_deleted', true], ['sepdate', 'is', null]],
+  ]);
+});
+
+test('Employee page uses record-status tabs and HR opens on Employees with Employees / Jobs / Departments order', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/employees/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /<select id="employee-record-status"/);
+  assert.match(page, /isManager && result\.counts && \(\s*<RecordStatusTabs/);
+  assert.match(page, /statusParam="recordStatus"/);
+
+  const landing = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  assert.match(landing, /redirect\('\/erp\/modules\/human-resources\/employees'\)/);
+
+  const nav = await readFile(new URL('../app/erp/modules/human-resources/hr-section-navigation.tsx', import.meta.url), 'utf8');
+  const order = ['Employees', 'Jobs', 'Departments'].map((label) => nav.indexOf(`label: '${label}'`));
+  assert.ok(order.every((index) => index >= 0));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.match(nav, /href: '\/erp\/modules\/human-resources\/departments'/);
 });
