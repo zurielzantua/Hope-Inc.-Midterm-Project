@@ -10,9 +10,9 @@ function Unavailable() {
   return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">Sales is temporarily unavailable. Refresh or contact an administrator.</p></main>;
 }
 
-export default async function EditSalePage({ params }: { params: Promise<{ transno: string }> }) {
-  const { transno } = await params;
-  const result = await loadSaleEditPage(transno, salesDependencies());
+export default async function EditSalePage({ params }: { params: Promise<{ transactionNo: string }> }) {
+  const { transactionNo } = await params;
+  const result = await loadSaleEditPage(transactionNo, salesDependencies());
   if (result.kind === 'unauthenticated') redirect('/');
   if (result.kind === 'forbidden' || result.kind === 'not-found') notFound();
   if (result.kind === 'unavailable') return <Unavailable />;

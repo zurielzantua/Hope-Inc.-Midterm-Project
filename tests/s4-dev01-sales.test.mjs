@@ -271,9 +271,9 @@ test('Edit Sale adapter reads only an active header and invokes the atomic datab
 test('Sales add/edit forms and routes enforce their separate rights', async () => {
   const form = await readFile(new URL('../app/erp/modules/sales/sale-header-form.tsx', import.meta.url), 'utf8');
   const route = await readFile(new URL('../app/api/sales/route.ts', import.meta.url), 'utf8');
-  const editRoute = await readFile(new URL('../app/api/sales/[transno]/route.ts', import.meta.url), 'utf8');
+  const editRoute = await readFile(new URL('../app/api/sales/[transactionNo]/route.ts', import.meta.url), 'utf8');
   const page = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
-  const editPage = await readFile(new URL('../app/erp/modules/sales/[transno]/edit/page.tsx', import.meta.url), 'utf8');
+  const editPage = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/edit/page.tsx', import.meta.url), 'utf8');
   assert.match(form, /name="salesDate"/);
   assert.match(form, /name="customerNo"/);
   assert.match(form, /name="employeeNo"/);
