@@ -33,9 +33,12 @@ export default async function PriceHistoryPage({ params, searchParams }: PriceHi
   const canAdd = productActive && access.rights.includes('add_price');
   const canEdit = productActive && access.rights.includes('edit_price');
   const canDelete = access.rights.includes('delete_price');
+  // No separate Restore right exists; restore uses Delete Price and, as in the other modules, is manager-only.
+  const canRestore = isManager && productActive && canDelete;
   const notice = query.notice === 'created' ? 'Price added.'
     : query.notice === 'updated' ? 'Price updated.'
-    : query.notice === 'deleted' ? 'Price moved to Inactive.' : null;
+    : query.notice === 'deleted' ? 'Price moved to Inactive.'
+    : query.notice === 'restored' ? 'Price restored.' : null;
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/product">
@@ -84,11 +87,12 @@ export default async function PriceHistoryPage({ params, searchParams }: PriceHi
                       <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatPrice(record.unitPrice)}</td>
                       {isManager && <td className="whitespace-nowrap px-4 py-3">{inactive ? 'Inactive' : 'Active'}</td>}
                       {isManager && <td className="px-4 py-3">{record.stamp || '—'}</td>}
-                      {(canEdit || (canDelete && !inactive)) && (
+                      {(canEdit || canDelete) && (
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-3">
-                            {canEdit && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history/${encodeURIComponent(record.effectiveDate)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
-                            {canDelete && !inactive && <PriceStatusAction productCode={product.productCode} effectiveDate={record.effectiveDate} />}
+                            {canEdit && !inactive && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history/${encodeURIComponent(record.effectiveDate)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                            {canDelete && !inactive && <PriceStatusAction productCode={product.productCode} effectiveDate={record.effectiveDate} isDeleted={false} />}
+                            {canRestore && inactive && <PriceStatusAction productCode={product.productCode} effectiveDate={record.effectiveDate} isDeleted />}
                           </div>
                         </td>
                       )}
