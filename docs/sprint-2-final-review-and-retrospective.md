@@ -51,9 +51,9 @@ Later work found Sprint 2 behaviour that did not match the Student Guide. Each f
 
 ## Verification on 2026-12-08
 
-A full local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0 on Docker) applied 43 migrations and the seed cleanly. Unit tests 517/517, the TypeScript check and the production build pass; all 35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass. Details: `docs/s4-dba-06-rebuild-backup-and-restore.md`.
+A full local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0 on Docker) applied 43 migrations and the seed cleanly. Unit tests 517/517, the TypeScript check and the production build pass; all 34 SQL tests, 5/5 concurrency scripts and the backup/restore script pass. Details: `docs/s4-dba-06-rebuild-backup-and-restore.md`.
 
-Final end-to-end browser test: <result to be filled>
+Final local follow-up: Product search and read-only access were verified. Full release sign-off remains pending.
 
 ## Retrospective
 
