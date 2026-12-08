@@ -4,10 +4,37 @@ type AuditActor = { role: string; unavailable: boolean; modules: ErpModule[] };
 
 export const AUDIT_ACTIONS = ['ADD', 'EDIT', 'DELETE', 'RESTORE'] as const;
 export type AuditAction = typeof AUDIT_ACTIONS[number];
+// Every table with a trg_audit_log trigger: the ten business tables (base audit migration),
+// the account tables (accounts/permissions migration) and user_module_access (S1-DBA-03).
 export const AUDIT_TABLES = [
   'employee', 'department', 'job', 'jobhistory', 'customer', 'sales', 'salesdetail', 'product', 'payment', 'pricehist',
-  'role', 'module', 'right_catalog', 'app_user', 'user_permission',
+  'role', 'module', 'right_catalog', 'app_user', 'user_permission', 'user_module_access',
 ] as const;
+export type AuditTable = typeof AUDIT_TABLES[number];
+
+/** Readable names for the Table filter and column. */
+export const AUDIT_TABLE_LABELS: Record<AuditTable, string> = {
+  employee: 'Employees',
+  department: 'Departments',
+  job: 'Jobs',
+  jobhistory: 'Job History',
+  customer: 'Customers',
+  sales: 'Sales',
+  salesdetail: 'Sale Details',
+  product: 'Products',
+  payment: 'Payments',
+  pricehist: 'Price History',
+  role: 'Roles',
+  module: 'Modules',
+  right_catalog: 'Rights Catalogue',
+  app_user: 'User Accounts',
+  user_permission: 'User Rights',
+  user_module_access: 'User Module Access',
+};
+
+export function auditTableLabel(table: string) {
+  return Object.hasOwn(AUDIT_TABLE_LABELS, table) ? AUDIT_TABLE_LABELS[table as AuditTable] : table;
+}
 
 export const AUDIT_PAGE_SIZE = 50;
 const MAX_PAGE = 10000;
@@ -91,7 +118,7 @@ function parseFilters(params: Record<string, unknown>): { filters?: AuditFilters
   if (actionValue && actionValue !== 'all' && !AUDIT_ACTIONS.includes(actionValue as AuditAction)) {
     return { message: 'Choose a valid audit action.' };
   }
-  if (tableValue && tableValue !== 'all' && !AUDIT_TABLES.includes(tableValue as typeof AUDIT_TABLES[number])) {
+  if (tableValue && tableValue !== 'all' && !AUDIT_TABLES.includes(tableValue as AuditTable)) {
     return { message: 'Choose a valid audit table.' };
   }
   if ((from && !validAuditDate(from)) || (to && !validAuditDate(to)) || (from && to && from > to)) {

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { AUDIT_ACTIONS, AUDIT_TABLES, loadAuditLogPage } from '@/lib/audit-log';
+import { AUDIT_ACTIONS, AUDIT_TABLES, auditTableLabel, loadAuditLogPage } from '@/lib/audit-log';
 import { auditLogDependencies } from '@/lib/audit-log-server';
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
 import { ErpShell } from '../../erp-shell';
@@ -83,7 +83,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
             <label htmlFor="audit-table" className="mb-1 block text-sm font-medium text-ink">Table</label>
             <select id="audit-table" name="table" defaultValue={filters.table || 'all'} className="form-input">
               <option value="all">All tables</option>
-              {AUDIT_TABLES.map((table) => <option key={table} value={table}>{table}</option>)}
+              {AUDIT_TABLES.map((table) => <option key={table} value={table}>{auditTableLabel(table)}</option>)}
             </select>
           </div>
           <div>
@@ -126,7 +126,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                   }).format(new Date(row.actionAt))}</td>
                   <td className="px-4 py-3" title={row.actorLabel === row.actor ? undefined : row.actor}>{row.actorLabel}</td>
                   <td className="whitespace-nowrap px-4 py-3">{row.action}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{row.tableName}</td>
+                  <td className="whitespace-nowrap px-4 py-3" title={row.tableName}>{auditTableLabel(row.tableName)}</td>
                   <td className="break-all px-4 py-3">{row.recordKey || '—'}</td>
                 </tr>)}
               </tbody>

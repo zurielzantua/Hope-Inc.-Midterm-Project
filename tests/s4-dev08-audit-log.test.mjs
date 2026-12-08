@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import test, { after } from 'node:test';
 import ts from 'typescript';
 
@@ -175,4 +175,39 @@ test('Settings and Audit Log explain "Superadmin only" to other roles instead of
   assert.doesNotMatch(deniedAudit, /rows|filters/, 'no audit data is rendered on the denied branch');
   assert.match(audit, /loadAuditLogPage\(params, auditLogDependencies\(\)\)/);
   assert.doesNotMatch(settings + audit, /notFound\(\)/);
+});
+
+test('Table filter covers every audited table, including user_module_access, with readable labels', async () => {
+  const { AUDIT_TABLES, AUDIT_TABLE_LABELS, auditTableLabel } = auditModule;
+  // Tables audited by the migrations in this branch (base loop + explicit trg_audit_log triggers).
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const audited = new Set();
+  for (const name of (await readdir(dir)).filter((file) => file.endsWith('.sql'))) {
+    const sql = await readFile(new URL(name, dir), 'utf8');
+    for (const match of sql.matchAll(/CREATE TRIGGER \w+\s+AFTER INSERT OR UPDATE ON (?:public\.)?(\w+)\s+FOR EACH ROW EXECUTE FUNCTION (?:public\.)?trg_audit_log\(/g)) {
+      audited.add(match[1]);
+    }
+    const loop = sql.match(/SELECT \* FROM \(VALUES([\s\S]*?)\) AS t\(tbl, keycols\)/);
+    if (loop && /trg_audit_log/.test(sql)) for (const [, table] of loop[1].matchAll(/\('(\w+)',/g)) audited.add(table);
+  }
+  assert.ok(audited.size >= 15, `found ${[...audited]}`);
+  for (const table of audited) assert.ok(AUDIT_TABLES.includes(table), `${table} missing from AUDIT_TABLES`);
+  // S1-DBA-03 adds the user_module_access audit trigger (20261208120000_s1_dba_03_user_module_access.sql).
+  assert.ok(AUDIT_TABLES.includes('user_module_access'));
+  assert.equal(AUDIT_TABLES.length, 16);
+  assert.deepEqual(Object.keys(AUDIT_TABLE_LABELS).sort(), [...AUDIT_TABLES].sort());
+  assert.equal(auditTableLabel('user_module_access'), 'User Module Access');
+  assert.equal(auditTableLabel('salesdetail'), 'Sale Details');
+  assert.equal(auditTableLabel('unknown_table'), 'unknown_table');
+
+  let captured;
+  const result = await loadAuditLogPage({ table: 'user_module_access' }, deps({
+    listAuditLog: async (filters) => { captured = filters; return { rows: [], hasNextPage: false }; },
+  }));
+  assert.equal(result.kind, 'ok');
+  assert.equal(captured.table, 'user_module_access');
+
+  const page = await readFile(new URL('../app/erp/settings/audit-log/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /<option key=\{table\} value=\{table\}>\{auditTableLabel\(table\)\}<\/option>/);
+  assert.match(page, /\{auditTableLabel\(row\.tableName\)\}/);
 });
