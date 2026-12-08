@@ -227,6 +227,19 @@ export function jobHistoryDependencies() {
       if (error) throw error;
       return data ? mapEditHistory(data, role, includeSalary) : null;
     },
+    async getHistoryEditStatus(employeeNo: string, jobCode: string, effectiveDate: string) {
+      // Only is_deleted is read: no salary, job, department or stamp details.
+      await requireHrAccess('edit_job_history');
+      const { data, error } = await adminClient().from('jobhistory')
+        .select('is_deleted')
+        .eq('empno', employeeNo)
+        .eq('jobcode', jobCode)
+        .eq('effdate', effectiveDate)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      return (data as { is_deleted?: unknown }).is_deleted === false ? 'active' as const : 'inactive' as const;
+    },
     async isEmployeeActive(employeeNo: string) {
       const { data, error } = await adminClient().from('employee_active').select('empno').eq('empno', employeeNo).maybeSingle();
       if (error) throw error;
