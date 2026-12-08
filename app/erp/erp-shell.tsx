@@ -35,9 +35,9 @@ export async function ErpShell({ role, modules, currentPath, moduleLinksUnavaila
   const showUserManagement = canAccessUserManagement(role);
   const showSystemSettings = canAccessSystemSettings(role);
   return (
-    <main className="min-h-screen bg-cloud px-4 py-5 text-ink sm:px-6 lg:px-8">
-      <div className="mx-auto grid max-w-7xl gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
-        <aside className="rounded-md bg-navy p-4 text-white shadow-soft lg:sticky lg:top-5 lg:min-h-[calc(100vh-2.5rem)]">
+    <main className="min-h-screen bg-cloud px-4 py-5 text-ink sm:px-6 lg:px-8 print:min-h-0 print:bg-white print:p-0">
+      <div className="mx-auto grid max-w-7xl gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start print:block print:max-w-none">
+        <aside className="rounded-md bg-navy p-4 text-white shadow-soft lg:sticky lg:top-5 lg:min-h-[calc(100vh-2.5rem)] print:hidden">
           <Link href="/erp" className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">
             <span className="block text-sm font-bold">HOPE, INC.</span>
             <span className="block text-xs text-white/65">ERP SYSTEM</span>
@@ -65,8 +65,8 @@ export async function ErpShell({ role, modules, currentPath, moduleLinksUnavaila
             <LogoutButton />
           </div>
         </aside>
-        <div className="min-w-0 space-y-5">
-          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-md border border-line bg-surface px-4 py-2 text-sm shadow-soft" role="group" aria-label="Signed-in account">
+        <div className="min-w-0 space-y-5 print:space-y-0">
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-md border border-line bg-surface px-4 py-2 text-sm shadow-soft print:hidden" role="group" aria-label="Signed-in account">
             {signedInUser && (
               <p className="min-w-0 text-ink">
                 <span className="font-semibold">{signedInUser.name}</span>
