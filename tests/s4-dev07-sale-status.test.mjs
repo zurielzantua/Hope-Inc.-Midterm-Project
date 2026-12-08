@@ -132,3 +132,17 @@ test('Sales list exposes Delete by right and Restore only for managers', async (
   assert.match(action, /\/api\/sales\/.*\/status/);
   assert.match(route, /handleSaleStatusRequest/);
 });
+
+test('Sale Delete/Restore sits in the one trailing Actions column and is labelled Delete (Fig. 9 callout 6)', async () => {
+  const page = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
+  const action = await readFile(new URL('../app/erp/modules/sales/sale-status-action.tsx', import.meta.url), 'utf8');
+  const headers = [...page.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(headers, ['Transaction No.', 'Sales Date', 'Customer', 'Employee', 'Total', 'Status', 'Stamp', 'Actions']);
+  assert.match(page, /hasRowActions = canOpenDetails \|\| canManagePayments \|\| canEditSale \|\| canChangeSaleStatus/);
+  const cell = page.slice(page.indexOf('{hasRowActions && <td'));
+  const order = ["'Details' : 'Add Details'", 'Payments', 'Edit', '<SaleStatusAction'].map((needle) => cell.indexOf(needle));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), 'Details, Payments, Edit, Delete/Restore in one cell');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete|deactivate/);
+  assert.match(action, /new URLSearchParams\(window\.location\.search\)/, 'search and status tab survive a delete/restore');
+});

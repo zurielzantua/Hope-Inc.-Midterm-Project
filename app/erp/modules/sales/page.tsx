@@ -33,6 +33,8 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const canDeleteSale = rights.includes('delete_sale');
   const canChangeSaleStatus = canDeleteSale || isManager;
   const canEditSale = rights.includes('edit_sale');
+  // Fig. 23: one trailing Actions column (Details / Payments / Edit / Delete or Restore).
+  const hasRowActions = canOpenDetails || canManagePayments || canEditSale || canChangeSaleStatus;
   const notice = params.notice === 'created' ? 'Sale created. Its transaction number is shown in the list.'
     : params.notice === 'updated' ? 'Sale updated successfully.'
     : params.notice === 'deleted' ? 'Sale moved to Inactive.'
@@ -88,21 +90,18 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               </p>
             ) : (
               <div className="mt-5 overflow-x-auto rounded-md border border-line">
-                <table className={`w-full ${canChangeSaleStatus ? 'min-w-[80rem]' : canManagePayments ? 'min-w-[72rem]' : canOpenDetails ? 'min-w-[64rem]' : canEditSale ? 'min-w-[56rem]' : 'min-w-[48rem]'} border-collapse text-left text-sm`}>
+                <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
                   <caption className="sr-only">Sales transactions and calculated totals</caption>
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                     <tr>
                       <th scope="col" className="px-4 py-3">Transaction No.</th>
                       <th scope="col" className="px-4 py-3">Sales Date</th>
                       <th scope="col" className="px-4 py-3">Customer</th>
-                      <th scope="col" className="px-4 py-3">Salesperson</th>
+                      <th scope="col" className="px-4 py-3">Employee</th>
                       <th scope="col" className="px-4 py-3">Total</th>
-                      {canOpenDetails && <th scope="col" className="px-4 py-3">Sale Detail</th>}
-                      {canManagePayments && <th scope="col" className="px-4 py-3">Payments</th>}
-                      {canEditSale && <th scope="col" className="px-4 py-3">Edit</th>}
-                      {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
+                      {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                      {canChangeSaleStatus && <th scope="col" className="px-4 py-3">Actions</th>}
+                      {hasRowActions && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -115,26 +114,26 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         <td className="whitespace-nowrap px-4 py-3">
                           {sale.totalAmount === null ? <span title="At least one active line has no eligible price">Price unavailable</span> : sale.totalAmount}
                         </td>
-                        {canOpenDetails && <td className="whitespace-nowrap px-4 py-3">
-                          <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
-                            className="font-medium text-teal underline">{canViewDetails ? 'View Details' : 'Add Details'}</Link>
-                        </td>}
-                        {canManagePayments && <td className="whitespace-nowrap px-4 py-3">
-                          <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
-                            className="font-medium text-teal underline">View Payments</Link>
-                        </td>}
-                        {canEditSale && <td className="whitespace-nowrap px-4 py-3">
-                          {sale.recordStatus !== 'inactive' && <Link
-                            href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
-                            className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                            Edit
-                          </Link>}
-                        </td>}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
-                        {canChangeSaleStatus && <td className="whitespace-nowrap px-4 py-3">
-                          <SaleStatusAction transactionNo={sale.transactionNo} isDeleted={sale.recordStatus === 'inactive'}
-                            canDelete={canDeleteSale} canRestore={isManager} />
+                        {hasRowActions && <td className="whitespace-nowrap px-4 py-3">
+                          <div className="flex flex-wrap items-start gap-3">
+                            {canOpenDetails && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              {canViewDetails ? 'Details' : 'Add Details'}
+                            </Link>}
+                            {canManagePayments && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              Payments
+                            </Link>}
+                            {canEditSale && sale.recordStatus !== 'inactive' && <Link
+                              href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              Edit
+                            </Link>}
+                            {canChangeSaleStatus && <SaleStatusAction transactionNo={sale.transactionNo} isDeleted={sale.recordStatus === 'inactive'}
+                              canDelete={canDeleteSale} canRestore={isManager} />}
+                          </div>
                         </td>}
                       </tr>
                     ))}

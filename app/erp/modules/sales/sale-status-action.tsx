@@ -17,7 +17,7 @@ export function SaleStatusAction({ transactionNo, isDeleted, canDelete, canResto
 
   async function changeStatus() {
     if (saving) return;
-    const action = nextIsDeleted ? 'deactivate' : 'restore';
+    const action = nextIsDeleted ? 'delete' : 'restore';
     if (!window.confirm(`Are you sure you want to ${action} Sale ${transactionNo}?`)) return;
     setSaving(true);
     setError('');
@@ -33,7 +33,10 @@ export function SaleStatusAction({ transactionNo, isDeleted, canDelete, canResto
           ? result.error : 'Sale status could not be changed. Try again.');
         return;
       }
-      router.replace(`/erp/modules/sales?notice=${nextIsDeleted ? 'deleted' : 'restored'}`);
+      // Keep the current search and status tab in the URL; only the notice changes.
+      const params = new URLSearchParams(window.location.search);
+      params.set('notice', nextIsDeleted ? 'deleted' : 'restored');
+      router.replace(`/erp/modules/sales?${params.toString()}`);
       router.refresh();
     } catch {
       setError('Sale status could not be changed. Check your connection and try again.');
@@ -45,7 +48,7 @@ export function SaleStatusAction({ transactionNo, isDeleted, canDelete, canResto
   return <span className="inline-flex flex-col items-start gap-1">
     <button type="button" onClick={changeStatus} disabled={saving} aria-busy={saving}
       className="text-sm font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60">
-      {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Soft delete'}
+      {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Delete'}
     </button>
     {error && <span role="alert" className="max-w-56 text-xs text-error">{error}</span>}
   </span>;
