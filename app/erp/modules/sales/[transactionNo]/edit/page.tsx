@@ -19,7 +19,7 @@ export default async function EditSalePage({ params }: { params: Promise<{ trans
 
   return (
     <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/modules/sales">
-      <SaleHeaderForm customers={result.customers} employees={result.employees} sale={result.sale} />
+      <SaleHeaderForm customers={result.customers} employees={result.employees} sale={result.sale} salesDateLimit={result.salesDateLimit} />
     </ErpShell>
   );
 }

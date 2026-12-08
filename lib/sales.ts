@@ -44,7 +44,19 @@ type Dependencies = {
   isEmployeeEligible: (employeeNo: string, salesDate: string, requiredRight?: string) => Promise<boolean>;
   createSale: (input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<string>;
   updateSale: (transactionNo: string, input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<boolean>;
+  /** S4-DEV-03: earliest active Payment of the Sale; a header edit may not move the Sales Date past it. */
+  getEarliestActivePayment?: (transactionNo: string) => Promise<SalePaymentLimit | null>;
 };
+
+export type SalePaymentLimit = { receiptNo: string; paymentDate: string };
+
+/**
+ * Payment date cannot be before the Sales Date (S4-DEV-03), so a Sales Date edit cannot move past the
+ * earliest active Payment. Payments are manager-only, so only Admins/Superadmins see the OR number.
+ */
+export function salesDateAfterPaymentMessage(payment: SalePaymentLimit, showReceipt: boolean) {
+  return `The Sales Date cannot be later than an existing Payment (${showReceipt ? `${payment.receiptNo}, ` : ''}${payment.paymentDate}).`;
+}
 
 const CUSTOMER_NO = /^[A-Z0-9-]{1,5}$/;
 const EMPLOYEE_NO = /^[A-Z0-9-]{1,5}$/;
@@ -218,16 +230,22 @@ export async function loadSaleEditPage(transactionNoValue: unknown, deps: Depend
   try {
     const sale = await deps.getSaleForEdit(transactionNoValue);
     if (!sale) return { kind: 'not-found' as const };
-    const [customers, employees] = await Promise.all([
+    const [customers, employees, earliestPayment] = await Promise.all([
       deps.listCustomers('edit_sale'),
       deps.listEligibleEmployees('edit_sale'),
+      deps.getEarliestActivePayment ? deps.getEarliestActivePayment(sale.transactionNo) : Promise.resolve(null),
     ]);
+    const isManager = actor.role === 'admin' || actor.role === 'superadmin';
     return {
       kind: 'ok' as const,
       access: { role: actor.role as SalesRole, modules: actor.modules, rights: actor.rights },
       sale,
       customers,
       employees,
+      // Latest Sales Date allowed by the earliest active Payment (form hint; the server re-checks).
+      salesDateLimit: earliestPayment
+        ? { maxDate: earliestPayment.paymentDate, message: salesDateAfterPaymentMessage(earliestPayment, isManager) }
+        : null,
     };
   } catch {
     return { kind: 'unavailable' as const };
@@ -313,6 +331,13 @@ export async function handleUpdateSaleRequest(request: Request, transactionNo: u
     ]);
     if (!customerActive) return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
     if (!employeeEligible) return json(404, { error: SALESPERSON_NOT_EMPLOYED_MESSAGE });
+    if (input.salesDate !== currentSale.salesDate && deps.getEarliestActivePayment) {
+      const payment = await deps.getEarliestActivePayment(transactionNo);
+      if (payment && input.salesDate > payment.paymentDate) {
+        const isManager = auth.actor.role === 'admin' || auth.actor.role === 'superadmin';
+        return json(409, { error: salesDateAfterPaymentMessage(payment, isManager) });
+      }
+    }
     if (!await deps.updateSale(transactionNo, input)) {
       return json(404, { error: 'The active Sale could not be found.' });
     }
