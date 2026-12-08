@@ -47,9 +47,11 @@ export function jobMutationDependencies() {
       const { error } = await adminClient().from('job').insert({ jobcode: input.jobCode, jobdesc: input.description });
       if (error) throw error;
     },
-    async updateJob(jobCode: string, input: JobEditInput, role: string) {
-      let query = adminClient().from('job').update({ jobdesc: input.description }).eq('jobcode', jobCode);
-      if (role === 'user') query = query.eq('is_deleted', false);
+    async updateJob(jobCode: string, input: JobEditInput) {
+      // Inactive rows are never edited, so their DELETE stamp is preserved until a Restore.
+      const query = adminClient().from('job').update({ jobdesc: input.description })
+        .eq('jobcode', jobCode)
+        .eq('is_deleted', false);
       const { data, error } = await query.select('jobcode').maybeSingle();
       if (error) throw error;
       return Boolean(data);

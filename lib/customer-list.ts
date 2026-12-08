@@ -3,6 +3,7 @@ import type { ErpModule } from '@/lib/auth/erp-modules';
 export type CustomerListRole = 'user' | 'admin' | 'superadmin';
 export type CustomerStatusFilter = 'active' | 'inactive' | 'all';
 export type CustomerListFilters = { search: string; status: CustomerStatusFilter };
+export type CustomerStatusCounts = { active: number; inactive: number; all: number };
 export type CustomerListAccess = {
   role: string;
   modules: ErpModule[];
@@ -22,10 +23,11 @@ type CustomerListQuery = CustomerListFilters & { role: CustomerListRole };
 type Dependencies = {
   getAccess: () => Promise<CustomerListAccess | null>;
   listCustomers: (query: CustomerListQuery) => Promise<CustomerListRow[]>;
+  countCustomers: () => Promise<CustomerStatusCounts>;
 };
 type Access = { role: CustomerListRole; modules: ErpModule[]; rights: string[] };
 export type CustomerListResult =
-  | { kind: 'ok'; access: Access; filters: CustomerListFilters; customers: CustomerListRow[] }
+  | { kind: 'ok'; access: Access; filters: CustomerListFilters; customers: CustomerListRow[]; counts: CustomerStatusCounts | null }
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'invalid'; access: Access; message: string }
@@ -82,8 +84,12 @@ export async function loadCustomerList(
   const filters = { search, status };
 
   try {
-    const customers = await deps.listCustomers({ role: current.role, ...filters });
-    return { kind: 'ok', access, filters, customers };
+    // Status tab counts (guide Fig. 9) are for Admin/Superadmin only; Users get no tabs.
+    const [customers, counts] = await Promise.all([
+      deps.listCustomers({ role: current.role, ...filters }),
+      current.role === 'user' ? Promise.resolve(null) : deps.countCustomers(),
+    ]);
+    return { kind: 'ok', access, filters, customers, counts };
   } catch {
     return { kind: 'unavailable', access };
   }
@@ -113,5 +119,6 @@ export async function handleCustomerListRequest(request: Request, deps: Dependen
     customers: result.customers,
     search: result.filters.search,
     status: result.filters.status,
+    ...(result.counts ? { counts: result.counts } : {}),
   });
 }
