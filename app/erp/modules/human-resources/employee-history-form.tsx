@@ -78,21 +78,10 @@ export function EmployeeHistoryForm({ mode, employee, jobs, departments, history
       <p className="mt-2 text-sm text-muted">Employee {employee.employeeNo} · {[employee.firstName, employee.lastName].filter(Boolean).join(' ')}</p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="history-job" className="mb-1 block text-sm font-medium text-ink">Job *</label>
-          <select id="history-job" name="jobCode" required defaultValue={history?.jobCode ?? ''} className="form-input">
-            <option value="" disabled>Select a job</option>
-            {jobOptions.map((job) => <option key={job.jobCode} value={job.jobCode}>{job.jobCode}{job.description ? ` · ${job.description}` : ''}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="history-department" className="mb-1 block text-sm font-medium text-ink">Department *</label>
-          <select id="history-department" name="departmentCode" required defaultValue={history?.departmentCode ?? ''} className="form-input">
-            <option value="" disabled>Select a department</option>
-            {departmentOptions.map((department) => <option key={department.departmentCode} value={department.departmentCode}>
-              {department.departmentCode}{department.name ? ` · ${department.name}` : ''}
-            </option>)}
-          </select>
+        <div className="sm:col-span-2">
+          <label htmlFor="history-employee-no" className="mb-1 block text-sm font-medium text-ink">Employee No.</label>
+          <input id="history-employee-no" type="text" value={employee.employeeNo} readOnly aria-readonly="true"
+            className="form-input bg-cloud text-muted" />
         </div>
         <div>
           <label htmlFor="history-effective-date" className="mb-1 block text-sm font-medium text-ink">Effective Date *</label>
@@ -110,6 +99,22 @@ export function EmployeeHistoryForm({ mode, employee, jobs, departments, history
             Salary is not displayed without View Job History; saving these changes leaves it unchanged.
           </p>
         )}
+        <div>
+          <label htmlFor="history-job" className="mb-1 block text-sm font-medium text-ink">Job *</label>
+          <select id="history-job" name="jobCode" required defaultValue={history?.jobCode ?? ''} className="form-input">
+            <option value="" disabled>Select a job</option>
+            {jobOptions.map((job) => <option key={job.jobCode} value={job.jobCode}>{job.jobCode}{job.description ? ` · ${job.description}` : ''}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="history-department" className="mb-1 block text-sm font-medium text-ink">Department *</label>
+          <select id="history-department" name="departmentCode" required defaultValue={history?.departmentCode ?? ''} className="form-input">
+            <option value="" disabled>Select a department</option>
+            {departmentOptions.map((department) => <option key={department.departmentCode} value={department.departmentCode}>
+              {department.departmentCode}{department.name ? ` · ${department.name}` : ''}
+            </option>)}
+          </select>
+        </div>
       </div>
 
       {isEdit && history?.recordStatus && (
