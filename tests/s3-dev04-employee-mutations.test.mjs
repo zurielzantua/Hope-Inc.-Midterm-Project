@@ -250,3 +250,39 @@ test('Employee form and page gate birth date and edit actions', async () => {
   assert.match(page, /employees\/\$\{encodeURIComponent\(employee\.employeeNo\)\}\/edit/);
   assert.match(page, /Employee \{notice\} successfully\./);
 });
+
+test('Separation before hire and birth after hire are refused with specific messages on create and edit', async () => {
+  let writes = 0;
+  const deps = dependencies({
+    getActor: async () => actor('admin', ['add_employee', 'edit_employee']),
+    createEmployee: async () => { writes += 1; },
+    updateEmployee: async () => { writes += 1; return true; },
+  });
+  const created = await handleCreateEmployeeRequest(request('/api/employee', {
+    employeeNo: 'E-004', ...details, birthDate: '', separationDate: '2020-01-14',
+  }), deps);
+  assert.equal(created.status, 400);
+  assert.deepEqual(await created.json(), { error: 'Separation date cannot be before the hire date.' });
+  const edited = await handleUpdateEmployeeRequest(request('/api/employee/E-004', {
+    ...details, birthDate: '', separationDate: '2019-12-31',
+  }), 'E-004', deps);
+  assert.equal(edited.status, 400);
+  assert.deepEqual(await edited.json(), { error: 'Separation date cannot be before the hire date.' });
+  const born = await handleCreateEmployeeRequest(request('/api/employee', {
+    employeeNo: 'E-004', ...details, birthDate: '2021-01-01',
+  }), deps);
+  assert.deepEqual(await born.json(), { error: 'Birth date cannot be after the hire date.' });
+  // Same-day separation is allowed.
+  const sameDay = await handleCreateEmployeeRequest(request('/api/employee', {
+    employeeNo: 'E-004', ...details, birthDate: '', separationDate: details.hireDate,
+  }), deps);
+  assert.equal(sameDay.status, 201);
+  assert.equal(writes, 1);
+});
+
+test('Employee form checks the date order before sending', async () => {
+  const form = await readFile(new URL('../app/erp/modules/human-resources/employee-form.tsx', import.meta.url), 'utf8');
+  assert.match(form, /import \{ BIRTH_AFTER_HIRE_MESSAGE, SEPARATION_BEFORE_HIRE_MESSAGE \} from '@\/lib\/employee-mutations'/);
+  assert.match(form, /details\.separationDate < details\.hireDate\s*\? SEPARATION_BEFORE_HIRE_MESSAGE/);
+  assert.ok(form.indexOf('if (dateError)') < form.indexOf('await fetch('), 'date check runs before the request');
+});
