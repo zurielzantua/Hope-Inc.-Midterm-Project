@@ -182,18 +182,22 @@ review.
 
 ## Local Database: Setup, Reset and Seed
 
-Prerequisites: Docker and the Supabase CLI (`npx supabase`).
+The app can run against the team's hosted Supabase project or a local Supabase stack.
+
+- **Hosted project:** no Docker needed. Put the hosted project's URL and keys in `.env.local` and run `npm run check:db`. Hosted migrations are applied with `scripts/db-push.sh` (below).
+- **Local stack (optional):** needs Docker and the Supabase CLI (`npx supabase`, version 3.0.0 is pinned in `package-lock.json`). Use it to rebuild the database from migrations and run the SQL tests.
 
 ```bash
-npx supabase start          # local Postgres, Auth and API
+npx supabase start          # local Postgres, Auth and API in Docker
 npx supabase db reset       # drop, re-apply every supabase/migrations/* file in order, then load supabase/seed.sql
+npx supabase status         # prints the local API URL, keys and DATABASE_URL for .env.local and the SQL tests
 ```
 
 - Migrations are **forward-only**. Never edit a migration that has been merged or applied; add a new timestamped file.
 - Supabase CLI v3 (3.0.0 is pinned in `package-lock.json`) does **not** wrap migration files in a transaction. A migration that uses `LOCK TABLE` (or any other statement that needs a transaction block, such as a top-level `SET LOCAL`) must start with `BEGIN;` and end with `COMMIT;`. Without that wrap, `db reset` stops with SQLSTATE 25P01.
-- `supabase/seed.sql` holds synthetic demo data only, with no real employee data.
+- `supabase/seed.sql` holds synthetic demo data only, with no real employee data. It includes deleted Sale TR000125 and the separated-and-deleted employee Q9006 for the guide §4.3 walkthrough.
 - Shared/hosted database: `scripts/db-push.sh` runs `supabase db push --dry-run` and asks for confirmation before pushing. Apply hosted migrations only with team authorization.
-- The full migration inventory and the rebuild/backup evidence are in `docs/s4-dba-06-rebuild-backup-and-restore.md`.
+- The full inventory (43 migrations) and the final rebuild, test and backup results are in `docs/s4-dba-06-rebuild-backup-and-restore.md`.
 
 ## Tests
 
@@ -211,8 +215,8 @@ for f in supabase/tests/*.sql; do
 done
 ```
 
-- `supabase/tests/s2_dba_03_validation_constraints.sql` needs its own empty database (see the file header).
-- The `supabase/tests/*.sh` concurrency scripts open parallel sessions. See each script's header for the variables it needs.
+- `s2_dba_03_validation_constraints.sql`, `hope_user_permission_management.sql` and the three `hope_*superadmin*` tests each need their own empty database. Leave them out of the loop above and run them separately against `HOPE_ISOLATED_DATABASE_URL` (see the file headers).
+- The `supabase/tests/*.sh` concurrency scripts open parallel sessions and run only against `*_test` or empty databases. See each script's header for the variables it needs.
 - `DATABASE_URL` is the local connection string printed by `npx supabase status`. Never point the tests at a hosted or production database.
 
 Before opening a Pull Request, also run `npx tsc --noEmit` and `npm run build`.
