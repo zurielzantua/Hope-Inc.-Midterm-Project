@@ -218,7 +218,8 @@ test('Customer page is a force-dynamic protected route backed by the same author
     .replace("from '@/lib/customer-list'", `from '${uri('export const loadCustomerList = async () => globalThis.__customerPageResult;')}'`)
     .replace("from './customer-status-action'", `from '${uri('export const CustomerStatusAction = () => null;')}'`)
     .replace("from '../../erp-shell'", `from '${uri('export const ErpShell = () => null;')}'`)
-    .replace("from '../../status-tabs'", `from '${uri('export const StatusTabs = () => null;')}'`);
+    .replace("from '../../status-tabs'", `from '${uri('export const StatusTabs = () => null;')}'`)
+    .replace("from '../../live-search'", `from '${uri('export const LiveSearch = () => null;')}'`);
   const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx; export const Fragment = Symbol.for("react.fragment");');
   const pageModule = await import(uri(compile(pageSource, true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
 
@@ -246,9 +247,15 @@ test('Customer page is a force-dynamic protected route backed by the same author
   assert.equal(tabs[0].props.search, 'Acme');
   assert.equal(tabs[0].props.basePath, '/erp/modules/customer');
   assert.equal(findElements(managerPage, (node) => node.type === 'select').length, 0);
-  const hidden = findElements(managerPage, (node) => node.type === 'input' && node.props?.name === 'status');
-  assert.equal(hidden.length, 1);
-  assert.equal(hidden[0].props.value, 'inactive');
+  // Search as you type (guide Fig. 9, callout 2): no Search/Clear buttons; the status tab is kept.
+  const search = findElements(managerPage, (node) => node.type?.name === 'LiveSearch');
+  assert.equal(search.length, 1);
+  assert.equal(search[0].props.initialValue, 'Acme');
+  assert.equal(search[0].props.action, '/erp/modules/customer');
+  assert.deepEqual(search[0].props.hiddenFields, { status: 'inactive' });
+  assert.equal(findElements(managerPage, (node) => node.type === 'button').length, 0);
+  const userSearch = findElements(page, (node) => node.type?.name === 'LiveSearch');
+  assert.deepEqual(userSearch[0].props.hiddenFields, {});
 });
 
 test('Customer API route delegates list and create requests to their authorization handlers', async () => {
