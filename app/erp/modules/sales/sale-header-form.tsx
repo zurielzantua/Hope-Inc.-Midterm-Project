@@ -5,10 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { SalesCustomerOption, SalesEditRecord, SalesEmployeeOption } from '@/lib/sales';
 
-export function SaleHeaderForm({ customers, employees, sale }: {
+/** Shown in the read-only Transaction No. field of a new Sale: the database allocates the number on save. */
+export const NEW_SALE_TRANSACTION_NO = 'Auto-assigned on save (TR######)';
+
+export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = '' }: {
   customers: SalesCustomerOption[];
   employees: SalesEmployeeOption[];
   sale?: SalesEditRecord;
+  defaultSalesDate?: string;
 }) {
   const isEditing = Boolean(sale);
   const router = useRouter();
@@ -67,8 +71,16 @@ export function SaleHeaderForm({ customers, employees, sale }: {
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div>
+          <label htmlFor="sales-transaction-no" className="mb-1 block text-sm font-medium text-ink">Transaction No.</label>
+          {/* Display only: no name attribute, so it is never submitted; the server allocates/keeps the key. */}
+          <input id="sales-transaction-no" type="text" readOnly aria-readonly="true"
+            value={sale?.transactionNo ?? NEW_SALE_TRANSACTION_NO}
+            aria-describedby="sales-transaction-no-hint" className="form-input cursor-not-allowed bg-cloud text-muted" />
+          <p id="sales-transaction-no-hint" className="mt-1 text-xs text-muted">Auto-numbered; cannot be edited.</p>
+        </div>
+        <div>
           <label htmlFor="sales-date" className="mb-1 block text-sm font-medium text-ink">Sales Date *</label>
-          <input id="sales-date" name="salesDate" type="date" required defaultValue={sale?.salesDate ?? ''} className="form-input" />
+          <input id="sales-date" name="salesDate" type="date" required defaultValue={sale?.salesDate ?? defaultSalesDate} className="form-input" />
         </div>
         <div>
           <label htmlFor="sales-customer" className="mb-1 block text-sm font-medium text-ink">Customer *</label>
@@ -83,7 +95,7 @@ export function SaleHeaderForm({ customers, employees, sale }: {
           {customers.length === 0 && <p className="mt-1 text-xs text-muted">No active Customers are available.</p>}
         </div>
         <div>
-          <label htmlFor="sales-employee" className="mb-1 block text-sm font-medium text-ink">Salesperson *</label>
+          <label htmlFor="sales-employee" className="mb-1 block text-sm font-medium text-ink">Employee (Salesperson) *</label>
           <select id="sales-employee" name="employeeNo" required defaultValue={sale?.employeeNo ?? ''} className="form-input">
             <option value="" disabled>Select an eligible Employee</option>
             {sale?.employeeNo && !employees.some(({ employeeNo }) => employeeNo === sale.employeeNo) &&
@@ -102,7 +114,7 @@ export function SaleHeaderForm({ customers, employees, sale }: {
         <Link href="/erp/modules/sales" className="button-secondary">Cancel</Link>
         <button type="submit" disabled={saving || !hasCustomerChoices || !hasEmployeeChoices}
           className="button-primary disabled:cursor-not-allowed disabled:opacity-60">
-          {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Create Sale'}
+          {saving ? 'Saving…' : isEditing ? 'Update Sale' : 'Save Sale'}
         </button>
       </div>
     </form>
