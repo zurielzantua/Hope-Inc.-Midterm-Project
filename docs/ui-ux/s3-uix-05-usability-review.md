@@ -1,5 +1,11 @@
 # S3-UIX-05 — HR Usability Review
 
+## Authenticated follow-up — 2026-12-08
+
+The local production build opens Human Resources on Employees and provides Employees, Jobs and Departments navigation. Managers now have Active / Inactive / All tabs instead of the selects identified below. Live search keeps the result in the current module. Inactive records offer Restore rather than Edit.
+
+At a 390 px viewport the Employees table stayed in its scrollable container and the document did not overflow. The remaining usability concern is finding trailing actions on wide tables; review the action column with touch and keyboard input before formal sign-off. This follow-up supersedes the earlier source-only status below.
+
 **Reviewed:** 2026-12-07
 
 **Issue:** [#108 — Usability review of built screens](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/108)
