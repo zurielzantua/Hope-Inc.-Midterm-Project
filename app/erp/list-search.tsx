@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { LIST_SEARCH_DELAY_MS, LIST_SEARCH_MAX_LENGTH, listSearchHref } from '@/lib/list-search';
 
 /**
@@ -61,19 +62,20 @@ export function ListSearch({
   }
 
   return (
-    <form role="search" method="get" className="min-w-0 flex-1"
+    <form role="search" method="get" className="w-full min-w-0 flex-1 lg:max-w-md"
       onSubmit={(event) => { event.preventDefault(); navigate(value); }}>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">{label}</label>
+      <label htmlFor={id} className="field-label">{label}</label>
       <div className="relative">
+        <MagnifyingGlass size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input ref={inputRef} id={id} name={param} type="text" inputMode="search" enterKeyHint="search"
           autoComplete="off" spellCheck={false} maxLength={maxLength} value={value} placeholder={placeholder}
-          aria-busy={pending} className="form-input pr-11"
+          aria-busy={pending} className="form-input pl-9 pr-10"
           onChange={(event) => change(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Escape' && value) { event.preventDefault(); clear(); } }} />
         {value && (
-          <button type="button" onClick={clear} aria-label={`Clear ${label.toLowerCase()}`}
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-lg text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-            <span aria-hidden="true">×</span>
+          <button type="button" onClick={clear} aria-label={`Clear ${label.toLowerCase()}`} title="Clear search"
+            className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-muted hover:bg-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <X size={16} aria-hidden="true" />
           </button>
         )}
       </div>

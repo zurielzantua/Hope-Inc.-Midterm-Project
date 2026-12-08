@@ -61,7 +61,7 @@ The brief's muted grey `#64748B` measured **4.43:1 on the canvas** (fails AA), s
 | success #166534 | success-tint | 6.31 | 4.5 | Pass |
 | warning #92400E | warning-tint | 6.34 | 4.5 | Pass |
 | danger #B91C1C | danger-tint | 5.61 | 4.5 | Pass |
-| neutral #475569 | inactive #EEF1F5 | 6.69 | 4.5 | Pass |
+| neutral #475569 (Inactive badge, white pill with outline) | surface #FFFFFF | 7.58 | 4.5 | Pass |
 | white | nav #14243B | 15.61 | 4.5 | Pass |
 | white | nav-active #24395A | 11.62 | 4.5 | Pass |
 | nav-text-muted #A9B6C8 | nav / nav-active | 7.59 / 5.65 | 4.5 | Pass |
@@ -115,7 +115,7 @@ Height 40px (`min-h-10`) for standard buttons; row-action links are ≥24px tall
 ## 8. Data tables
 
 - Wrapper `<Table>`: bordered panel with an `overflow-x-auto` region (`role="region"`, `aria-label`, `tabIndex=0`) and edge shadows as scroll affordance; `<caption>` (sr-only) or `aria-label` on the table.
-- Header: `bg-subtle`, 12px semibold muted, sentence/title case as the guide names the columns. Sticky header (`sticky top-0`) for long lists.
+- Header: `bg-subtle`, 12px semibold muted, column names as the guide writes them. `THead sticky` keeps the header visible when the table region itself scrolls vertically (give the region a max height); it does not stick to the page scroll.
 - Rows ≈40px, 13–14px text, 1px dividers, subtle hover (`hover:bg-subtle/60`).
 - Text left-aligned; numbers, money, quantities right-aligned with tabular numerals (`<Th numeric>`, `<Td numeric>`).
 - Status column shows a `<StatusBadge>` (text + tint, never colour alone). Stamp column in muted 12px.
@@ -139,7 +139,7 @@ Height 40px (`min-h-10`) for standard buttons; row-action links are ≥24px tall
 
 ## 11. Status badges
 
-`<StatusBadge status="…">` — 12px semibold, rounded-full, tint background + dark text + 6px dot. The text label always carries the meaning.
+`<StatusBadge status="…">` — 12px semibold, rounded-full, tint background + dark text + 6px dot (neutral badges are white with a thin outline so they stay visible on shaded inactive rows). The text label always carries the meaning.
 
 | Status | Tone |
 |---|---|

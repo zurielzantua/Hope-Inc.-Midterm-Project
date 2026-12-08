@@ -241,5 +241,10 @@ test('Customer row action reads Delete with the prototype confirmation (guide Fi
   const action = await readFile(new URL('../app/erp/modules/customer/customer-status-action.tsx', import.meta.url), 'utf8');
   assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
   assert.doesNotMatch(action, /Soft delete/);
-  assert.match(action, /window\.confirm\('Mark\ this\ customer\ as\ inactive\?\ It\ can\ be\ restored\ later\ by\ an\ Admin\.'\)/);
+  // The prototype confirmation now appears in the shared accessible ConfirmDialog; nothing is sent until it is confirmed.
+  assert.match(action, /const DELETE_MESSAGE = 'Mark this customer as inactive\? It can be restored later by an Admin\.';/);
+  assert.match(action, /message=\{nextIsDeleted \? DELETE_MESSAGE : RESTORE_MESSAGE\}/);
+  assert.match(action, /<ConfirmDialog[\s\S]*open=\{confirming\}[\s\S]*onConfirm=\{changeStatus\}/);
+  assert.match(action, /onClick=\{\(\) => \{ if \(!saving\) setConfirming\(true\); \}\}/);
+  assert.doesNotMatch(action, /onClick=\{changeStatus\}/);
 });

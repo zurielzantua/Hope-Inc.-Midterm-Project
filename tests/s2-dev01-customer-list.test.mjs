@@ -219,7 +219,10 @@ test('Customer page is a force-dynamic protected route backed by the same author
     .replace("from './customer-status-action'", `from '${uri('export const CustomerStatusAction = () => null;')}'`)
     .replace("from '../../erp-shell'", `from '${uri('export const ErpShell = () => null;')}'`)
     .replace("from '../../status-tabs'", `from '${uri('export const StatusTabs = () => null;')}'`)
-    .replace("from '../../live-search'", `from '${uri('export const LiveSearch = () => null;')}'`);
+    .replace("from '../../live-search'", `from '${uri('export const LiveSearch = () => null;')}'`)
+    .replace("from '@phosphor-icons/react/dist/ssr'", `from '${uri('export function Plus() {}')}'`)
+    .replace("from '@/app/ui'", `from '${uri(['EmptyState', 'LinkButton', 'Notice', 'PageHeader', 'RowActions', 'RowHeader', 'StatusBadge', 'Table', 'Td', 'Th', 'THead', 'Toolbar']
+      .map((name) => `export function ${name}() {}`).join('\n') + '\nexport const rowClass = (inactive) => (inactive ? "bg-inactive" : "bg-surface");')}'`);
   const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx; export const Fragment = Symbol.for("react.fragment");');
   const pageModule = await import(uri(compile(pageSource, true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
 
@@ -256,6 +259,11 @@ test('Customer page is a force-dynamic protected route backed by the same author
   assert.equal(findElements(managerPage, (node) => node.type === 'button').length, 0);
   const userSearch = findElements(page, (node) => node.type?.name === 'LiveSearch');
   assert.deepEqual(userSearch[0].props.hiddenFields, {});
+  // Empty lists explain themselves with a next step (shared EmptyState), never a bare table.
+  assert.equal(findElements(page, (node) => node.type?.name === 'EmptyState').length, 1);
+  assert.equal(findElements(page, (node) => node.type === 'table' || node.type?.name === 'Table').length, 0);
+  const noResults = findElements(managerPage, (node) => node.type?.name === 'EmptyState');
+  assert.equal(noResults[0].props.kind, 'no-results');
 });
 
 test('Customer API route delegates list and create requests to their authorization handlers', async () => {
