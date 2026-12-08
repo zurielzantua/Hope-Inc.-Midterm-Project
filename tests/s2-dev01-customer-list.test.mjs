@@ -295,7 +295,7 @@ function findElements(node, predicate, found = []) {
 test('Admin and Superadmin get server-side Active / Inactive / All counts with exact head queries', async () => {
   for (const role of ['admin', 'superadmin']) {
     const state = setup({ role });
-    const result = await loadCustomerList({ status: 'active', search: 'Acme' }, serverModule.customerListDependencies());
+    const result = await loadCustomerList({ status: 'active' }, serverModule.customerListDependencies());
     assert.equal(result.kind, 'ok');
     assert.deepEqual(result.counts, { active: 1, inactive: 1, all: 2 });
     const counts = countCalls(state);
@@ -310,6 +310,20 @@ test('Admin and Superadmin get server-side Active / Inactive / All counts with e
 
     const response = await handleCustomerListRequest(request('/api/customer?status=all'), serverModule.customerListDependencies());
     assert.deepEqual((await response.json()).counts, { active: 1, inactive: 1, all: 2 });
+  }
+});
+
+test('status counts follow the current search like the HR list', async () => {
+  for (const role of ['admin', 'superadmin']) {
+    const state = setup({ role });
+    const result = await loadCustomerList({ status: 'active', search: '  Acme ' }, serverModule.customerListDependencies());
+    assert.equal(result.kind, 'ok');
+    const counts = countCalls(state);
+    assert.equal(counts.length, 2);
+    for (const call of counts) assert.equal(call.search, customerSearchFilter('Acme'));
+    assert.deepEqual(counts.map((call) => call.filters), [[['is_deleted', false]], [['is_deleted', true]]]);
+    // The list and the counts use the same search filter.
+    assert.equal(listCalls(state)[0].search, counts[0].search);
   }
 });
 
