@@ -12,7 +12,7 @@ const salesSource = compile((await readFile(new URL('../lib/sales.ts', import.me
   .replace("from '@/lib/auth/request-origin'", `from '${originModule}'`));
 const {
   handleCreateSaleRequest, handleUpdateSaleRequest, loadSalesList, loadSaleEditPage,
-  isValidSalesDate, salesSearchFilter, customerNameSearchFilter, employeeNameSearchFilter,
+  isValidSalesDate, salesSearchFilter, customerNameSearchFilter, employeeNameSearchFilter, isEmployedOn,
 } = await import(uri(salesSource));
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 after(() => {
@@ -150,10 +150,10 @@ test('Edit Sale rejects malformed keys, invalid headers, inactive references and
   const authorized = dependencies({ getActor: async () => actor('admin', ['edit_sale']) });
   assert.equal((await handleUpdateSaleRequest(updateRequest(header), 'bad-key', authorized)).status, 400);
   assert.equal((await handleUpdateSaleRequest(updateRequest({ ...header, salesDate: '2026-02-30' }), 'TR000125', authorized)).status, 400);
-  assert.equal((await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
+  assert.equal((await handleUpdateSaleRequest(updateRequest({ ...header, salesDate: '2026-01-01' }), 'TR000125', dependencies({
     getActor: async () => actor('admin', ['edit_sale']),
     isEmployeeEligible: async () => false,
-  }))).status, 200); // Existing assignment is preserved; it is not a new salesperson selection.
+  }))).status, 200); // Existing assignment and date are preserved; it is not a new salesperson selection.
   assert.equal((await handleUpdateSaleRequest(updateRequest({ ...header, employeeNo: '00006' }), 'TR000125', dependencies({
     getActor: async () => actor('admin', ['edit_sale']),
     isEmployeeEligible: async () => false,
@@ -379,4 +379,59 @@ test('Sales page shows Active/Inactive/All tabs for managers and only [transacti
     assert.equal(entries.includes('[transno]'), false, `${dir} must not contain [transno]`);
     assert.equal(entries.includes('[transactionNo]'), true);
   }
+});
+
+test('Salesperson must be employed on the Sales Date (hired on or before it, not separated before it)', () => {
+  const employee = { hireDate: '2020-03-01', separationDate: '2025-12-31' };
+  assert.equal(isEmployedOn(employee, '2020-03-01'), true);
+  assert.equal(isEmployedOn(employee, '2025-12-31'), true);
+  assert.equal(isEmployedOn(employee, '2020-02-29'), false);
+  assert.equal(isEmployedOn(employee, '2026-01-01'), false);
+  assert.equal(isEmployedOn({ hireDate: '2020-03-01', separationDate: null }, '2031-01-01'), true);
+  assert.equal(isEmployedOn({ hireDate: null, separationDate: null }, '2026-01-01'), false);
+  assert.equal(isEmployedOn(employee, 'not-a-date'), false);
+});
+
+test('New and Edit Sale check the salesperson against the submitted Sales Date', async () => {
+  const seen = [];
+  const deps = (eligible) => dependencies({
+    getActor: async () => actor('admin', ['add_sale', 'edit_sale']),
+    isEmployeeEligible: async (...args) => { seen.push(args); return eligible; },
+  });
+  const created = await handleCreateSaleRequest(request(header), deps(false));
+  assert.equal(created.status, 404);
+  assert.match((await created.json()).error, /not employed on the Sales Date/);
+  assert.deepEqual(seen.at(-1), ['00005', '2026-01-20']);
+  assert.equal((await handleCreateSaleRequest(request(header), deps(true))).status, 201);
+
+  // Same salesperson, new date: the rule is re-checked for the new date.
+  const moved = await handleUpdateSaleRequest(updateRequest(header), 'TR000125', deps(false));
+  assert.equal(moved.status, 404);
+  assert.match((await moved.json()).error, /not employed on the Sales Date/);
+  assert.deepEqual(seen.at(-1), ['00005', '2026-01-20', 'edit_sale']);
+});
+
+test('Salesperson adapter lists non-deleted employees with dates and checks employment on the date', async () => {
+  const server = await mockSalesServer({ role: 'admin', rights: ['add_sale'], rows: {
+    employee_active: [{ empno: '00005', firstname: 'Jose', lastname: 'Reyes', hiredate: '2020-01-01', sepdate: '2023-12-31' }],
+  } });
+  const options = await server.deps.listEligibleEmployees();
+  assert.deepEqual(options, [{ employeeNo: '00005', firstName: 'Jose', lastName: 'Reyes', hireDate: '2020-01-01', separationDate: '2023-12-31' }]);
+  const listCall = server.state.calls.find(({ table }) => table === 'employee_active');
+  assert.equal(listCall.columns, 'empno,firstname,lastname,hiredate,sepdate');
+  assert.equal(listCall.filters.some(([column]) => column === 'sepdate'), false);
+
+  server.state.singles.employee_active = { empno: '00005', hiredate: '2020-01-01', sepdate: '2023-12-31' };
+  assert.equal(await server.deps.isEmployeeEligible('00005', '2023-06-01'), true);
+  assert.equal(await server.deps.isEmployeeEligible('00005', '2024-01-01'), false);
+  assert.equal(await server.deps.isEmployeeEligible('00005', '2019-12-31'), false);
+  server.state.singles.employee_active = null; // deleted or unknown
+  assert.equal(await server.deps.isEmployeeEligible('00005', '2023-06-01'), false);
+});
+
+test('Sale header form offers only Employees employed on the selected Sales Date', async () => {
+  const form = await readFile(new URL('../app/erp/modules/sales/sale-header-form.tsx', import.meta.url), 'utf8');
+  assert.match(form, /employees\.filter\(\(employee\) => isEmployedOn\(employee, salesDate\)\)/);
+  assert.match(form, /onChange=\{\(event\) => setSalesDate\(event\.target\.value\)\}/);
+  assert.match(form, /\{employedOnDate\.map\(\(employee\) =>/);
 });
