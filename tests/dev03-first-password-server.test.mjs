@@ -38,7 +38,14 @@ function probe() {
     user: { id: 'user-1', email: 'user@example.test', email_confirmed_at: null, app_metadata: { hope_first_password_complete: false } },
     claims: { sub: 'user-1', session_id: 'session-1', exp: Math.floor(Date.now() / 1000) + 3600 },
   };
-  const session = { access_token: 'setup-access-token', user: { id: 'user-1' } };
+  // Like supabase-js on the server, reading session.user from getSession()
+  // is flagged as insecure; the adapter must never touch it.
+  const session = new Proxy({ access_token: 'setup-access-token', user: { id: 'user-1' } }, {
+    get(target, prop, receiver) {
+      if (prop === 'user') state.sessionUserReads = (state.sessionUserReads ?? 0) + 1;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
   state.client = { auth: {
     setSession: async (tokens) => {
       state.calls.push(['setSession', tokens]);
@@ -356,3 +363,24 @@ test('a setup session cannot outlive one hour even when Auth issues a longer JWT
   assert.ok(verified.expiresAt <= before + 3601);
   assert.ok(verified.expiresAt >= before + 3599);
 });
+
+test('setup session never reads the unverified getSession() user and requires matching verified identities', async (t) => {
+  const oldSecret = process.env.SUPABASE_SECRET_KEY;
+  process.env.SUPABASE_SECRET_KEY = 'test-server-secret';
+  t.after(() => { if (oldSecret === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = oldSecret; delete globalThis.__hopeSetupProbe; });
+  const state = probe();
+  globalThis.__hopeSetupProbe = state;
+  const deps = firstPasswordDependencies();
+  const invitationId = await deps.prepareInvitation('user-1', 'invite', state.claims.exp);
+  const verified = await deps.verifyInvite('token-hash', 'invite', invitationId);
+  await deps.markSetupSession(verified.userId, verified.sessionId, verified.expiresAt, verified.type, verified.invitationId);
+  // verifyOtp() returns the same mock session; only getSetupSession() is measured.
+  state.sessionUserReads = 0;
+  assert.deepEqual(await deps.getSetupSession(), { userId: 'user-1', accessToken: 'setup-access-token', sessionId: 'session-1' });
+  assert.equal(state.sessionUserReads, 0);
+
+  state.claims = { ...state.claims, sub: 'someone-else' };
+  assert.equal(await deps.getSetupSession(), null);
+  assert.equal(state.sessionUserReads, 0);
+});
+
