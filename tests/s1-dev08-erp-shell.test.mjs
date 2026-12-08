@@ -14,7 +14,9 @@ const shellSource = (await readFile(new URL('../app/erp/erp-shell.tsx', import.m
   .replace("from 'next/link'", `from '${uri('export default function Link() {}')}'`)
   .replace("from '@/lib/auth/erp-modules'", `from '${modulesUrl}'`)
   .replace("from '@/lib/auth/signed-in-user-server'", `from '${uri('export const loadSignedInUser = async () => globalThis.__shellUser;')}'`)
-  .replace("from './logout-button'", `from '${uri('export const LogoutButton = () => null;')}'`);
+  .replace("from './logout-button'", `from '${uri('export const LogoutButton = () => null;')}'`)
+  .replace("from '@phosphor-icons/react/dist/ssr'", `from '${uri(['Briefcase', 'Buildings', 'ChartBar', 'ClockCounterClockwise', 'GearSix', 'IdentificationBadge', 'Package', 'Receipt', 'SquaresFour', 'User', 'UserGear', 'Users'].map((name) => `export function ${name}() {}`).join('\n'))}'`)
+  .replace("from './shell-frame'", `from '${uri("export const SIDEBAR_ID = 'erp-sidebar'; export const CONTENT_ID = 'erp-content'; export function ShellFrame() {} export function MenuButton() {} export function DrawerCloseButton() {} export function SidebarLink() {}")}'`);
 const { ErpShell } = await import(uri(compile(shellSource).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
 
 function walk(node, visit) {
@@ -34,25 +36,27 @@ async function navigation(role, modules, user = null) {
   const tree = await ErpShell({ role, modules, currentPath: '/erp', children: null });
   const nav = [];
   walk(tree, (node) => { if (node.props?.['aria-label'] === 'ERP navigation') walk(node.props.children, (item) => {
-    if (item.type?.name === 'Link') nav.push(text(item));
+    if (item.type?.name === 'SidebarLink') nav.push(text(item));
     else if (item.type === 'p') nav.push(`# ${text(item)}`);
   }); });
   return { tree, nav };
 }
 
-test('Superadmin sidebar follows the prototype: Dashboard, Modules, then Administration', async () => {
+test('Superadmin sidebar groups Workspace (Overview, modules, HR sections) and Administration', async () => {
   const { nav } = await navigation('superadmin', modulesApi.ERP_MODULES);
-  assert.deepEqual(nav, ['Dashboard', '# Modules', 'Customer Management', 'Product Management', 'Human Resources', 'Sales Management', 'Reports', '# Administration', 'User Management', 'System Settings']);
+  assert.deepEqual(nav, ['# Workspace', 'Overview', 'Customers', 'Products', 'Human Resources', 'Employees', 'Jobs', 'Departments', 'Sales', 'Reports', '# Administration', 'User Management', 'Audit Log', 'System Settings']);
 });
 
 test('Admin sees User Management under Administration but not System Settings', async () => {
   const { nav } = await navigation('admin', modulesApi.ERP_MODULES);
   assert.deepEqual(nav.slice(-2), ['# Administration', 'User Management']);
+  assert.equal(nav.includes('Audit Log'), false);
+  assert.equal(nav.includes('System Settings'), false);
 });
 
 test('User sees only granted modules and no Administration heading', async () => {
   const { nav } = await navigation('user', modulesApi.ERP_MODULES.filter(({ code }) => code === 'customer'));
-  assert.deepEqual(nav, ['Dashboard', '# Modules', 'Customer Management']);
+  assert.deepEqual(nav, ['# Workspace', 'Overview', 'Customers']);
 });
 
 test('signed-in name, email and role are shown in the header and sidebar', async () => {
