@@ -86,11 +86,24 @@ test('Admins and Superadmins receive their selected Active, Inactive, or All fil
 
 test('User cannot obtain inactive products by sending a status or forged role query', async () => {
   for (const status of ['inactive', 'all']) {
+    // Like Customers and HR, the status is ignored for Users instead of refused.
     const deps = listDeps(moduleAccess('user'));
     const response = await handleProductListRequest(request(`/api/product?role=admin&status=${status}`), deps);
-    assert.equal(response.status, 403);
-    assert.equal(deps.calls.length, 0);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, 'active');
+    assert.equal('counts' in body, false);
+    assert.deepEqual(deps.calls, [{ role: 'user', search: '', status: 'active' }]);
+    assert.equal(deps.countRequests.length, 0);
+
+    const pageDeps = listDeps(moduleAccess('user'));
+    const result = await loadProductList({ status }, pageDeps);
+    assert.equal(result.kind, 'ok');
+    assert.equal(result.filters.status, 'active');
   }
+  // An unknown status is still a bad request for every role.
+  const invalid = await handleProductListRequest(request('/api/product?status=deleted'), listDeps(moduleAccess('user')));
+  assert.equal(invalid.status, 400);
 });
 
 test('Unauthenticated and unassigned module requests are rejected before data access', async () => {
@@ -333,7 +346,7 @@ test('Product status counts use exact head-only queries on the product table', a
   const state = setupServer({ rows: { product: [
     { prodcode: 'P00001', is_deleted: false }, { prodcode: 'P00002', is_deleted: false }, { prodcode: 'P00003', is_deleted: true },
   ] } });
-  const counts = await productListDependencies().countProducts();
+  const counts = await productListDependencies().countProducts('');
   assert.deepEqual(counts, { active: 2, inactive: 1, all: 3 });
   assert.equal(state.calls.length, 2);
   for (const call of state.calls) {
@@ -344,7 +357,21 @@ test('Product status counts use exact head-only queries on the product table', a
   assert.deepEqual(state.calls.map((call) => call.filters), [[['eq', 'is_deleted', false]], [['eq', 'is_deleted', true]]]);
 
   setupServer({ error: true });
-  await assert.rejects(() => productListDependencies().countProducts(), (error) => error.message === 'private database detail');
+  await assert.rejects(() => productListDependencies().countProducts(''), (error) => error.message === 'private database detail');
+});
+
+test('Product status counts follow the current search like the HR list', async () => {
+  const state = setupServer({ rows: { product: [] } });
+  await productListDependencies().countProducts('wid');
+  assert.equal(state.calls.length, 2);
+  for (const call of state.calls) assert.equal(call.or, productSearchFilter('wid'));
+
+  const deps = listDeps(moduleAccess('admin'));
+  const searchArgs = [];
+  deps.countProducts = async (search) => { searchArgs.push(search); return { active: 1, inactive: 0, all: 1 }; };
+  const result = await loadProductList({ search: '  wid ', status: 'all' }, deps);
+  assert.equal(result.kind, 'ok');
+  assert.deepEqual(searchArgs, ['wid']);
 });
 
 function findElements(node, predicate, found = []) {

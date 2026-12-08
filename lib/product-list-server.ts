@@ -88,10 +88,12 @@ export function productListDependencies() {
         currentPrice: currentPrices.get(product.productCode) ?? null,
       }));
     },
-    async countProducts() {
+    async countProducts(search: string) {
       const admin = adminClient();
-      const [active, inactive] = await Promise.all([false, true].map((isDeleted) =>
-        admin.from('product').select('prodcode', { count: 'exact', head: true }).eq('is_deleted', isDeleted)));
+      const [active, inactive] = await Promise.all([false, true].map((isDeleted) => {
+        const query = admin.from('product').select('prodcode', { count: 'exact', head: true }).eq('is_deleted', isDeleted);
+        return search ? query.or(productSearchFilter(search)) : query;
+      }));
       if (active.error || inactive.error) throw active.error ?? inactive.error;
       return statusCountsFrom(active.count, inactive.count);
     },
