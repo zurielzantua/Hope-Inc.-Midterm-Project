@@ -1,3 +1,5 @@
+BEGIN;
+
 -- S2-DBA-04: serialize active child writes against parent soft deletion.
 -- Apply as a normal transactional Supabase migration; do not run statement-by-statement.
 
@@ -105,3 +107,5 @@ CREATE TRIGGER salesdetail_bi_require_active_product
 CREATE TRIGGER pricehist_bi_require_active_product
     BEFORE INSERT OR UPDATE OF prodcode, is_deleted ON public.pricehist
     FOR EACH ROW EXECUTE FUNCTION public.trg_require_active_parent();
+
+COMMIT;
