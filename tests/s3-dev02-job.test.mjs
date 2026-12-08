@@ -113,13 +113,43 @@ test('Job edit keeps the route key immutable and rejects forged system fields', 
   const response = await handleUpdateJobRequest(request('/api/job/mgr', { description: 'Senior Manager' }), 'mgr',
     mutationDependencies({ updateJob: async (...args) => { update = args; return true; } }));
   assert.equal(response.status, 200);
-  assert.deepEqual(update, ['MGR', { description: 'Senior Manager' }, 'admin']);
+  assert.deepEqual(update, ['MGR', { description: 'Senior Manager' }]);
 
   let writes = 0;
   const forged = await handleUpdateJobRequest(request('/api/job/MGR', { description: 'x', jobCode: 'VP', is_deleted: true }), 'MGR',
     mutationDependencies({ updateJob: async () => { writes += 1; return true; } }));
   assert.equal(forged.status, 400);
   assert.equal(writes, 0);
+});
+
+test('Job edits of inactive rows are refused for every role; active edits still save', async () => {
+  for (const role of ['user', 'admin', 'superadmin']) {
+    const rows = new Map([['MGR', { description: 'Manager', isDeleted: false, stamp: 'EDIT admin' }], ['OLD', { description: 'Legacy', isDeleted: true, stamp: 'DELETE admin' }]]);
+    const deps = mutationDependencies({
+      getActor: async () => actor(role, ['edit_job']),
+      updateJob: async (code, input) => {
+        const row = rows.get(code);
+        if (!row || row.isDeleted) return false;
+        Object.assign(row, input, { stamp: 'EDIT actor' });
+        return true;
+      },
+    });
+    const refused = await handleUpdateJobRequest(request('/api/job/OLD', { description: 'Renamed' }), 'OLD', deps);
+    assert.equal(refused.status, 404, role);
+    assert.match((await refused.json()).error, /Restore it before editing/);
+    assert.deepEqual(rows.get('OLD'), { description: 'Legacy', isDeleted: true, stamp: 'DELETE admin' });
+
+    const saved = await handleUpdateJobRequest(request('/api/job/MGR', { description: 'Senior Manager' }), 'MGR', deps);
+    assert.equal(saved.status, 200, role);
+    assert.equal(rows.get('MGR').description, 'Senior Manager');
+  }
+});
+
+test('Job list hides Edit on inactive rows and the edit page refuses inactive jobs', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/jobs/page.tsx', import.meta.url), 'utf8');
+  const edit = await readFile(new URL('../app/erp/modules/human-resources/jobs/[jobCode]/edit/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /canEdit && job\.status !== 'inactive' && <Link/);
+  assert.match(edit, /if \(!job \|\| job\.status === 'inactive'\) notFound\(\);/);
 });
 
 test('Job soft delete requires delete_job; restore is manager-only and child conflicts are safe', async () => {
@@ -208,7 +238,7 @@ test('Job mutation adapter writes only business fields and guards the expected p
   const { jobMutationDependencies } = await import(uri(compile(source)));
   const deps = jobMutationDependencies();
   await deps.createJob({ jobCode: 'MGR', description: 'Manager' });
-  await deps.updateJob('MGR', { description: 'Senior Manager' }, 'user');
+  await deps.updateJob('MGR', { description: 'Senior Manager' });
   await deps.updateJobStatus('MGR', true);
   assert.equal(calls[0].table, 'job');
   assert.deepEqual(calls[0].insert, { jobcode: 'MGR', jobdesc: 'Manager' });
@@ -216,6 +246,13 @@ test('Job mutation adapter writes only business fields and guards the expected p
   assert.deepEqual(calls[1].filters, [['jobcode', 'MGR'], ['is_deleted', false]]);
   assert.deepEqual(calls[2].update, { is_deleted: true });
   assert.deepEqual(calls[2].filters, [['jobcode', 'MGR'], ['is_deleted', false]]);
+
+  // Managers get the same active-only filter: an inactive row keeps its DELETE stamp.
+  for (const role of ['admin', 'superadmin']) {
+    globalThis.__jobMutationServer.access = { ...actor(role, ['edit_job']), unavailable: false };
+    await deps.updateJob('MGR', { description: 'Senior Manager' });
+    assert.deepEqual(calls.at(-1).filters, [['jobcode', 'MGR'], ['is_deleted', false]]);
+  }
 });
 
 test('Jobs and Departments tabs link to implemented HR routes', async () => {

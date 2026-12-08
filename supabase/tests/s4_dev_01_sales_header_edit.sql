@@ -1,6 +1,7 @@
 -- S4-DEV-01 regression test for atomic Sale-header editing and line repricing.
--- Run after all candidate migrations and the S4-DEV-01 atomic edit migration
--- on an isolated disposable PostgreSQL database. All fixtures roll back.
+-- Run after all candidate migrations, the S4-DEV-01 atomic edit migration and
+-- its 20261208090000 follow-up (header edits skip soft-deleted lines) on an
+-- isolated disposable PostgreSQL database. All fixtures roll back.
 \set ON_ERROR_STOP on
 
 SELECT 'C' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 4)) AS test_customer,
@@ -93,6 +94,7 @@ DECLARE
     v_blocked boolean := false;
     v_message text;
     v_stamp text;
+    v_deleted_stamp text;
 BEGIN
     IF (SELECT unitprice FROM public.salesdetail
          WHERE transno = v_sale AND prodcode = v_product_a) IS DISTINCT FROM 10.00::numeric
@@ -153,6 +155,11 @@ BEGIN
        SET is_deleted = true
      WHERE prodcode = v_product_c;
 
+    SELECT stamp INTO v_deleted_stamp FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c;
+    IF v_deleted_stamp IS NULL OR v_deleted_stamp NOT ILIKE 'DELETE %' THEN
+        RAISE EXCEPTION 'soft-deleted line fixture has no DELETE stamp: %', v_deleted_stamp;
+    END IF;
+
     IF NOT public.update_sale_and_reprice(
         v_sale, DATE '2025-02-15',
         current_setting('hope.s4_dev_01.customer')::varchar(5),
@@ -169,10 +176,16 @@ BEGIN
     IF v_price IS DISTINCT FROM 5.00::numeric THEN
         RAISE EXCEPTION 'active line B snapshot changed incorrectly: %', v_price;
     END IF;
+    -- Regression: the header edit must leave soft-deleted lines untouched; it
+    -- used to clear their unit price and turn their DELETE stamp into EDIT.
     SELECT unitprice INTO v_price FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c;
-    IF v_price IS NOT NULL
+    IF v_price IS DISTINCT FROM 7.00::numeric
        OR NOT (SELECT is_deleted FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c) THEN
-        RAISE EXCEPTION 'inactive line was repriced instead of having its stale snapshot cleared: %', v_price;
+        RAISE EXCEPTION 'Sale edit changed an inactive line snapshot: %', v_price;
+    END IF;
+    SELECT stamp INTO v_stamp FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c;
+    IF v_stamp IS DISTINCT FROM v_deleted_stamp THEN
+        RAISE EXCEPTION 'Sale edit overwrote an inactive line stamp: % -> %', v_deleted_stamp, v_stamp;
     END IF;
     SELECT total_amount::numeric INTO v_total FROM public.sales_totals WHERE transno = v_sale;
     IF v_total IS DISTINCT FROM 55.00::numeric THEN
@@ -205,7 +218,10 @@ BEGIN
        SET is_deleted = false
      WHERE transno = v_sale AND prodcode = v_product_c;
     IF (SELECT unitprice FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c) IS DISTINCT FROM 12.00::numeric THEN
-        RAISE EXCEPTION 'restored line lost the snapshot matching its edited Sale date';
+        RAISE EXCEPTION 'restored line was not re-snapshotted at its edited Sale date';
+    END IF;
+    IF (SELECT stamp FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c) NOT ILIKE 'RESTORE %' THEN
+        RAISE EXCEPTION 'restored line did not get a RESTORE stamp';
     END IF;
     SELECT total_amount::numeric INTO v_total FROM public.sales_totals WHERE transno = v_sale;
     IF v_total IS DISTINCT FROM 67.00::numeric THEN
