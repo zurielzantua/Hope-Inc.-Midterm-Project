@@ -192,7 +192,10 @@ export function closesRightsDialog(key: string, saving: boolean) {
   return key === 'Escape' && !saving;
 }
 
-/** Guide §3.8: Rights are an action on User rows; Admins and the Superadmin already hold every right. */
+/**
+ * Guide §3.8: Rights are an action on User rows; Admins and the Superadmin already hold every right.
+ * The rights RPCs enforce the same rule (can_manage_user_permissions accepts User targets only).
+ */
 export function showsRightsAction(target: { roleCode: string; isDeleted: boolean }) {
   return target.roleCode === 'user' && !target.isDeleted;
 }

@@ -270,3 +270,36 @@ test('Rights is offered only on active User rows (guide 3.8)', async () => {
   const client = await readFile(new URL('../app/erp/users/user-management-client.tsx', import.meta.url), 'utf8');
   assert.match(client, /\{showsRightsAction\(user\) && <button[^>]*onClick=\{\(\) => openRights\(user\)\}>Rights<\/button>\}/);
 });
+
+test('Rights read and save refuse Admin and Superadmin targets for every caller (guide §3.8)', async () => {
+  const denied = { code: '42501', message: 'rights_access_denied' };
+  for (const role of ['admin', 'superadmin']) {
+    const actor = { userId: '22222222-2222-4222-8222-222222222222', role };
+    const read = await handleReadUserRights(
+      request('GET', undefined, `https://hope.example/api/user-management/rights?userId=${targetId}`),
+      dependencies({ actor, readError: denied }),
+    );
+    assert.equal(read.status, 403);
+    assert.deepEqual(await read.json(), { error: 'You cannot manage permissions for this account.' });
+
+    const moduleRead = await handleReadUserRights(
+      request('GET', undefined, `https://hope.example/api/user-management/rights?userId=${targetId}`),
+      dependencies({ actor, moduleError: denied }),
+    );
+    assert.equal(moduleRead.status, 403);
+
+    const save = await handleSaveUserRights(
+      request('PATCH', { userId: targetId, moduleIds: [1], rightIds: [1] }),
+      dependencies({ actor, saveError: denied }),
+    );
+    assert.equal(save.status, 403);
+  }
+
+  // The database check behind every rights RPC only accepts active User targets.
+  const migration = await readFile(new URL('../supabase/migrations/20261208140000_s1_dev_07_rights_user_targets_only.sql', import.meta.url), 'utf8');
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.can_manage_user_permissions\(p_target_user_id UUID\)/);
+  assert.match(migration, /AND target_role\.role_code = 'user'\n/);
+  assert.doesNotMatch(migration, /actor_role\.role_code = 'superadmin'\s*OR/);
+  assert.equal(showsRightsAction({ roleCode: 'admin', isDeleted: false }), false);
+  assert.equal(showsRightsAction({ roleCode: 'user', isDeleted: false }), true);
+});

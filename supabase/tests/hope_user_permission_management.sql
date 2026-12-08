@@ -113,6 +113,7 @@ ALTER TABLE public.app_user ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_permission ENABLE ROW LEVEL SECURITY;
 
 \ir ../migrations/20261105040425_dev07_user_permission_management.sql
+\ir ../migrations/20261208140000_s1_dev_07_rights_user_targets_only.sql
 
 INSERT INTO public.role (role_id, role_code, role_name) VALUES
     (1, 'user', 'User'), (2, 'admin', 'Admin'), (3, 'superadmin', 'Superadmin');
@@ -235,18 +236,35 @@ SELECT set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222
 SELECT set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","app_metadata":{"hope_first_password_complete":true}}', true);
 DO $$
 BEGIN
-    IF NOT public.set_user_permissions('44444444-4444-4444-8444-444444444444', ARRAY[2, 4]::bigint[])
-       OR NOT public.set_user_permissions('55555555-5555-4555-8555-555555555555', ARRAY[2]::bigint[])
-       OR NOT public.set_user_permissions('66666666-6666-4666-8666-666666666666', ARRAY[3]::bigint[]) THEN
-        RAISE EXCEPTION 'Superadmin could not manage eligible roles';
+    IF NOT public.set_user_permissions('44444444-4444-4444-8444-444444444444', ARRAY[2, 4]::bigint[]) THEN
+        RAISE EXCEPTION 'Superadmin could not manage a User';
     END IF;
+    -- Guide §3.8: Rights is a User action; Admin and Superadmin accounts are refused for every caller.
+    BEGIN
+        PERFORM public.set_user_permissions('55555555-5555-4555-8555-555555555555', ARRAY[2]::bigint[]);
+        RAISE EXCEPTION 'Superadmin modified Admin permissions';
+    EXCEPTION WHEN insufficient_privilege THEN
+        IF SQLERRM <> 'rights_access_denied' THEN RAISE; END IF;
+    END;
+    BEGIN
+        PERFORM public.get_user_permissions('55555555-5555-4555-8555-555555555555');
+        RAISE EXCEPTION 'Superadmin viewed Admin permissions';
+    EXCEPTION WHEN insufficient_privilege THEN
+        IF SQLERRM <> 'rights_access_denied' THEN RAISE; END IF;
+    END;
+    BEGIN
+        PERFORM public.set_user_permissions('66666666-6666-4666-8666-666666666666', ARRAY[3]::bigint[]);
+        RAISE EXCEPTION 'Superadmin modified Superadmin permissions';
+    EXCEPTION WHEN insufficient_privilege THEN
+        IF SQLERRM <> 'rights_access_denied' THEN RAISE; END IF;
+    END;
 END;
 $$;
 RESET ROLE;
 
 DO $$
 BEGIN
-    IF (SELECT count(*) FROM public.audit_log WHERE action_by = '22222222-2222-4222-8222-222222222222') <> 3 THEN
+    IF (SELECT count(*) FROM public.audit_log WHERE action_by = '22222222-2222-4222-8222-222222222222') <> 1 THEN
         RAISE EXCEPTION 'Superadmin permission changes were not attributed to the verified actor';
     END IF;
 END;
