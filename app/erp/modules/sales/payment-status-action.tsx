@@ -17,7 +17,8 @@ export function PaymentStatusAction({
   const [error, setError] = useState('');
 
   async function changeStatus() {
-    if (saving) return;
+    const verb = isDeleted ? 'restore' : 'delete';
+    if (saving || !window.confirm(`Are you sure you want to ${verb} this Payment?`)) return;
     setSaving(true);
     setError('');
     try {

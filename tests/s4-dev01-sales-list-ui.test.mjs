@@ -70,7 +70,7 @@ test('New Sale shows a read-only, never-submitted Transaction No. and defaults t
   assert.match(field, /readOnly/);
   assert.doesNotMatch(field, /name=/);
   assert.match(field, /value=\{sale\?\.transactionNo \?\? NEW_SALE_TRANSACTION_NO\}/);
-  assert.match(form, /defaultValue=\{sale\?\.salesDate \?\? defaultSalesDate\}/);
+  assert.match(form, /useState\(sale\?\.salesDate \?\? defaultSalesDate\)/);
   assert.match(form, /Employee \(Salesperson\) \*/);
   assert.match(form, /'Update Sale' : 'Save Sale'/);
   const body = form.slice(form.indexOf('const body = {'), form.indexOf('};', form.indexOf('const body = {')));

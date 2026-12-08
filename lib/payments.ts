@@ -51,6 +51,23 @@ export function normalizePaymentAmount(value: unknown): string | null {
   return `${whole}.${fraction.padEnd(2, '0')}`;
 }
 
+export const PAYMENT_BEFORE_SALE_MESSAGE = 'Payment date cannot be before the Sales Date.';
+
+/** A payment (official receipt) cannot predate the Sale it pays for. */
+export function isPaymentBeforeSale(paymentDate: string | null, salesDate: string | null) {
+  return Boolean(paymentDate && salesDate && paymentDate < salesDate);
+}
+
+/**
+ * Overpayment is allowed: the prototype has no payment rule and the guide only asks to show
+ * balance = total - payments (Sec. 4.2), so a negative balance is kept and flagged as Overpaid.
+ */
+export function isOverpaid(balance: string | null) {
+  if (balance === null) return false;
+  const amount = Number(balance);
+  return Number.isFinite(amount) && amount < 0;
+}
+
 function normalizedTransactionNo(value: unknown) {
   return typeof value === 'string' && TRANSACTION_NO.test(value.trim().toUpperCase())
     ? value.trim().toUpperCase() : null;
@@ -155,6 +172,7 @@ export async function handleCreatePaymentRequest(request: Request, transactionNo
     const sale = await deps.getSale(transactionNo);
     if (!sale || sale.recordStatus === 'inactive') return json(404, { error: 'Choose an active Sale.' });
     if (!sale.salesTotal || !sale.balance) return json(409, { error: 'Payment cannot be recorded while the Sale total or balance is unavailable.' });
+    if (isPaymentBeforeSale(input.paymentDate, sale.salesDate)) return json(400, { error: PAYMENT_BEFORE_SALE_MESSAGE });
     await deps.createPayment(transactionNo, input);
     return json(201, { saved: true });
   } catch (error) {
@@ -188,6 +206,13 @@ export async function handlePaymentStatusRequest(
     if (!sale) return json(404, { error: 'Sale not found.' });
     if (!body.isDeleted && sale.recordStatus === 'inactive') {
       return json(409, { error: 'Restore the Sale before restoring this Payment.' });
+    }
+    if (!body.isDeleted) {
+      // The Sales Date may have moved since the Payment was deleted: a restore must still respect it.
+      const payment = (await deps.listPayments(transactionNo)).find((row) => row.receiptNo === receiptNo);
+      if (payment && isPaymentBeforeSale(payment.paymentDate, sale.salesDate)) {
+        return json(409, { error: PAYMENT_BEFORE_SALE_MESSAGE });
+      }
     }
     if (!await deps.updatePaymentStatus(transactionNo, receiptNo, body.isDeleted)) {
       return json(404, { error: 'Payment not found or its status has changed. Refresh the list.' });

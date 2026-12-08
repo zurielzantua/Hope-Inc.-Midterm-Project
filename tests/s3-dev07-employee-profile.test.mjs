@@ -47,3 +47,11 @@ test('Job History timeline lists newest first with manager status tabs and money
     assert.match(page, new RegExp(`basePath=\\{\`/erp/modules/human-resources/employees/\\$\\{encodeURIComponent\\(employee\\.employeeNo\\)\\}/${path.split('/')[0]}\`\\}`));
   }
 });
+
+test('Deleted employee profile hides Edit Employee and offers Restore to managers only', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/employees/[empNo]/profile/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /const canEditEmployee = access\.rights\.includes\('edit_employee'\) && isActiveRecord;/);
+  assert.match(page, /const canRestoreEmployee = isManager && !isActiveRecord;/);
+  assert.match(page, /\{canEditEmployee && <Link [^>]*\/edit`\}[^>]*>Edit Employee<\/Link>\}/);
+  assert.match(page, /\{canRestoreEmployee && <EmployeeStatusAction employeeNo=\{employee\.employeeNo\} isDeleted canDelete=\{false\} canRestore \/>\}/);
+});

@@ -21,6 +21,8 @@ const {
   handlePaymentStatusRequest,
   loadPaymentsPage,
   normalizePaymentAmount,
+  isOverpaid,
+  isPaymentBeforeSale,
 } = paymentsModule;
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 after(() => {
@@ -280,4 +282,60 @@ test('Sales list puts Payments inside the single trailing Actions column; Paymen
   const action = await readFile(new URL('../app/erp/modules/sales/payment-status-action.tsx', import.meta.url), 'utf8');
   assert.match(action, /'Restore' : 'Delete'/);
   assert.doesNotMatch(action, /Soft delete/);
+});
+
+test('Payment date cannot be before the Sales Date on create and restore', async () => {
+  let writes = 0;
+  const early = await handleCreatePaymentRequest(request({ receiptNo: 'OR000200', paymentDate: '2026-01-19', amount: '1.00' }), 'TR000001', deps({
+    createPayment: async () => { writes += 1; },
+  }));
+  assert.equal(early.status, 400);
+  assert.deepEqual(await early.json(), { error: 'Payment date cannot be before the Sales Date.' });
+  const sameDay = await handleCreatePaymentRequest(request({ receiptNo: 'OR000201', paymentDate: '2026-01-20', amount: '1.00' }), 'TR000001', deps({
+    createPayment: async () => { writes += 1; },
+  }));
+  assert.equal(sameDay.status, 201);
+  assert.equal(writes, 1);
+
+  let statusWrites = 0;
+  const restore = await handlePaymentStatusRequest(statusRequest({ isDeleted: false }), 'TR000001', 'OR000001', deps({
+    listPayments: async () => [{ ...payment, paymentDate: '2026-01-10', recordStatus: 'inactive' }],
+    updatePaymentStatus: async () => { statusWrites += 1; return true; },
+  }));
+  assert.equal(restore.status, 409);
+  assert.deepEqual(await restore.json(), { error: 'Payment date cannot be before the Sales Date.' });
+  // Deleting such a payment stays possible.
+  const remove = await handlePaymentStatusRequest(statusRequest({ isDeleted: true }), 'TR000001', 'OR000001', deps({
+    listPayments: async () => [{ ...payment, paymentDate: '2026-01-10' }],
+    updatePaymentStatus: async () => { statusWrites += 1; return true; },
+  }));
+  assert.equal(remove.status, 200);
+  assert.equal(statusWrites, 1);
+  assert.equal(isPaymentBeforeSale('2026-01-19', '2026-01-20'), true);
+  assert.equal(isPaymentBeforeSale('2026-01-20', '2026-01-20'), false);
+  assert.equal(isPaymentBeforeSale('2026-01-19', null), false);
+});
+
+test('Overpayment is allowed but flagged on the balance', async () => {
+  const response = await handleCreatePaymentRequest(request({ receiptNo: 'OR000202', paymentDate: '2026-02-01', amount: '999.00' }), 'TR000001', deps());
+  assert.equal(response.status, 201);
+  assert.equal(isOverpaid('-0.01'), true);
+  assert.equal(isOverpaid('0.00'), false);
+  assert.equal(isOverpaid('1.63'), false);
+  assert.equal(isOverpaid(null), false);
+  const page = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/payments/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /const overpaid = isOverpaid\(sale\.balance\);/);
+  assert.match(page, /\{overpaid && <span[^>]*>Overpaid<\/span>\}/);
+  assert.match(page, /<PaymentForm transactionNo=\{sale\.transactionNo\} salesDate=\{sale\.salesDate\} \/>/);
+});
+
+test('Payment form checks the Sales Date and delete/restore asks for confirmation', async () => {
+  const form = await readFile(new URL('../app/erp/modules/sales/payment-form.tsx', import.meta.url), 'utf8');
+  assert.match(form, /min=\{salesDate \?\? undefined\}/);
+  assert.match(form, /if \(isPaymentBeforeSale\(String\(values\.get\('paymentDate'\) \?\? ''\), salesDate\)\) \{\s*setError\(PAYMENT_BEFORE_SALE_MESSAGE\);/);
+  assert.ok(form.indexOf('PAYMENT_BEFORE_SALE_MESSAGE);') < form.indexOf('await fetch('));
+  const action = await readFile(new URL('../app/erp/modules/sales/payment-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /const verb = isDeleted \? 'restore' : 'delete';/);
+  assert.match(action, /if \(saving \|\| !window\.confirm\(`Are you sure you want to \$\{verb\} this Payment\?`\)\) return;/);
+  assert.ok(action.indexOf('window.confirm') < action.indexOf('await fetch('));
 });
