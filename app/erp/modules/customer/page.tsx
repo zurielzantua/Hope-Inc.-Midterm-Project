@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { customerListDependencies } from '@/lib/customer-list-server';
 import { loadCustomerList } from '@/lib/customer-list';
 import { ErpShell } from '../../erp-shell';
+import { StatusTabs } from '../../status-tabs';
 import { CustomerStatusAction } from './customer-status-action';
 
 export const dynamic = 'force-dynamic';
@@ -85,19 +86,7 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
                 />
               </div>
               {isManager ? (
-                <div>
-                  <label htmlFor="customer-status" className="mb-1 block text-sm font-medium text-ink">Status</label>
-                  <select
-                    id="customer-status"
-                    name="status"
-                    defaultValue={result.filters.status}
-                    className="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="all">All</option>
-                  </select>
-                </div>
+                <input type="hidden" name="status" value={result.filters.status} />
               ) : (
                 <p className="pb-3 text-sm text-muted">Only active customers are shown.</p>
               )}
@@ -110,6 +99,16 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
                 </Link>
               </div>
             </form>
+
+            {isManager && result.counts && (
+              <StatusTabs
+                basePath="/erp/modules/customer"
+                label="Customer status"
+                current={result.filters.status}
+                counts={result.counts}
+                search={result.filters.search}
+              />
+            )}
 
             {result.customers.length === 0 ? (
               <p className="mt-5 rounded-md border border-line bg-surface px-4 py-5 text-sm text-muted">
