@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S4-UIX-01 · HOPE ERP Sales Wireframes</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #163341;
+      --teal: #0b6e75;
+      --bronze: #c28c58;
+      --cloud: #f4f7f8;
+      --surface: #fff;
+      --ink: #1a2b35;
+      --muted: #60757f;
+      --line: #dae4e6;
+      --error: #b43f49;
+      font-family: Aptos, "Segoe UI", "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cloud); color: var(--ink); font-size: 14px; line-height: 1.5; }
+    button, input, select { font: inherit; }
+    a { color: var(--teal); }
+    .top { padding: 22px clamp(16px, 4vw, 56px); background: var(--navy); color: white; }
+    .top h1 { margin: 3px 0; font-size: clamp(22px, 3vw, 30px); }
+    .eyebrow { margin: 0; color: #8dd0cf; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .subhead { margin: 6px 0 0; color: #d6e1e4; }
+    main { width: min(1440px, 100%); margin: auto; padding: 22px clamp(12px, 3vw, 36px) 56px; }
+    .notice { margin: 0 0 20px; padding: 12px 15px; border: 1px solid #d9c4a8; border-radius: 8px; background: #fffaf4; color: #57432e; }
+    .screen { margin: 22px 0 32px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px #1633410d; }
+    .screen-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); background: #f9fbfb; }
+    .screen-head h2 { margin: 0; color: var(--navy); font-size: 17px; }
+    .screen-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .role { align-self: center; padding: 4px 9px; border-radius: 99px; background: #e7f2f2; color: var(--teal); font-size: 11px; font-weight: 700; }
+    .app { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 390px; }
+    .sidebar { padding: 18px 12px; background: var(--navy); color: white; }
+    .brand { padding: 0 10px 17px; border-bottom: 1px solid #ffffff24; font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+    .brand span { display: block; margin-top: 4px; color: #c3d3d8; font-size: 10px; font-weight: 400; }
+    .nav { margin: 17px 0 0; padding: 0; list-style: none; }
+    .nav li { margin: 4px 0; padding: 8px 10px; border-radius: 6px; color: #d6e1e4; font-size: 13px; }
+    .nav .active { background: #ffffff19; color: white; font-weight: 700; }
+    .content { min-width: 0; padding: clamp(16px, 2.4vw, 28px); }
+    .title-row { display: flex; align-items: end; justify-content: space-between; gap: 14px; }
+    .section-label { margin: 0; color: var(--teal); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h3 { margin: 2px 0 0; color: var(--navy); font-size: 25px; }
+    .muted { color: var(--muted); }
+    .button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; padding: 8px 13px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--navy); font-weight: 700; text-decoration: none; }
+    .button.primary { border-color: var(--teal); background: var(--teal); color: white; }
+    .button.danger { border-color: #efd1d4; color: var(--error); }
+    .button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #c28c5880; outline-offset: 2px; }
+    .search { display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; align-items: end; gap: 10px; margin: 18px 0 12px; padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--cloud); }
+    label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; }
+    input, select { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); }
+    .tabs { display: flex; gap: 4px; margin: 14px 0 0; border-bottom: 1px solid var(--line); }
+    .tabs span { padding: 8px 12px; color: var(--muted); }
+    .tabs .selected { border-bottom: 2px solid var(--teal); color: var(--teal); font-weight: 700; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+    table { width: 100%; min-width: 730px; border-collapse: collapse; text-align: left; font-size: 12px; }
+    th, td { padding: 10px 11px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { background: var(--cloud); color: var(--muted); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+    tr:last-child td, tr:last-child th[scope="row"] { border-bottom: 0; }
+    .inactive { background: #f4f7f8; color: #71818a; }
+    .status { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #e8f4ee; color: #237856; font-size: 10px; font-weight: 700; }
+    .status.off { background: #edf0f1; color: #64747c; }
+    .action-link { font-weight: 700; white-space: nowrap; }
+    .annotation { margin: 13px 0 0; padding: 10px 12px; border-left: 3px solid var(--bronze); background: #fffaf4; color: #57432e; font-size: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+    .field-note { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .generated { display: flex; min-height: 38px; align-items: center; padding: 8px 10px; border: 1px dashed #9bb2b9; border-radius: 6px; background: var(--cloud); color: var(--muted); }
+    .generated strong { margin-left: 5px; color: var(--navy); }
+    .form-actions { display: flex; justify-content: end; gap: 9px; margin-top: 23px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .sale-context { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0; padding: 12px; border-radius: 8px; background: var(--cloud); }
+    .sale-context span { color: var(--muted); font-size: 12px; }
+    .sale-context strong { color: var(--navy); }
+    .rights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 14px 0 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 8px; background: #fbfcfc; }
+    .rights p { margin: 0; font-size: 12px; }
+    .rights code { color: var(--teal); font-size: 11px; }
+    .small { font-size: 11px; }
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { padding: 10px 12px; }
+      .brand { padding-bottom: 8px; }
+      .nav { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; }
+      .nav li { flex: 0 0 auto; }
+      .search { grid-template-columns: 1fr; }
+      .title-row { align-items: start; flex-direction: column; }
+      .form-grid, .rights { grid-template-columns: 1fr; }
+      .content { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <p class="eyebrow">S4-UIX-01 · Issue #101</p>
+    <h1>Sales entry and line-item wireframes</h1>
+    <p class="subhead">Low-fidelity, editable HTML reference using HOPE’s current colors, typography, spacing and form patterns.</p>
+  </header>
+  <main>
+    <p class="notice"><strong>Flow:</strong> create a Sale header first; the system assigns the Transaction No. on save. Open its Sale Detail from the list, then add product lines priced as of the Sales Date.</p>
+
+    <section class="screen" aria-labelledby="admin-list-title">
+      <header class="screen-head"><div><h2 id="admin-list-title">01 · Sales list</h2><p>All rows, status controls and administrative audit fields</p></div><span class="role">Admin / Superadmin</span></header>
+      <div class="app">
+        <aside class="sidebar" aria-label="Application navigation"><div class="brand">HOPE, INC. / ERP SYSTEM<span>ERP · SALES</span></div><ul class="nav"><li>Dashboard</li><li>Customers</li><li>Products</li><li>Human Resources</li><li class="active">Sales</li><li>Reports</li></ul></aside>
+        <div class="content">
+          <div class="title-row"><div><p class="section-label">Sales Management</p><h3>Sales</h3><p class="muted">Search transactions and review totals from active sale lines.</p></div><button class="button primary">+ New Sale <span class="small">· add_sale</span></button></div>
+          <form class="search"><div><label for="admin-search">Search Sales</label><input id="admin-search" placeholder="Transaction, Customer No. or Employee No."></div><div><label for="status">Record Status</label><select id="status"><option>All</option><option>Active</option><option>Inactive</option></select></div><button class="button">Search</button></form>
+          <div class="table-wrap"><table><caption class="small" style="position:absolute;left:-9999px">Admin Sales list</caption><thead><tr><th>Transaction No.</th><th>Sales Date</th><th>Customer</th><th>Salesperson</th><th>Total</th><th>Sale Detail</th><th>Status</th><th>Stamp</th><th>Action</th></tr></thead><tbody>
+            <tr><th scope="row">TR000084</th><td>2026-11-28</td><td>C0001 · Hope Market</td><td>00005 · Jose Reyes</td><td>1,250.00</td><td><a class="action-link" href="#sale-detail-screen">View Details</a></td><td><span class="status">Active</span></td><td>EDITED · Gabriel · 10:42 AM</td><td><button class="button danger">Delete</button></td></tr>
+            <tr class="inactive"><th scope="row">TR000071</th><td>2026-11-19</td><td>C0007 · North Store</td><td>00008 · Ana Cruz</td><td>0.00</td><td><a class="action-link" href="#sale-detail-screen">View Details</a></td><td><span class="status off">Inactive</span></td><td>DELETED · Admin · Nov 24</td><td><button class="button">Restore</button></td></tr>
+          </tbody></table></div>
+          <p class="annotation"><strong>Admin visibility:</strong> Active / Inactive / All filter, Status, Stamp and Restore are manager-only. Delete appears only with <code>delete_sale</code>; restore is Admin/Superadmin only. Detail link requires <code>view_sale_detail</code> (or an eligible detail action).</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" aria-labelledby="user-list-title">
+      <header class="screen-head"><div><h2 id="user-list-title">02 · Sales list</h2><p>Active records only; no Status or Stamp columns</p></div><span class="role">User</span></header>
+      <div class="app">
+        <aside class="sidebar" aria-label="Application navigation"><div class="brand">HOPE, INC. / ERP SYSTEM<span>ERP · SALES</span></div><ul class="nav"><li>Dashboard</li><li>Customers</li><li>Products</li><li class="active">Sales</li></ul></aside>
+        <div class="content">
+          <div class="title-row"><div><p class="section-label">Sales Management</p><h3>Sales</h3><p class="muted">Only active Sales are visible.</p></div><button class="button primary">+ New Sale</button></div>
+          <form class="search"><div><label for="user-search">Search Sales</label><input id="user-search" placeholder="Transaction, Customer No. or Employee No."></div><button class="button">Search</button></form>
+          <div class="table-wrap"><table><caption class="small" style="position:absolute;left:-9999px">User Sales list</caption><thead><tr><th>Transaction No.</th><th>Sales Date</th><th>Customer</th><th>Salesperson</th><th>Total</th><th>Sale Detail</th></tr></thead><tbody>
+            <tr><th scope="row">TR000084</th><td>2026-11-28</td><td>C0001 · Hope Market</td><td>00005 · Jose Reyes</td><td>1,250.00</td><td><a class="action-link" href="#sale-detail-screen">View Details</a></td></tr>
+          </tbody></table></div>
+          <p class="annotation"><strong>User visibility:</strong> active Sales only. No inactive-row controls or Status/Stamp data. “New Sale” needs <code>add_sale</code>; “View Details” needs <code>view_sale_detail</code>; line actions are checked independently.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" aria-labelledby="new-sale-title">
+      <header class="screen-head"><div><h2 id="new-sale-title">03 · New Sale header</h2><p>Required foreign-key selections; system-managed identity and audit fields</p></div><span class="role">Admin / User · add_sale</span></header>
+      <div class="content" style="max-width:920px;margin:auto">
+        <p class="section-label">Sales / New Sale</p><h3>New Sale</h3><p class="muted">Select an active Customer and eligible Employee. The server revalidates both before saving.</p>
+        <div class="form-grid">
+          <div><label>Transaction No.</label><div class="generated">Assigned automatically <strong>on save</strong></div><p class="field-note">Read-only; generated by the system.</p></div>
+          <div><label for="sale-date">Sales Date <span aria-hidden="true">*</span></label><input id="sale-date" type="date"><p class="field-note">This date determines the unit price for each detail line.</p></div>
+          <div><label for="customer">Customer <span aria-hidden="true">*</span></label><select id="customer"><option>Select an active Customer</option><option>C0001 · Hope Market</option></select><p class="field-note">Inactive Customers are not selectable.</p></div>
+          <div><label for="employee">Salesperson (Employee) <span aria-hidden="true">*</span></label><select id="employee"><option>Select an eligible Employee</option><option>00005 · Jose Reyes</option></select><p class="field-note">Only active, eligible Employees are selectable.</p></div>
+        </div>
+        <p class="annotation"><strong>System fields:</strong> Status and Stamp are created by the server. They are not editable form inputs. If required choices are unavailable, explain why and keep Create Sale disabled.</p>
+        <div class="form-actions"><button class="button">Cancel</button><button class="button primary">Create Sale</button></div>
+      </div>
+    </section>
+
+    <section class="screen" id="sale-detail-screen" aria-labelledby="details-title">
+      <header class="screen-head"><div><h2 id="details-title">04 · Sale Detail lines</h2><p>Separate detail records; each unit price is derived from the Sale Date</p></div><span class="role">Role and right dependent</span></header>
+      <div class="content">
+        <div class="title-row"><div><p class="section-label">Sales / TR000084</p><h3>Sale Details</h3></div><button class="button primary">+ Add Line <span class="small">· add_sale_detail</span></button></div>
+        <div class="sale-context"><span>Transaction No. <strong>TR000084</strong></span><span>Sales Date <strong>2026-11-28</strong></span><span>Customer <strong>C0001 · Hope Market</strong></span><span>Salesperson <strong>00005 · Jose Reyes</strong></span><span>Total <strong>1,250.00</strong></span></div>
+        <div class="table-wrap"><table><caption class="small" style="position:absolute;left:-9999px">Sale Detail line items</caption><thead><tr><th>Product</th><th>Quantity</th><th>Unit Price</th><th>Line Total</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          <tr><th scope="row">PR0003 · Office Paper</th><td>50</td><td>25.00 <span class="small muted">· effective 2026-10-01</span></td><td>1,250.00</td><td><span class="status">Active</span></td><td><a class="action-link" href="#edit-line">Edit</a> · <button class="button danger">Delete</button></td></tr>
+          <tr><td><select aria-label="Product"><option>Select an active priced Product</option><option>PR0003 · Office Paper</option></select><p class="field-note">Price lookup uses the Sales Date above.</p></td><td><input aria-label="Quantity" type="number" min="1" value="1"></td><td><span class="generated">Auto-filled · read-only</span></td><td>—</td><td>New</td><td><button class="button primary">Add Line</button></td></tr>
+        </tbody></table></div>
+        <p class="annotation"><strong>Rights:</strong> <code>view_sale_detail</code> reads lines; <code>add_sale_detail</code> adds; <code>edit_sale_detail</code> edits; <code>delete_sale_detail</code> soft-deletes. Restore is manager-only. Server derives the historical price; the client cannot submit a unit price.</p>
+        <p class="annotation"><strong>Price unavailable:</strong> if no active Price History row is effective on or before Sales Date, show a blocking explanation and do not save the line. Never substitute a future price.</p>
+      </div>
+    </section>
+
+    <section class="screen" id="edit-line" aria-labelledby="rights-title">
+      <header class="screen-head"><div><h2 id="rights-title">Interaction and permission annotations</h2><p>Per-action checks; hiding a control does not replace server authorization</p></div></header>
+      <div class="content"><div class="rights">
+        <p><code>add_sale</code> · show New Sale and Create Sale.</p>
+        <p><code>view_sale_detail</code> · show View Details and read lines.</p>
+        <p><code>add_sale_detail</code> · show Add Line for an active Sale.</p>
+        <p><code>edit_sale_detail</code> · show Edit for active lines.</p>
+        <p><code>delete_sale_detail</code> · show Delete for active lines.</p>
+        <p><code>delete_sale</code> · show Delete for active Sales.</p>
+        <p>Admin/Superadmin · view inactive rows and restore; status and stamp visible.</p>
+        <p>User · active rows only; no status or stamp fields.</p>
+      </div><p class="field-note">Confirmation precedes soft deletion. Validation and permission errors remain near the affected form or row; preserve entered values when safe to retry.</p></div>
+    </section>
+  </main>
+</body>
+</html>
