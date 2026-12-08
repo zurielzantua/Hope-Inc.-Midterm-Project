@@ -72,10 +72,11 @@ export function visibleRoleCodes(actorRole: ManagerRole): ManagedRole[] {
   return actorRole === 'admin' ? ['user', 'admin'] : ['user', 'admin', 'superadmin'];
 }
 
+/** Status shown in User Management. Guide Fig. 35 calls an approved, unblocked account "Active". */
 export function accountStatusLabel(account: { is_deleted: boolean; is_blocked: boolean; account_state: string }) {
   if (account.is_deleted) return 'Deleted';
   if (account.is_blocked) return 'Blocked';
-  return account.account_state === 'pending' ? 'Pending' : 'Approved';
+  return account.account_state === 'pending' ? 'Pending' : 'Active';
 }
 
 export async function handleListManagedUsers(deps: Dependencies) {

@@ -51,7 +51,15 @@ test('account status gives Blocked precedence over Pending and recognizes delete
   assert.equal(accountStatusLabel({ is_deleted: true, is_blocked: true, account_state: 'pending' }), 'Deleted');
   assert.equal(accountStatusLabel({ is_deleted: false, is_blocked: true, account_state: 'pending' }), 'Blocked');
   assert.equal(accountStatusLabel({ is_deleted: false, is_blocked: false, account_state: 'pending' }), 'Pending');
-  assert.equal(accountStatusLabel({ is_deleted: false, is_blocked: false, account_state: 'approved' }), 'Approved');
+  assert.equal(accountStatusLabel({ is_deleted: false, is_blocked: false, account_state: 'approved' }), 'Active');
+});
+
+test('User Management screen labels approved accounts Active, as in guide Fig. 35', async () => {
+  const client = await readFile(new URL('../app/erp/users/user-management-client.tsx', import.meta.url), 'utf8');
+  assert.match(client, /import \{ accountStatusLabel \} from '@\/lib\/auth\/user-management'/);
+  assert.match(client, /\{statusText\(user\)\}/);
+  assert.match(client, /<option value="approved">Active<\/option>/);
+  assert.doesNotMatch(client, />Approved</);
 });
 
 test('only Admin and Superadmin can list managed users', async () => {
