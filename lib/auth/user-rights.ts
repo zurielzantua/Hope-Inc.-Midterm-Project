@@ -187,6 +187,11 @@ export function getModuleSelection(rightIds: readonly number[], selectedIds: rea
   };
 }
 
+/** Escape closes the Rights dialog, except while a save is in flight. */
+export function closesRightsDialog(key: string, saving: boolean) {
+  return key === 'Escape' && !saving;
+}
+
 async function getManager(deps: RightsDependencies) {
   let actor: RightsActor | null;
   try { actor = await deps.getActor(); }

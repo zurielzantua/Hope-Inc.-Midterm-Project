@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   groupRights,
+  closesRightsDialog,
   initialAccessSelection,
   setModuleAll,
   setModuleEnabled,
@@ -46,6 +47,25 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
   const modules = useMemo(() => groupRights(rights), [rights]);
   const selected = useMemo(() => new Set(selection.rightIds), [selection.rightIds]);
   const enabledModules = useMemo(() => new Set(selection.moduleIds), [selection.moduleIds]);
+  const dialogRef = useRef<HTMLElement>(null);
+  const savingRef = useRef(saving);
+  const onCloseRef = useRef(onClose);
+  savingRef.current = saving;
+  onCloseRef.current = onClose;
+
+  // Escape closes the dialog wherever focus is (it used to work only after
+  // focus had moved inside it). Focus moves into the dialog when it opens.
+  useEffect(() => {
+    dialogRef.current?.focus();
+    function onKeyDown(event: KeyboardEvent) {
+      if (closesRightsDialog(event.key, savingRef.current)) {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -123,8 +143,8 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
         aria-modal="true"
         aria-labelledby="rights-dialog-title"
         aria-busy={loading || saving}
+        ref={dialogRef}
         tabIndex={-1}
-        onKeyDown={(event) => { if (event.key === 'Escape' && !saving) onClose(); }}
         className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
       >
         <header className="bg-navy px-5 py-4 text-white sm:px-7">

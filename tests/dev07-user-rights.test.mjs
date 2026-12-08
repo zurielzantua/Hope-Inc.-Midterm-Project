@@ -16,7 +16,7 @@ const output = ts.transpileModule(source, {
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(output).toString('base64')}`;
 const {
   handleReadUserRights, handleSaveUserRights, groupRights, getModuleSelection, setRightsSelection,
-  initialAccessSelection, setModuleEnabled, setModuleAll, setRightSelected,
+  initialAccessSelection, closesRightsDialog, setModuleEnabled, setModuleAll, setRightSelected,
 } = await import(moduleUrl);
 
 const targetId = '11111111-1111-4111-8111-111111111111';
@@ -250,3 +250,15 @@ test('Save rights closes the dialog, shows the success message and reloads the l
   assert.match(onSaved, /setNotice\(`Rights saved for/);
   assert.match(onSaved, /loadUsers\(false\)/);
 });
+
+test('Escape closes the Rights dialog from anywhere unless a save is running', async () => {
+  assert.equal(closesRightsDialog('Escape', false), true);
+  assert.equal(closesRightsDialog('Escape', true), false);
+  assert.equal(closesRightsDialog('Enter', false), false);
+  const dialog = await readFile(new URL('../app/erp/users/rights-dialog.tsx', import.meta.url), 'utf8');
+  assert.match(dialog, /document\.addEventListener\('keydown', onKeyDown\)/);
+  assert.match(dialog, /document\.removeEventListener\('keydown', onKeyDown\)/);
+  assert.match(dialog, /closesRightsDialog\(event\.key, savingRef\.current\)/);
+  assert.match(dialog, /dialogRef\.current\?\.focus\(\)/);
+});
+
