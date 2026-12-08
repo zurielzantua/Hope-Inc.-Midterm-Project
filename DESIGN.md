@@ -56,6 +56,7 @@ Print switches these tokens back to black on white (`@media print` in `globals.c
 
 ## 3. Typography
 
+- **Interface scale:** the root font size is 112.5% (18px), and every size is in rem, so text, spacing, controls and the sidebar grow together. Sizes below are at a 16px root.
 - **Headings:** Georgia serif (`h1`–`h3`, `font-display`), as on the landing page. Page title 24px, section 16–18px.
 - **Body and data:** IBM Plex Sans via `next/font/google` in `app/layout.tsx`; body 14px, table 13–14px, metadata 12px.
 - **Eyebrow labels:** monospace, uppercase, 0.14em tracking, bronze (sidebar groups and small section labels).

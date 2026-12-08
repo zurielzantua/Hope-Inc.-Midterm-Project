@@ -33,10 +33,9 @@ function Unavailable() {
 function CodeName({ code, name }: { code: string | null; name: string | null }) {
   if (!code && !name) return <>—</>;
   return (
-    <span className="whitespace-nowrap">
-      {code && <span className="tabular-nums text-muted">{code}</span>}
-      {code && name && <span aria-hidden="true" className="text-muted"> · </span>}
-      {name && <span className="text-ink">{name}</span>}
+    <span className="block min-w-[6rem]">
+      {name && <span className="block text-ink">{name}</span>}
+      {code && <span className="block text-meta tabular-nums text-muted">{code}</span>}
     </span>
   );
 }
@@ -117,7 +116,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               />
             )
           ) : (
-            <Table label="Sales transactions" caption="Sales transactions and calculated totals" minWidth={isManager ? '66rem' : '52rem'}>
+            <Table label="Sales transactions" caption="Sales transactions and calculated totals" minWidth={isManager ? '58rem' : '48rem'}>
               <THead>
                 <tr>
                   <Th>Transaction No.</Th>
@@ -146,7 +145,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                           : formatSalesAmount(sale.totalAmount)}
                       </Td>
                       {isManager && <Td><StatusBadge status={inactive ? 'Inactive' : 'Active'} /></Td>}
-                      {isManager && <Td muted className="min-w-[10rem] [overflow-wrap:anywhere]">{sale.stamp || '—'}</Td>}
+                      {isManager && <Td muted className="min-w-[9rem] [overflow-wrap:anywhere]">{sale.stamp || '—'}</Td>}
                       {hasRowActions && <Td className="min-w-[9rem] whitespace-nowrap">
                         <div className="grid w-max grid-cols-[auto_auto] items-start gap-x-2">
                           {canOpenDetails && <LinkButton variant="link" href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}

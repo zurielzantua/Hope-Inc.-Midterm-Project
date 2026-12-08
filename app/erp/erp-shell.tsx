@@ -43,7 +43,7 @@ function pageContext(currentPath: string, modules: readonly ErpModule[]) {
 }
 
 function groupHeading(label: string) {
-  return <p className="px-3 pb-1 pt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-bronze">{label}</p>;
+  return <p className="px-3 pb-1 pt-5 font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-bronze">{label}</p>;
 }
 
 export async function ErpShell({ role, modules, currentPath, moduleLinksUnavailable = false, children }: ErpShellProps) {
@@ -64,7 +64,7 @@ export async function ErpShell({ role, modules, currentPath, moduleLinksUnavaila
             <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-control border border-teal/50 bg-teal/15 text-sm font-bold text-white shadow-[0_0_18px_rgb(11_110_117_/_0.28)]">H</span>
             <span className="leading-tight">
               <span className="block text-sm font-bold">Hope, Inc.</span>
-              <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-nav-muted">ERP System</span>
+              <span className="block font-mono text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-nav-muted">ERP System</span>
             </span>
           </Link>
           <DrawerCloseButton />

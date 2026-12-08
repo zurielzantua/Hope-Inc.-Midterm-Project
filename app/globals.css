@@ -58,8 +58,14 @@
   --duration-base: 180ms;
 }
 
+/*
+ * Interface scale: every size is in rem, so this one value enlarges text, spacing, controls and the
+ * sidebar together (112.5% = 18px root instead of the browser's 16px). Users' own browser text
+ * setting still multiplies it.
+ */
 html {
   -webkit-text-size-adjust: 100%;
+  font-size: 112.5%;
 }
 
 body {
@@ -68,7 +74,7 @@ body {
   background: rgb(var(--color-canvas));
   color: rgb(var(--color-text));
   font-family: var(--font-sans), "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -249,7 +255,7 @@ select option {
     padding: 8px 10px;
     border-radius: var(--radius-control);
     background-color: transparent;
-    font-size: 14px;
+    font-size: 0.875rem;
     cursor: pointer;
   }
 
@@ -328,6 +334,10 @@ select option {
 
   .app-backdrop {
     background: #fff !important;
+  }
+
+  html {
+    font-size: 100%;
   }
 
   html,

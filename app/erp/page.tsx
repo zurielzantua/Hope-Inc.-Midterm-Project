@@ -26,7 +26,7 @@ function StatCard({ stat }: { stat: DashboardStat }) {
   return (
     <div className="rounded-panel border border-line bg-surface p-4 shadow-panel">
       <p className="text-sm text-muted">{stat.label}</p>
-      <p className="mt-1 break-words text-xl font-semibold tabular-nums text-ink sm:text-title">
+      <p className="mt-1 text-lg font-semibold tabular-nums text-ink sm:text-title">
         {stat.value === null ? <span className="text-base font-medium text-muted">Unavailable</span> : statValue(stat)}
       </p>
       <p className="mt-1 text-xs text-muted">{stat.detail}</p>

@@ -18,7 +18,7 @@ export function PageHeader({ title, description, breadcrumbs = [], actions, chil
     <header className="space-y-3">
       <Breadcrumbs items={breadcrumbs} />
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 max-w-3xl">
+        <div className="min-w-0 max-w-3xl flex-[1_1_20rem]">
           <h1 className="text-title text-ink">{title}</h1>
           {description && <p className="mt-1 text-sm text-muted">{description}</p>}
         </div>

@@ -38,11 +38,11 @@ const config: Config = {
         display: ["Georgia", "Times New Roman", "serif"],
       },
       fontSize: {
-        meta: ["12px", { lineHeight: "16px" }],
-        table: ["13px", { lineHeight: "18px" }],
-        body: ["14px", { lineHeight: "20px" }],
-        section: ["16px", { lineHeight: "24px", fontWeight: "600" }],
-        title: ["24px", { lineHeight: "32px", fontWeight: "600" }],
+        meta: ["0.75rem", { lineHeight: "1rem" }],
+        table: ["0.8125rem", { lineHeight: "1.125rem" }],
+        body: ["0.875rem", { lineHeight: "1.25rem" }],
+        section: ["1rem", { lineHeight: "1.5rem", fontWeight: "600" }],
+        title: ["1.5rem", { lineHeight: "2rem", fontWeight: "600" }],
       },
       borderRadius: {
         control: "var(--radius-control)",
