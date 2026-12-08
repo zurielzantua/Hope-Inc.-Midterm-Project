@@ -263,3 +263,21 @@ test('UI explains that Payments are manager-only because the 36-right catalogue 
   const rights = await readFile(new URL('../lib/auth/user-rights.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(rights, /payment/i);
 });
+
+test('Sales list puts Payments inside the single trailing Actions column; Payments page shows $ amounts', async () => {
+  const salesPage = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
+  const headers = [...salesPage.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(headers.slice(-3), ['Status', 'Stamp', 'Actions']);
+  assert.doesNotMatch(salesPage, />Payments<\/th>|>Sale Detail<\/th>|>Edit<\/th>/);
+  assert.match(salesPage, /hasRowActions = canOpenDetails \|\| canManagePayments \|\| canEditSale/);
+  const actions = salesPage.slice(salesPage.indexOf('{hasRowActions && <td'));
+  assert.match(actions, /canManagePayments && <Link href=\{`\/erp\/modules\/sales\/\$\{encodeURIComponent\(sale\.transactionNo\)\}\/payments`\}/);
+  const page = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/payments/page.tsx', import.meta.url), 'utf8');
+  for (const field of ['sale.salesTotal', 'sale.paymentsTotal', 'sale.balance', 'payment.amount']) {
+    assert.match(page, new RegExp(`money\\(${field.replace('.', '\\.')}\\)`));
+  }
+  assert.match(page, /style: 'currency', currency: 'USD'/);
+  const action = await readFile(new URL('../app/erp/modules/sales/payment-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete/);
+});
