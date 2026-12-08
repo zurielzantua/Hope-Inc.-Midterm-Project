@@ -212,3 +212,10 @@ test('Delete controls follow delete_product while manager Restore stays availabl
   assert.match(serverList, /role === 'user' \|\| status === 'active'/);
   assert.match(serverList, /'product_active'/);
 });
+
+test('Product row action reads Delete with the prototype confirmation (guide Fig. 9, callout 6)', async () => {
+  const action = await readFile(new URL('../app/erp/modules/product/product-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete/);
+  assert.match(action, /window\.confirm\('Mark\ this\ product\ as\ inactive\?\ Related\ prices\ stay\ in\ history\.'\)/);
+});
