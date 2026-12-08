@@ -156,8 +156,8 @@ BEGIN
      WHERE prodcode = v_product_c;
 
     SELECT stamp INTO v_deleted_stamp FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c;
-    IF v_deleted_stamp IS NULL OR v_deleted_stamp NOT ILIKE 'DELETE %' THEN
-        RAISE EXCEPTION 'soft-deleted line fixture has no DELETE stamp: %', v_deleted_stamp;
+    IF v_deleted_stamp IS NULL OR v_deleted_stamp NOT ILIKE 'DELETED %' THEN
+        RAISE EXCEPTION 'soft-deleted line fixture has no DELETED stamp: %', v_deleted_stamp;
     END IF;
 
     IF NOT public.update_sale_and_reprice(
@@ -192,7 +192,7 @@ BEGIN
         RAISE EXCEPTION 'Sale total did not reflect its reprice: %', v_total;
     END IF;
     SELECT stamp INTO v_stamp FROM public.sales WHERE transno = v_sale;
-    IF v_stamp IS NULL OR v_stamp NOT ILIKE 'EDIT %' THEN
+    IF v_stamp IS NULL OR v_stamp NOT ILIKE 'EDITED %' THEN
         RAISE EXCEPTION 'Sale edit did not update its audit stamp: %', v_stamp;
     END IF;
 
@@ -220,8 +220,8 @@ BEGIN
     IF (SELECT unitprice FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c) IS DISTINCT FROM 12.00::numeric THEN
         RAISE EXCEPTION 'restored line was not re-snapshotted at its edited Sale date';
     END IF;
-    IF (SELECT stamp FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c) NOT ILIKE 'RESTORE %' THEN
-        RAISE EXCEPTION 'restored line did not get a RESTORE stamp';
+    IF (SELECT stamp FROM public.salesdetail WHERE transno = v_sale AND prodcode = v_product_c) NOT ILIKE 'RESTORED %' THEN
+        RAISE EXCEPTION 'restored line did not get a RESTORED stamp';
     END IF;
     SELECT total_amount::numeric INTO v_total FROM public.sales_totals WHERE transno = v_sale;
     IF v_total IS DISTINCT FROM 67.00::numeric THEN
