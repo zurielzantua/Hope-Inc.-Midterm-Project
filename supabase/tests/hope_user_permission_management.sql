@@ -66,6 +66,22 @@ CREATE TABLE public.audit_log (
 );
 GRANT SELECT ON public.audit_log TO authenticated;
 
+-- Mirror production ownership. Supabase migrations create these tables as
+-- postgres, and the migration below makes postgres the owner of the
+-- SECURITY DEFINER rights RPCs. When this test connects as another role
+-- (e.g. supabase_admin on the Supabase image), the fixture tables would
+-- otherwise belong to that role and the RPCs would fail with
+-- "permission denied for table app_user".
+DO $$ BEGIN CREATE ROLE postgres; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ALTER TABLE public.role OWNER TO postgres;
+ALTER TABLE public.module OWNER TO postgres;
+ALTER TABLE public.right_catalog OWNER TO postgres;
+ALTER TABLE public.app_user OWNER TO postgres;
+ALTER TABLE public.user_permission OWNER TO postgres;
+ALTER TABLE public.audit_log OWNER TO postgres;
+GRANT USAGE ON SCHEMA auth TO postgres;
+GRANT SELECT ON auth.users TO postgres;
+
 \ir ../migrations/20261104000002_hope_authenticated_audit_user.sql
 \ir ../migrations/20261104233314_hope_audit_stamp_auth_uuid.sql
 
