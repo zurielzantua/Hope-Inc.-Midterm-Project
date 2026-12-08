@@ -1,5 +1,7 @@
 import type { Config } from "tailwindcss";
 
+const token = (name: string) => `rgb(var(--color-${name}) / <alpha-value>)`;
+
 const config: Config = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
@@ -8,24 +10,53 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        navy: "rgb(var(--color-navy) / <alpha-value>)",
-        teal: "rgb(var(--color-teal) / <alpha-value>)",
-        bronze: "rgb(var(--color-bronze) / <alpha-value>)",
-        cloud: "rgb(var(--color-cloud) / <alpha-value>)",
-        surface: "rgb(var(--color-surface) / <alpha-value>)",
-        ink: "rgb(var(--color-ink) / <alpha-value>)",
-        muted: "rgb(var(--color-muted) / <alpha-value>)",
-        line: "rgb(var(--color-line) / <alpha-value>)",
-        success: "rgb(var(--color-success) / <alpha-value>)",
-        warning: "rgb(var(--color-warning) / <alpha-value>)",
-        error: "rgb(var(--color-error) / <alpha-value>)",
+        // Semantic tokens (DESIGN.md).
+        nav: { DEFAULT: token("nav"), active: token("nav-active"), muted: token("nav-text-muted"), focus: token("nav-focus") },
+        primary: { DEFAULT: token("primary"), hover: token("primary-hover"), tint: token("primary-tint") },
+        canvas: token("canvas"),
+        surface: token("surface"),
+        subtle: token("subtle"),
+        inactive: token("inactive"),
+        "line-strong": token("border-strong"),
+        success: { DEFAULT: token("success"), tint: token("success-tint") },
+        warning: { DEFAULT: token("warning"), tint: token("warning-tint") },
+        danger: { DEFAULT: token("danger"), hover: token("danger-hover"), tint: token("danger-tint") },
+        neutral: token("neutral"),
+        // Legacy names, aliased to the semantic tokens in globals.css.
+        navy: token("navy"),
+        teal: token("teal"),
+        bronze: token("bronze"),
+        cloud: token("cloud"),
+        ink: token("ink"),
+        muted: token("muted"),
+        line: token("line"),
+        error: token("error"),
       },
       fontFamily: {
-        sans: ["Aptos", "Segoe UI", "Helvetica Neue", "sans-serif"],
-        display: ["Georgia", "Times New Roman", "serif"],
+        sans: ["var(--font-sans)", "IBM Plex Sans", "Segoe UI", "system-ui", "sans-serif"],
+        // No serif display face in the app: headings use the same sans family.
+        display: ["var(--font-sans)", "IBM Plex Sans", "Segoe UI", "system-ui", "sans-serif"],
+      },
+      fontSize: {
+        meta: ["12px", { lineHeight: "16px" }],
+        table: ["13px", { lineHeight: "18px" }],
+        body: ["14px", { lineHeight: "20px" }],
+        section: ["16px", { lineHeight: "24px", fontWeight: "600" }],
+        title: ["24px", { lineHeight: "32px", fontWeight: "600" }],
+      },
+      borderRadius: {
+        control: "var(--radius-control)",
+        panel: "var(--radius-panel)",
       },
       boxShadow: {
-        soft: "0 16px 40px rgb(var(--color-navy) / 0.08)",
+        // One subtle elevation level. `soft` is the legacy name for the same value.
+        panel: "var(--shadow-1)",
+        soft: "var(--shadow-1)",
+        overlay: "0 8px 24px rgb(20 36 59 / 0.18)",
+      },
+      transitionDuration: {
+        fast: "120ms",
+        base: "180ms",
       },
     },
   },

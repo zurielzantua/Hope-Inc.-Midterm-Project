@@ -377,7 +377,7 @@ export default function HomePage() {
             Transform operations
           </div>
 
-          <h1 className="neon-heading font-display max-w-xl text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-[3.5rem]">
+          <h1 className="font-display max-w-xl text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-[3.5rem]">
             The smarter ERP for growing teams.
           </h1>
 
@@ -396,9 +396,9 @@ export default function HomePage() {
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {quickStats.map((stat) => (
-              <div key={stat.label} className="neon-panel relative overflow-hidden rounded-md border border-teal/30 bg-[#0d2630]/85 p-4">
+              <div key={stat.label} className="relative overflow-hidden rounded-md border border-teal/30 bg-[#0d2630]/85 p-4">
                 <span className="absolute right-3 top-3 h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_8px_rgba(35,120,86,0.8)]" aria-hidden="true" />
-                <div className="neon-value font-mono text-2xl font-bold text-white">{stat.value}</div>
+                <div className="font-mono text-2xl font-bold text-white">{stat.value}</div>
                 <div className="mt-1 font-mono text-[10px] uppercase tracking-wide text-white/55">{stat.label}</div>
               </div>
             ))}
@@ -521,7 +521,7 @@ export default function HomePage() {
 
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {modules.map((module) => (
-            <article key={module.name} className="neon-panel group relative overflow-hidden rounded-md border border-white/10 bg-[#0d2630]/90 p-5 transition-all hover:-translate-y-1 hover:border-teal/50 hover:shadow-[0_0_26px_rgba(11,110,117,0.2)]">
+            <article key={module.name} className="group relative overflow-hidden rounded-md border border-white/10 bg-[#0d2630]/90 p-5 transition-all hover:-translate-y-1 hover:border-teal/50 hover:shadow-[0_0_26px_rgba(11,110,117,0.2)]">
               <span className="absolute right-0 top-0 h-px w-16 bg-gradient-to-l from-bronze to-transparent" aria-hidden="true" />
               <div className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-teal/30 bg-teal/10 font-mono text-xs font-bold tracking-wide text-white">
                 {module.icon}
