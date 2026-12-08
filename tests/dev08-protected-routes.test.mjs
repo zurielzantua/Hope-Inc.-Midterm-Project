@@ -13,11 +13,13 @@ const navigation = uri(`
 `);
 const permissionServer = uri('export const loadCurrentErpModules = async () => globalThis.__dev08RouteAccess;');
 const shell = uri('export const ErpShell = () => null;');
+const link = uri('export default function Link(props) { return props.children ?? null; }');
 const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx;');
 
 async function importPage(path, shellImport) {
   const source = (await readFile(new URL(path, import.meta.url), 'utf8'))
     .replace("from 'next/navigation'", `from '${navigation}'`)
+    .replace("from 'next/link'", `from '${link}'`)
     .replace("from '@/lib/auth/erp-modules-server'", `from '${permissionServer}'`)
     .replace("from '@/lib/auth/erp-modules'", `from '${uri(compile(await readFile(new URL('../lib/auth/erp-modules.ts', import.meta.url), 'utf8')))}'`)
     .replace(`from '${shellImport}'`, `from '${shell}'`);
@@ -42,9 +44,15 @@ test('direct module URL is available only with an assigned right in that module'
   );
 });
 
-test('direct settings URL is denied to Admins and allowed to Superadmins', async () => {
-  globalThis.__dev08RouteAccess = { role: 'admin', modules: [], unavailable: false };
-  await assert.rejects(() => settingsPage.default(), /not-found/);
+test('direct settings URL shows Admins a Superadmin-only page and allows Superadmins', async () => {
+  for (const role of ['admin', 'user']) {
+    globalThis.__dev08RouteAccess = { role, modules: [], unavailable: false };
+    const denied = await settingsPage.default();
+    assert.equal(denied.props.currentPath, '/erp/settings');
+    const text = JSON.stringify(denied);
+    assert.match(text, /Superadmin only/);
+    assert.doesNotMatch(text, /\/erp\/settings\/audit-log|Open Audit Log/, `${role} gets no settings content`);
+  }
 
   globalThis.__dev08RouteAccess = { role: 'superadmin', modules: [], unavailable: false };
   const page = await settingsPage.default();
