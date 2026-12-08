@@ -61,10 +61,10 @@ test('unverified direct-route requests redirect before rendering protected pages
 });
 
 // The ERP not-found page renders for every notFound() under /erp.
-const link = uri("export default function Link(props) { return { type: 'a', props }; }");
+const notFoundLink = uri("export default function Link(props) { return { type: 'a', props }; }");
 async function importNotFound() {
   const source = (await readFile(new URL('../app/erp/not-found.tsx', import.meta.url), 'utf8'))
-    .replace("from 'next/link'", `from '${link}'`)
+    .replace("from 'next/link'", `from '${notFoundLink}'`)
     .replace("from '@/lib/auth/erp-modules-server'", `from '${permissionServer}'`)
     .replace("from './erp-shell'", `from '${shell}'`);
   return import(uri(compile(source).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
