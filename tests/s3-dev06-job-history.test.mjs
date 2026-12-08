@@ -320,7 +320,7 @@ test('Page renders timeline salary and actions behind the corresponding rights',
   const page = await readFile(new URL('../app/erp/modules/human-resources/employees/[empNo]/history/page.tsx', import.meta.url), 'utf8');
   const form = await readFile(new URL('../app/erp/modules/human-resources/employee-history-form.tsx', import.meta.url), 'utf8');
   assert.match(page, /loadJobHistoryPage/);
-  assert.match(page, /record\.salary \?\? '—'/);
+  assert.match(page, /formatSalary\(record\.salary\)/);
   assert.match(page, /canEdit &&/);
   assert.match(page, /canDelete/);
   assert.match(form, /\(!isEdit \|\| canViewHistory\)/);

@@ -2,7 +2,15 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { jobHistoryDependencies } from '@/lib/job-history-server';
 import { loadJobHistoryPage } from '@/lib/job-history';
+import {
+  filterJobHistoryByStatus,
+  formatSalary,
+  jobHistoryStatusCounts,
+  parseJobHistoryStatus,
+  sortJobHistoryNewestFirst,
+} from '@/lib/job-history-view';
 import { ErpShell } from '../../../../../erp-shell';
+import { RecordStatusTabs } from '../../../../../record-status-tabs';
 import { HrSectionNavigation } from '../../../hr-section-navigation';
 import { EmployeeHistoryStatusAction } from '../../../employee-history-status-action';
 
@@ -24,8 +32,14 @@ export default async function EmployeeHistoryPage({ params, searchParams }: JobH
   if (result.kind === 'forbidden' || result.kind === 'not_found') notFound();
   if (result.kind === 'unavailable') return <Unavailable />;
 
-  const { access, employee, records, currentPosition, jobs, departments } = result.data;
+  const { access, employee, records: loadedRecords, currentPosition } = result.data;
   const isManager = access.role === 'admin' || access.role === 'superadmin';
+  // Prototype Job History: newest first; managers get Active / Inactive / All tabs with counts.
+  // Users only ever receive active rows from the server.
+  const status = isManager ? parseJobHistoryStatus(query.status) : 'active';
+  const counts = jobHistoryStatusCounts(loadedRecords);
+  const records = filterJobHistoryByStatus(sortJobHistoryNewestFirst(loadedRecords), isManager ? status : 'all');
+  const historyPath = `/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history`;
   const canAdd = access.rights.includes('add_job_history') && employee.recordStatus !== 'inactive';
   const employeeActive = employee.recordStatus !== 'inactive';
   const canEdit = access.rights.includes('edit_job_history') && employeeActive;
@@ -66,19 +80,23 @@ export default async function EmployeeHistoryPage({ params, searchParams }: JobH
           {currentPosition && <p className="mt-1 text-sm text-muted">Effective {currentPosition.effectiveDate}</p>}
         </section>
 
+        {isManager && (
+          <RecordStatusTabs basePath={historyPath} current={status} counts={counts} search="" label="Job History status" />
+        )}
+
         {records.length === 0 ? (
           <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No Job History entries are available.</p>
         ) : (
           <div className="mt-5 overflow-x-auto rounded-md border border-line">
             <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
-              <caption className="sr-only">Job History in effective-date order</caption>
+              <caption className="sr-only">Job History, newest effective date first</caption>
               <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                 <tr>
                   <th scope="col" className="px-4 py-3">Effective Date</th>
                   <th scope="col" className="px-4 py-3">Job</th>
                   <th scope="col" className="px-4 py-3">Department</th>
                   <th scope="col" className="px-4 py-3">Salary</th>
-                  {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
+                  {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                   {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
                   {showActions && <th scope="col" className="px-4 py-3">Actions</th>}
                 </tr>
@@ -92,7 +110,7 @@ export default async function EmployeeHistoryPage({ params, searchParams }: JobH
                     </th>
                     <td className="px-4 py-3">{record.jobCode}{record.jobDescription ? ` · ${record.jobDescription}` : ''}</td>
                     <td className="px-4 py-3">{record.departmentCode ?? '—'}{record.departmentName ? ` · ${record.departmentName}` : ''}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{record.salary ?? '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatSalary(record.salary)}</td>
                     {isManager && <td className="whitespace-nowrap px-4 py-3">{record.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                     {isManager && <td className="px-4 py-3">{record.stamp || '—'}</td>}
                     {showActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
