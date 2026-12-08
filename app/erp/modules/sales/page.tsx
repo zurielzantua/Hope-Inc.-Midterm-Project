@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Plus } from '@phosphor-icons/react/dist/ssr';
-import { EmptyState, LinkButton, Notice, PageHeader, RowActions, RowHeader, StatusBadge, Table, Td, Th, THead, Toolbar, formatDate, rowClass } from '@/app/ui';
+import { EmptyState, LinkButton, Notice, PageHeader, RowHeader, StatusBadge, Table, Td, Th, THead, Toolbar, formatDate, rowClass } from '@/app/ui';
 import { ErpShell } from '../../erp-shell';
 import { ListSearch } from '../../list-search';
 import { RecordStatusTabs } from '../../record-status-tabs';
@@ -117,7 +117,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               />
             )
           ) : (
-            <Table label="Sales transactions" caption="Sales transactions and calculated totals" minWidth={isManager ? '72rem' : '52rem'}>
+            <Table label="Sales transactions" caption="Sales transactions and calculated totals" minWidth={isManager ? '66rem' : '52rem'}>
               <THead>
                 <tr>
                   <Th>Transaction No.</Th>
@@ -146,9 +146,9 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                           : formatSalesAmount(sale.totalAmount)}
                       </Td>
                       {isManager && <Td><StatusBadge status={inactive ? 'Inactive' : 'Active'} /></Td>}
-                      {isManager && <Td muted className="min-w-[11rem]">{sale.stamp || '—'}</Td>}
-                      {hasRowActions && <Td className="whitespace-nowrap">
-                        <RowActions>
+                      {isManager && <Td muted className="min-w-[10rem] [overflow-wrap:anywhere]">{sale.stamp || '—'}</Td>}
+                      {hasRowActions && <Td className="min-w-[9rem] whitespace-nowrap">
+                        <div className="grid w-max grid-cols-[auto_auto] items-start gap-x-2">
                           {canOpenDetails && <LinkButton variant="link" href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
                             aria-label={`${canViewDetails ? 'Details' : 'Add Details'} for sale ${sale.transactionNo}`}>
                             {canViewDetails ? 'Details' : 'Add Details'}
@@ -163,7 +163,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                           </LinkButton>}
                           {canChangeSaleStatus && <SaleStatusAction transactionNo={sale.transactionNo} isDeleted={inactive}
                             canDelete={canDeleteSale} canRestore={isManager} />}
-                        </RowActions>
+                        </div>
                       </Td>}
                     </tr>
                   );
