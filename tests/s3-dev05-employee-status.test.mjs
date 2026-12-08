@@ -138,3 +138,9 @@ test('Employee page and status action expose only authorized transitions and pre
   assert.match(action, /isDeleted \? !canRestore : !canDelete/);
   assert.match(action, /separation date, and history is retained/);
 });
+
+test('Employee row action says Delete (guide Fig. 9 callout 6, prototype History/Edit/Delete), not Soft delete', async () => {
+  const action = await readFile(new URL('../app/erp/modules/human-resources/employee-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete'/);
+});
