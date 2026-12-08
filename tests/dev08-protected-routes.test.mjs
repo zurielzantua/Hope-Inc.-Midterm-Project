@@ -104,3 +104,10 @@ test('ERP not-found without a verified session still renders the friendly messag
   assert.match(text, /This page isn't available for your account/);
   assert.ok(links(page).includes('/erp'));
 });
+
+test('unknown /erp addresses use the friendly ERP not-found page', async () => {
+  const source = await readFile(new URL('../app/erp/[...rest]/page.tsx', import.meta.url), 'utf8');
+  assert.match(source, /from 'next\/navigation'/);
+  const catchAll = await import(uri(compile(source.replace("from 'next/navigation'", `from '${navigation}'`))));
+  assert.throws(() => catchAll.default(), /not-found/);
+});
