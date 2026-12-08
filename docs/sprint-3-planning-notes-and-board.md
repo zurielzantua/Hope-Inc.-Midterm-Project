@@ -78,9 +78,9 @@ Deliver the Human Resources module with Department and Job lookup CRUD, Employee
 
 - All Sprint 1–4 task branches are on GitHub. None of the Sprint 3 work is merged into `setup/initial-project-structure` yet, so merged Sprint 3 velocity is 0.
 - PRs opened earlier for these branches were closed unmerged and archived because they were opened before the work was ready for review. Each team member now opens new PRs for their own role's branches, and a teammate reviews each one. Order: DB migrations first (`s2/dba-04`, `s1/dba-03`, `s1/dba-06`, then the Sprint 3 and Sprint 4 DBA branches), then the Sprint 1–2 follow-ups, then the Developer stack `s3/dev-01` → … → `s3/dev-08` → `s4/dev-01` → `s4/dev-02` → `s4/dev-03` → `s4/dev-06` / `s4/dev-07`, then `s4/dev-04` → `s4/dev-05`, then `s4/dev-08`. UI/UX and Scrum Master documents can be merged at any time.
-- A full local rebuild of all Sprint 1–4 work on 2026-12-08 (Supabase CLI 3.0.0 on Docker) applied 43 migrations and the seed cleanly. Unit tests 517/517, the TypeScript check and the production build pass. All 35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass.
+- A full local rebuild of all Sprint 1–4 work on 2026-12-08 (Supabase CLI 3.0.0 on Docker) applied 43 migrations and the seed cleanly. Unit tests 517/517, the TypeScript check and the production build pass. All 34 SQL tests, 5/5 concurrency scripts and the backup/restore script pass.
 - Sprint 3 fixes made after review against the Student Guide: deleted HR rows can no longer be edited (S3-DEV-01/02/04/06/08), search filters as you type, delete buttons read "Delete", the employee list shows the columns from the guide, Job History is listed newest first, and a separation date before the hire date is rejected (S3-DBA-02).
-- Final end-to-end browser test: <result to be filled>
+- Final local follow-up: the authenticated Employees screen rendered at desktop and phone widths. Full release sign-off remains pending.
 
 ## Risks still open
 
