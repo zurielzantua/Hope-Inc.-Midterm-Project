@@ -105,13 +105,29 @@ export function salesDetailDependencies() {
         .select('transno,total_amount,unpriced_line_count').eq('transno', transactionNo).maybeSingle();
       if (totalError || !totalRow) throw totalError ?? new Error('Sales total is unavailable');
       const total = mapSaleTotal(totalRow);
+      const customerNo = nullableText(saleRow.custno);
+      const employeeNo = nullableText(saleRow.empno);
+      // Header subtitle (prototype "date · customer"): names come from role-appropriate tables only.
+      const [customerResult, employeeResult] = await Promise.all([
+        customerNo ? adminClient().from(userView ? 'customer_active' : 'customer').select('custname').eq('custno', customerNo).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        employeeNo ? adminClient().from(userView ? 'employee_active' : 'employee').select('firstname,lastname').eq('empno', employeeNo).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (customerResult.error) throw customerResult.error;
+      if (employeeResult.error) throw employeeResult.error;
+      const customerRow = customerResult.data ? record(customerResult.data) : null;
+      const employeeRow = employeeResult.data ? record(employeeResult.data) : null;
+      const employeeName = employeeRow
+        ? [nullableText(employeeRow.firstname), nullableText(employeeRow.lastname)].filter(Boolean).join(' ') || null
+        : null;
       const sale: SalesListRow = {
         transactionNo: text(saleRow.transno),
         salesDate: nullableText(saleRow.salesdate),
-        customerNo: nullableText(saleRow.custno),
-        customerName: null,
-        employeeNo: nullableText(saleRow.empno),
-        employeeName: null,
+        customerNo,
+        customerName: customerRow ? nullableText(customerRow.custname) : null,
+        employeeNo,
+        employeeName,
         totalAmount: total.totalAmount,
         unpricedLineCount: total.unpricedLineCount,
       };

@@ -13,6 +13,13 @@ type PaymentsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+const moneyFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+function money(value: string | null) {
+  if (value === null) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? moneyFormat.format(amount) : value;
+}
+
 function Unavailable() {
   return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">Payments are temporarily unavailable. Refresh or contact an administrator.</p></main>;
 }
@@ -42,9 +49,9 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
             <Link href={detailsPath} className="mt-2 inline-block text-sm font-medium text-teal underline">Sale Details</Link>
           </div>
           <dl className="grid min-w-64 gap-2 rounded-md bg-cloud p-4 text-sm sm:grid-cols-3">
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Sale Total</dt><dd className="mt-1 font-semibold text-navy">{sale.salesTotal ?? 'Unavailable'}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Payments</dt><dd className="mt-1 font-semibold text-navy">{sale.paymentsTotal ?? 'Unavailable'}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Balance</dt><dd className="mt-1 font-semibold text-navy">{sale.balance ?? 'Unavailable'}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Sale Total</dt><dd className="mt-1 font-semibold text-navy">{money(sale.salesTotal) ?? 'Unavailable'}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Payments</dt><dd className="mt-1 font-semibold text-navy">{money(sale.paymentsTotal) ?? 'Unavailable'}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Balance</dt><dd className="mt-1 font-semibold text-navy">{money(sale.balance) ?? 'Unavailable'}</dd></div>
           </dl>
         </header>
 
@@ -74,7 +81,7 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
                 {payments.map((payment) => <tr key={payment.receiptNo} className={`border-t border-line ${payment.recordStatus === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
                   <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{payment.receiptNo}</th>
                   <td className="whitespace-nowrap px-4 py-3">{payment.paymentDate || '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{payment.amount ?? '—'}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{money(payment.amount) ?? '—'}</td>
                   <td className="whitespace-nowrap px-4 py-3">{payment.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>
                   <td className="px-4 py-3">{payment.stamp || '—'}</td>
                   <td className="px-4 py-3">

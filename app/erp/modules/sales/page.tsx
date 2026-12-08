@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
+import { ListSearch } from '../../list-search';
 import { RecordStatusTabs } from '../../record-status-tabs';
 import { PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { loadSalesList } from '@/lib/sales';
+import { formatSalesAmount } from '@/lib/sales-format';
 import { salesDependencies } from '@/lib/sales-server';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +32,8 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const canOpenDetails = canViewDetails || canAddDetails;
   const canManagePayments = isManager;
   const canEditSale = rights.includes('edit_sale');
+  // Fig. 23: one trailing Actions column (Details / Payments / Edit) instead of a column per action.
+  const hasRowActions = canOpenDetails || canManagePayments || canEditSale;
   const notice = params.notice === 'created'
     ? 'Sale created. Its transaction number is shown in the list.'
     : params.notice === 'updated' ? 'Sale updated successfully.' : null;
@@ -67,19 +71,11 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               <RecordStatusTabs basePath="/erp/modules/sales" current={result.filters.status}
                 counts={result.counts} search={result.filters.search} label="Sales record status" />
             )}
-            <form action="/erp/modules/sales" method="get"
-              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-              <div>
-                <label htmlFor="sales-search" className="mb-1 block text-sm font-medium text-ink">Search Sales</label>
-                <input id="sales-search" name="q" type="search" maxLength={100}
-                  defaultValue={result.filters.search} placeholder="Transaction No., customer or salesperson (code or name)" className="form-input" />
-              </div>
-              {isManager && <input type="hidden" name="status" value={result.filters.status} />}
-              <div className="flex items-center gap-3">
-                <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">Search</button>
-                <Link href="/erp/modules/sales" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Clear</Link>
-              </div>
-            </form>
+            {/* Shared search-as-you-type box (guide Fig. 9, callout 2); ?status= is kept, filtering stays server-side. */}
+            <div className="mt-5 flex flex-wrap items-end gap-3 rounded-md border border-line bg-cloud p-4 print:hidden">
+              <ListSearch param="q" id="sales-search" label="Search"
+                placeholder="Search sales by transaction no., customer or employee…" defaultValue={result.filters.search} />
+            </div>
 
             {result.sales.length === 0 ? (
               <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">
@@ -87,20 +83,18 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               </p>
             ) : (
               <div className="mt-5 overflow-x-auto rounded-md border border-line">
-                <table className={`w-full ${canManagePayments ? 'min-w-[64rem]' : canOpenDetails ? 'min-w-[56rem]' : 'min-w-[48rem]'} border-collapse text-left text-sm`}>
+                <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
                   <caption className="sr-only">Sales transactions and calculated totals</caption>
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                     <tr>
                       <th scope="col" className="px-4 py-3">Transaction No.</th>
                       <th scope="col" className="px-4 py-3">Sales Date</th>
                       <th scope="col" className="px-4 py-3">Customer</th>
-                      <th scope="col" className="px-4 py-3">Salesperson</th>
+                      <th scope="col" className="px-4 py-3">Employee</th>
                       <th scope="col" className="px-4 py-3">Total</th>
-                      {canOpenDetails && <th scope="col" className="px-4 py-3">Sale Detail</th>}
-                      {canManagePayments && <th scope="col" className="px-4 py-3">Payments</th>}
-                      {canEditSale && <th scope="col" className="px-4 py-3">Edit</th>}
-                      {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
+                      {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
+                      {hasRowActions && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -111,25 +105,27 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         <td className="px-4 py-3">{sale.customerNo || '—'}{sale.customerName ? ` · ${sale.customerName}` : ''}</td>
                         <td className="px-4 py-3">{sale.employeeNo || '—'}{sale.employeeName ? ` · ${sale.employeeName}` : ''}</td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          {sale.totalAmount === null ? <span title="At least one active line has no eligible price">Price unavailable</span> : sale.totalAmount}
+                          {sale.totalAmount === null ? <span title="At least one active line has no eligible price">Price unavailable</span> : formatSalesAmount(sale.totalAmount)}
                         </td>
-                        {canOpenDetails && <td className="whitespace-nowrap px-4 py-3">
-                          <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
-                            className="font-medium text-teal underline">{canViewDetails ? 'View Details' : 'Add Details'}</Link>
-                        </td>}
-                        {canManagePayments && <td className="whitespace-nowrap px-4 py-3">
-                          <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
-                            className="font-medium text-teal underline">View Payments</Link>
-                        </td>}
-                        {canEditSale && <td className="whitespace-nowrap px-4 py-3">
-                          {sale.recordStatus !== 'inactive' && <Link
-                            href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
-                            className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                            Edit
-                          </Link>}
-                        </td>}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
+                        {hasRowActions && <td className="whitespace-nowrap px-4 py-3">
+                          <div className="flex flex-wrap gap-3">
+                            {canOpenDetails && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              {canViewDetails ? 'Details' : 'Add Details'}
+                            </Link>}
+                            {canManagePayments && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              Payments
+                            </Link>}
+                            {canEditSale && sale.recordStatus !== 'inactive' && <Link
+                              href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              Edit
+                            </Link>}
+                          </div>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>

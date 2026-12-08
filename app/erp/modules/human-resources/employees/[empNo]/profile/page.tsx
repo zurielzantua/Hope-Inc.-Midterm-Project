@@ -3,20 +3,24 @@ import { notFound, redirect } from 'next/navigation';
 import { employeeMutationDependencies } from '@/lib/employee-mutations-server';
 import { jobHistoryDependencies } from '@/lib/job-history-server';
 import { loadJobHistoryPage } from '@/lib/job-history';
+import { parseJobHistoryStatus } from '@/lib/job-history-view';
 import { ErpShell } from '../../../../../erp-shell';
 import { HrSectionNavigation } from '../../../hr-section-navigation';
 import { EmployeeHistoryTimeline } from '../../../employee-history-timeline';
 
 export const dynamic = 'force-dynamic';
 
-type EmployeeProfilePageProps = { params: Promise<{ empNo: string }> };
+type EmployeeProfilePageProps = {
+  params: Promise<{ empNo: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 function Unavailable() {
   return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">Employee Profile is temporarily unavailable. Refresh or contact an administrator.</p></main>;
 }
 
-export default async function EmployeeProfilePage({ params }: EmployeeProfilePageProps) {
-  const { empNo } = await params;
+export default async function EmployeeProfilePage({ params, searchParams }: EmployeeProfilePageProps) {
+  const [{ empNo }, query] = await Promise.all([params, searchParams]);
   if (!/^[A-Za-z0-9-]{1,5}$/.test(empNo)) notFound();
   const employeeDeps = employeeMutationDependencies();
   let access;
@@ -78,7 +82,9 @@ export default async function EmployeeProfilePage({ params }: EmployeeProfilePag
 
       {history?.kind === 'ok' ? (
         <EmployeeHistoryTimeline employee={history.data.employee} records={history.data.records}
-          currentPosition={history.data.currentPosition} role={history.data.access.role} rights={history.data.access.rights} />
+          currentPosition={history.data.currentPosition} role={history.data.access.role} rights={history.data.access.rights}
+          status={parseJobHistoryStatus(query.status)}
+          basePath={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/profile`} />
       ) : canViewHistory && history?.kind === 'unavailable' ? (
         <p role="alert" className="rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">Job History could not be loaded. Refresh or contact an administrator.</p>
       ) : !canViewHistory || history?.kind === 'forbidden' ? (

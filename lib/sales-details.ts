@@ -116,9 +116,35 @@ async function authorizedActor(request: Request, right: 'add_sale_detail' | 'edi
 }
 
 type SalesDetailAccess = { role: SalesRole; modules: ErpModule[]; rights: string[] };
-type SalesDetailPageData = { access: SalesDetailAccess; sale: SalesListRow; details: SalesDetailRow[]; products: SaleProductOption[] };
+export type SaleDetailStatusFilter = 'active' | 'inactive' | 'all';
+export type SaleDetailStatusCounts = { active: number; inactive: number; all: number };
+type SalesDetailPageData = {
+  access: SalesDetailAccess;
+  sale: SalesListRow;
+  details: SalesDetailRow[];
+  products: SaleProductOption[];
+  status: SaleDetailStatusFilter;
+  counts?: SaleDetailStatusCounts;
+};
 
-export async function loadSalesDetailPage(transactionNoValue: unknown, deps: Dependencies) {
+const detailStatuses = new Set<SaleDetailStatusFilter>(['active', 'inactive', 'all']);
+
+/**
+ * Admin/Superadmin Active / Inactive / All tabs for Sale Detail lines (guide Fig. 9 callout 1,
+ * prototype Sale Details dialog). Users only ever receive active lines, so they get no counts.
+ */
+export function filterSaleDetailsByStatus(details: SalesDetailRow[], role: SalesRole, statusValue: unknown) {
+  if (role === 'user') return { status: 'active' as const, details: details.filter((row) => row.recordStatus !== 'inactive') };
+  const status: SaleDetailStatusFilter = typeof statusValue === 'string' && detailStatuses.has(statusValue as SaleDetailStatusFilter)
+    ? statusValue as SaleDetailStatusFilter : 'all';
+  const inactive = details.filter((row) => row.recordStatus === 'inactive').length;
+  const counts = { active: details.length - inactive, inactive, all: details.length };
+  const rows = status === 'all' ? details
+    : details.filter((row) => (row.recordStatus === 'inactive') === (status === 'inactive'));
+  return { status, counts, details: rows };
+}
+
+export async function loadSalesDetailPage(transactionNoValue: unknown, deps: Dependencies, params: { status?: unknown } = {}) {
   let actor: SalesDetailActor | null;
   try { actor = await deps.getActor(); }
   catch { return { kind: 'unavailable' as const }; }
@@ -142,7 +168,10 @@ export async function loadSalesDetailPage(transactionNoValue: unknown, deps: Dep
         : Promise.resolve([]),
     ]);
     const access: SalesDetailAccess = { role: actor.role, modules: actor.modules, rights: actor.rights };
-    return { kind: 'ok' as const, data: { access, sale, details, products } };
+    const filtered = filterSaleDetailsByStatus(details, actor.role, params.status);
+    const data: SalesDetailPageData = { access, sale, details: filtered.details, products, status: filtered.status };
+    if (canView && 'counts' in filtered) data.counts = filtered.counts;
+    return { kind: 'ok' as const, data };
   } catch {
     return { kind: 'unavailable' as const };
   }

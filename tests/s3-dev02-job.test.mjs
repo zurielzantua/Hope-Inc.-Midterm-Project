@@ -299,3 +299,22 @@ test('Job page shows Active/Inactive/All tabs with counts instead of a status se
   assert.doesNotMatch(page, /<select id="job-status"/);
   assert.match(page, /isManager && result\.counts && \(\s*<RecordStatusTabs/);
 });
+
+test('Job search filters as you type through the URL without a Search/Clear submit', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/jobs/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /import \{ ListSearch \} from '\.\.\/\.\.\/\.\.\/list-search';/);
+  assert.match(page, /<ListSearch param="q" id="job-search"/);
+  assert.match(page, /defaultValue=\{result\.filters\.search\}/);
+  assert.doesNotMatch(page, /type="submit"/);
+  assert.doesNotMatch(page, />\s*Clear\s*</);
+  assert.match(page, /loadJobList\(\{ search: params\.q, status: params\.status \}/);
+  const { listSearchHref } = await import(uri(compile(await readFile(new URL('../lib/list-search.ts', import.meta.url), 'utf8'))));
+  assert.equal(listSearchHref('/erp/modules/human-resources/jobs', '?status=all&notice=updated', 'q', 'mgr'),
+    '/erp/modules/human-resources/jobs?status=all&q=mgr');
+});
+
+test('Job row action says Delete (guide Fig. 9 callout 6), not Soft delete', async () => {
+  const action = await readFile(new URL('../app/erp/modules/human-resources/job-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete'/);
+});

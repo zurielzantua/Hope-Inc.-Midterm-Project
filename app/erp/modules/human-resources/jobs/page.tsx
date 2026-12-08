@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { jobListDependencies } from '@/lib/job-list-server';
 import { loadJobList } from '@/lib/job-list';
 import { ErpShell } from '../../../erp-shell';
+import { ListSearch } from '../../../list-search';
 import { RecordStatusTabs } from '../../../record-status-tabs';
 import { HrSectionNavigation } from '../hr-section-navigation';
 import { JobStatusAction } from '../job-status-action';
@@ -78,27 +79,11 @@ export default async function JobPage({ searchParams }: JobPageProps) {
               <RecordStatusTabs basePath="/erp/modules/human-resources/jobs" current={result.filters.status}
                 counts={result.counts} search={result.filters.search} label="Job status" />
             )}
-            <form action="/erp/modules/human-resources/jobs" method="get"
-              className={`mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 ${isManager ? 'md:grid-cols-[minmax(0,1fr)_auto]' : 'md:grid-cols-[minmax(0,1fr)_auto_auto]'} md:items-end`}>
-              <div>
-                <label htmlFor="job-search" className="mb-1 block text-sm font-medium text-ink">Search jobs</label>
-                <input id="job-search" name="q" type="search" maxLength={100}
-                  defaultValue={result.filters.search} placeholder="Job code or description" className="form-input" />
-              </div>
-              {isManager ? (
-                <input type="hidden" name="status" value={result.filters.status} />
-              ) : (
-                <p className="pb-3 text-sm text-muted">Only active jobs are shown.</p>
-              )}
-              <div className="flex items-center gap-3">
-                <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">
-                  Search
-                </button>
-                <Link href="/erp/modules/human-resources/jobs" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                  Clear
-                </Link>
-              </div>
-            </form>
+            <div className="mt-5 flex flex-wrap items-end gap-3 rounded-md border border-line bg-cloud p-4">
+              <ListSearch param="q" id="job-search" label="Search jobs"
+                placeholder="Job code or description" defaultValue={result.filters.search} />
+              {!isManager && <p className="pb-3 text-sm text-muted">Only active jobs are shown.</p>}
+            </div>
 
             {result.jobs.length === 0 ? (
               <p className="mt-5 rounded-md border border-line bg-surface px-4 py-5 text-sm text-muted">
