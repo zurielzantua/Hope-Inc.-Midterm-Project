@@ -237,6 +237,44 @@ token to be reused. DEV-04 still owns request handling, email delivery,
 callback/new password UX, session handling, and end-to-end expiry/reuse tests.
 No live database deployment is performed by this migration change.
 
+### S1-DEV-04 decision: reset uses Supabase Auth recovery, not this table
+
+The password reset flow is built on Supabase Auth's own recovery link. The
+`password_reset_token` table above is kept, but the application does not read
+or write it.
+
+How the reset works:
+
+1. **Forgot password** (`POST /api/auth/password-reset/request`) calls
+   `resetPasswordForEmail()` with the app's `/reset-password` page as the
+   redirect. The response is the same for known and unknown addresses, so the
+   endpoint does not reveal which emails have accounts.
+2. Supabase Auth sends the recovery email. The link carries a one-time
+   `token_hash`; Supabase Auth stores, expires and invalidates that token.
+3. **Verify** (`POST /api/auth/password-reset/verify`) redeems the token with
+   `verifyOtp({ type: 'recovery' })`. Only a successful redemption sets the
+   signed, HTTP-only `hope_password_recovery` cookie (15 minutes), bound to the
+   verified user and session.
+4. **Complete** (`POST /api/auth/password-reset/complete`) requires that cookie
+   and calls `updateUser({ password })`. An ordinary signed-in session, or
+   tokens supplied by the caller, are not accepted as proof of a recovery link.
+
+Why the `password_reset_token` table is not used:
+
+- Supabase Auth already issues, hashes, expires and single-uses the recovery
+  token. Writing a second token to this table would create the second,
+  independent recovery flow that the contract above warns against.
+- The Auth password update is a separate service call, so the table could not
+  claim the token and change the password in one transaction. Relying on the
+  Auth token avoids a claimed-but-not-applied token state.
+- The application never sees a plaintext reset token, so it has nothing to
+  hash into the table.
+
+The table and its grants stay in place (migrations are forward-only). If the
+team later moves to an application-issued token, this section and the reset
+endpoints must change together. Email delivery and link expiry still need an
+end-to-end check against a real mailbox.
+
 ## S1-DBA-05 catalogue seed contract
 
 `20261103000001_hope_seed_catalogues.sql` seeds the three default roles
