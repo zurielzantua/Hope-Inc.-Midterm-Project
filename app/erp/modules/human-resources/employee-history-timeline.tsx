@@ -1,8 +1,16 @@
 import Link from 'next/link';
 import type { HistoryEmployee, JobHistoryRecord } from '@/lib/job-history';
+import {
+  filterJobHistoryByStatus,
+  formatSalary,
+  jobHistoryStatusCounts,
+  sortJobHistoryNewestFirst,
+  type JobHistoryStatusFilter,
+} from '@/lib/job-history-view';
+import { RecordStatusTabs } from '../../record-status-tabs';
 import { EmployeeHistoryStatusAction } from './employee-history-status-action';
 
-export function EmployeeHistoryTimeline({ employee, records, currentPosition, role, rights }: {
+export function EmployeeHistoryTimeline({ employee, records: loadedRecords, currentPosition, role, rights, status = 'all', basePath }: {
   employee: HistoryEmployee;
   records: JobHistoryRecord[];
   currentPosition: {
@@ -14,8 +22,15 @@ export function EmployeeHistoryTimeline({ employee, records, currentPosition, ro
   } | null;
   role: string;
   rights: string[];
+  /** Manager status tab (Active / Inactive / All). Users only ever receive active rows. */
+  status?: JobHistoryStatusFilter;
+  /** Page that hosts the timeline; the status tabs link back to it. */
+  basePath: string;
 }) {
   const isManager = role === 'admin' || role === 'superadmin';
+  // Prototype Job History: newest effective date first.
+  const counts = jobHistoryStatusCounts(loadedRecords);
+  const records = filterJobHistoryByStatus(sortJobHistoryNewestFirst(loadedRecords), isManager ? status : 'all');
   const employeeActive = employee.recordStatus !== 'inactive';
   const canAdd = rights.includes('add_job_history') && employeeActive;
   const canEdit = rights.includes('edit_job_history') && employeeActive;
@@ -28,7 +43,7 @@ export function EmployeeHistoryTimeline({ employee, records, currentPosition, ro
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-teal">Job History</p>
-          <p className="mt-1 text-sm text-muted">Promotions, transfers, and salary changes in effective-date order.</p>
+          <p className="mt-1 text-sm text-muted">Promotions, transfers, and salary changes, newest first.</p>
         </div>
         {canAdd && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/new`} className="button-primary">Add History</Link>}
       </div>
@@ -43,19 +58,23 @@ export function EmployeeHistoryTimeline({ employee, records, currentPosition, ro
         {currentPosition && <p className="mt-1 text-sm text-muted">Effective {currentPosition.effectiveDate}</p>}
       </section>
 
+      {isManager && (
+        <RecordStatusTabs basePath={basePath} current={status} counts={counts} search="" label="Job History status" />
+      )}
+
       {records.length === 0 ? (
         <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No Job History entries are available.</p>
       ) : (
         <div className="mt-5 overflow-x-auto rounded-md border border-line">
           <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
-            <caption className="sr-only">Job History in effective-date order</caption>
+            <caption className="sr-only">Job History, newest effective date first</caption>
             <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3">Effective Date</th>
                 <th scope="col" className="px-4 py-3">Job</th>
                 <th scope="col" className="px-4 py-3">Department</th>
                 <th scope="col" className="px-4 py-3">Salary</th>
-                {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
+                {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                 {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
                 {showActions && <th scope="col" className="px-4 py-3">Actions</th>}
               </tr>
@@ -69,7 +88,7 @@ export function EmployeeHistoryTimeline({ employee, records, currentPosition, ro
                   </th>
                   <td className="px-4 py-3">{record.jobCode}{record.jobDescription ? ` · ${record.jobDescription}` : ''}</td>
                   <td className="px-4 py-3">{record.departmentCode ?? '—'}{record.departmentName ? ` · ${record.departmentName}` : ''}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{record.salary ?? '—'}</td>
+                  <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatSalary(record.salary)}</td>
                   {isManager && <td className="whitespace-nowrap px-4 py-3">{record.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                   {isManager && <td className="px-4 py-3">{record.stamp || '—'}</td>}
                   {showActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">

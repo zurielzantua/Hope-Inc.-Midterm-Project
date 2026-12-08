@@ -147,7 +147,11 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                     {result.employees.map((employee) => (
                       <tr key={employee.employeeNo}
                         className={`border-t border-line ${employee.recordStatus === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
-                        <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{employee.employeeNo}</th>
+                        <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">
+                          <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/profile`}
+                            aria-label={`Employee profile ${employee.employeeNo}`}
+                            className="text-navy underline decoration-line underline-offset-4 hover:text-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{employee.employeeNo}</Link>
+                        </th>
                         <td className="px-4 py-3">{[employee.firstName, employee.lastName].filter(Boolean).join(' ') || '—'}</td>
                         <td className="px-4 py-3">{employee.gender || '—'}</td>
                         {canViewBirthDate && <td className="whitespace-nowrap px-4 py-3">{employee.birthDate || '—'}</td>}
@@ -164,8 +168,9 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
                         <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
-                          <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/profile`}
-                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Profile</Link>
+                          {/* Guide §3.5: "The History button on an employee opens JOBHISTORY". */}
+                          {canViewJobHistory && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history`}
+                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">History</Link>}
                           {canEditEmployee && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
                             className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                           {canAddHistoryWithoutViewing && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/new`}
