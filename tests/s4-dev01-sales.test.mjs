@@ -294,13 +294,18 @@ test('Sales add/edit forms and routes enforce their separate rights', async () =
   assert.match(page, /sale\.totalAmount === null/);
 });
 
-test('Sale header edit migration never price-checks or reprices inactive Sale Detail lines', async () => {
-  const sql = await readFile(new URL('../supabase/migrations/20261206140000_s4_dev_01_sales_header_edit.sql', import.meta.url), 'utf8');
+test('Sale header edit never price-checks, reprices or updates inactive Sale Detail lines', async () => {
+  const sql = await readFile(new URL('../supabase/migrations/20261208090000_s4_dev_01_header_edit_skips_deleted_lines.sql', import.meta.url), 'utf8');
   const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.update_sale_and_reprice'));
   const check = fn.slice(fn.indexOf('IF v_date_changed AND EXISTS'), fn.indexOf('sale_detail_price_not_available'));
   assert.match(check, /WHERE d\.transno = p_transno\s+AND NOT d\.is_deleted\s+AND latest\.unitprice IS NULL/);
   assert.match(fn, /SET unitprice = \([\s\S]*?\)\s+WHERE d\.transno = p_transno\s+AND NOT d\.is_deleted;/);
-  assert.match(fn, /SET unitprice = NULL\s+WHERE d\.transno = p_transno\s+AND d\.is_deleted/);
+  // Touching an inactive line would replace its DELETE stamp with EDIT.
+  assert.doesNotMatch(fn, /SET unitprice = NULL/);
+  assert.doesNotMatch(fn, /AND d\.is_deleted\b/);
+  // A restore re-snapshots the line at the Sale's current date instead.
+  const trigger = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.trg_snapshot_salesdetail_unitprice'), sql.indexOf('CREATE OR REPLACE FUNCTION public.update_sale_and_reprice'));
+  assert.match(trigger, /AND NOT \(OLD\.is_deleted AND NOT NEW\.is_deleted\) THEN\s+RETURN NEW;/);
 });
 
 test('Sales search filters escape user text and add server-resolved name matches as quoted code lists', () => {

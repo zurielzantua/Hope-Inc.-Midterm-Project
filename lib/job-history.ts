@@ -50,7 +50,7 @@ type Dependencies = {
   isJobActive: (jobCode: string) => Promise<boolean>;
   isDepartmentActive: (departmentCode: string) => Promise<boolean>;
   createHistory: (employeeNo: string, input: CreateHistoryInput) => Promise<void>;
-  updateHistory: (employeeNo: string, jobCode: string, effectiveDate: string, input: UpdateHistoryInput, role: JobHistoryRole) => Promise<boolean>;
+  updateHistory: (employeeNo: string, jobCode: string, effectiveDate: string, input: UpdateHistoryInput) => Promise<boolean>;
   updateHistoryStatus: (employeeNo: string, jobCode: string, effectiveDate: string, isDeleted: boolean) => Promise<boolean>;
 };
 
@@ -286,7 +286,7 @@ export async function loadJobHistoryEditPage(
       deps.listActiveJobs(),
       deps.listActiveDepartments(),
     ]);
-    if (!employee || (canViewHistory && !history)) return { kind: 'not_found' as const };
+    if (!employee || (canViewHistory && !history) || history?.recordStatus === 'inactive') return { kind: 'not_found' as const };
     return {
       kind: 'ok' as const,
       data: {
@@ -355,8 +355,9 @@ export async function handleUpdateHistoryRequest(
     if (!employeeActive || !jobActive || !departmentActive) {
       return json(409, { code: 'INACTIVE_PARENT', message: 'Job History requires an active Employee, Job, and Department.' });
     }
-    if (!await deps.updateHistory(employeeNo, jobCode, effectiveDateValue, input, access.actor.role)) {
-      return json(404, { error: 'Job History record not found or its status has changed.' });
+    // Inactive Job History records are read-only for every role: restore them first.
+    if (!await deps.updateHistory(employeeNo, jobCode, effectiveDateValue, input)) {
+      return json(404, { error: 'Job History record not found or inactive. Restore it before editing.' });
     }
     return json(200, { saved: true });
   } catch (error) {
