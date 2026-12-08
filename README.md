@@ -194,8 +194,22 @@ Admins and Superadmins manage accounts through User Management; the Rights
 Management dialog assigns per-action access. New public registrations remain
 regular Users with Pending approval until a Superadmin approves them.
 
-The protected `/erp` dashboard shows module tiles only when the signed-in account
-has an active right in that module. Module access is rechecked on direct URL
+Module visibility on the protected `/erp` dashboard and sidebar (guide §1.2,
+§3.2, §3.8):
+
+- **Superadmin and Admin** see every module and have every action right. The
+  dashboard shows live counts and all Quick Actions.
+- **User** sees only the modules switched on for that account in the Rights
+  dialog (`user_module_access`). A module that is on but has no action rights is
+  read-only: the User can open and search it, and the Add, Edit and Delete
+  buttons stay hidden. Action rights (`user_permission`) unlock individual
+  buttons, and an active right always switches its module on. Quick Actions the
+  User has no right for are greyed out.
+- A User with no modules and no rights sees a "No modules are assigned to your
+  account yet" message.
+
+Buttons are not the only check: every page and API route rechecks the role,
+module access and action right on the server. Module access is rechecked on direct URL
 requests. Admins and Superadmins can open User Management; only Superadmins can
 open System Settings. Pending, blocked, deleted, and unauthorized accounts are
 denied protected access.
