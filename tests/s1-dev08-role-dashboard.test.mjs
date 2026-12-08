@@ -30,6 +30,7 @@ const dashboardSource = await readFile(new URL('../lib/dashboard.ts', import.met
 const dashboardModule = uri(compile(dashboardSource));
 const { buildQuickActions, loadDashboardStats, visibleDashboardStats } = await import(dashboardModule);
 const dashboardServerSource = (await readFile(new URL('../lib/dashboard-server.ts', import.meta.url), 'utf8'))
+  .replace("from '@/lib/dashboard'", `from '${dashboardModule}'`)
   .replace("from '@/lib/supabase/server'", `from '${adminMock}'`)
   .replace("from '@/lib/supabase/config'", `from '${configMock}'`);
 const { dashboardStatCounter } = await import(uri(compile(dashboardServerSource)));

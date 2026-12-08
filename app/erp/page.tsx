@@ -14,13 +14,19 @@ const roleMessages: Record<string, string> = {
 };
 
 const numberFormat = new Intl.NumberFormat('en-US');
+const amountFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function statValue(stat: DashboardStat) {
+  if (stat.value === null) return null;
+  return stat.format === 'amount' ? amountFormat.format(Number(stat.value)) : numberFormat.format(Number(stat.value));
+}
 
 function StatCard({ stat }: { stat: DashboardStat }) {
   return (
     <div className="rounded-md border border-line bg-surface p-4 shadow-soft">
       <p className="text-sm text-muted">{stat.label}</p>
       <p className="mt-1 font-display text-2xl font-bold text-navy">
-        {stat.value === null ? <span className="text-base font-medium text-muted">Unavailable</span> : numberFormat.format(stat.value)}
+        {stat.value === null ? <span className="text-base font-medium text-muted">Unavailable</span> : statValue(stat)}
       </p>
       <p className="mt-1 text-xs text-muted">{stat.detail}</p>
     </div>
@@ -31,7 +37,7 @@ export default async function ErpPage() {
   const moduleAccess = await loadCurrentErpModules().catch(() => null);
   if (!moduleAccess) redirect('/');
 
-  const stats = moduleAccess.unavailable ? [] : await loadDashboardStats(moduleAccess, dashboardStatCounter());
+  const stats = moduleAccess.unavailable ? [] : await loadDashboardStats(moduleAccess, dashboardStatCounter(moduleAccess));
   const quickActions = moduleAccess.unavailable ? [] : buildQuickActions(moduleAccess);
 
   return (
@@ -57,7 +63,7 @@ export default async function ErpPage() {
       ) : (
         <>
           {stats.length > 0 && (
-            <section aria-label="Live statistics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <section aria-label="Live statistics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {stats.map((stat) => <StatCard key={stat.key} stat={stat} />)}
             </section>
           )}
