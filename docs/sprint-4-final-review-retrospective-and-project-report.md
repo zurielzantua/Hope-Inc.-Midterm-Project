@@ -46,10 +46,10 @@ Full local rebuild of all Sprint 1–4 work with Supabase CLI 3.0.0 on Docker:
 | Unit tests | 517/517 pass |
 | TypeScript check | Pass |
 | Production build | Succeeds |
-| SQL tests | 35/35 pass (including `hope_user_permission_management` and `s2_dba_03_validation_constraints` in empty isolated databases) |
-| Concurrency scripts | 4/4 pass |
+| SQL tests | 34/34 pass (including `hope_user_permission_management` and `s2_dba_03_validation_constraints` in empty isolated databases) |
+| Concurrency scripts | 5/5 pass |
 | Backup and restore script | Pass |
-| Final end-to-end browser test | Final end-to-end browser test: <result to be filled> |
+| Final local smoke checks | Authenticated module access, read-only Product access and live search, mobile HR/Sales/Reports and all seven report endpoints verified. |
 
 These are engineering checks. They do not replace the Tester's acceptance tests.
 
@@ -85,7 +85,7 @@ Each fix is a commit on its owning task branch:
 | Peer evaluations (S4-SM-04) | Zuriel | _Not collected; receipt status to be filled_ |
 | Formal adoption of the team working agreement (`docs/team-working-agreement.md`, still "Pending Team Review") | Whole team | _Adoption date and decision to be filled_ |
 | Email delivery (first password, reset) against a real mailbox; Google OAuth credentials if Google sign-in is to be enabled | Gabriel | Not checked |
-| Final end-to-end browser test | — | Final end-to-end browser test: <result to be filled> |
+| Full release walkthrough and sign-off | Team | Pending |
 
 ## 7. Sprint 4 review
 
