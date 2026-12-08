@@ -276,8 +276,8 @@ export async function handleCreateSaleRequest(request: Request, deps: Dependenci
       deps.isCustomerActive(input.customerNo),
       deps.isEmployeeEligible(input.employeeNo, input.salesDate),
     ]);
-    if (!customerActive) return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
-    if (!employeeEligible) return json(404, { error: SALESPERSON_NOT_EMPLOYED_MESSAGE });
+    if (!customerActive) return json(422, { error: 'Choose an active Customer and an eligible Employee.' });
+    if (!employeeEligible) return json(422, { error: SALESPERSON_NOT_EMPLOYED_MESSAGE });
     const transactionNo = await deps.createSale(input);
     return json(201, { saved: true, transactionNo });
   } catch (error) {
@@ -311,8 +311,8 @@ export async function handleUpdateSaleRequest(request: Request, transactionNo: u
         ? Promise.resolve(true)
         : deps.isEmployeeEligible(input.employeeNo, input.salesDate, 'edit_sale'),
     ]);
-    if (!customerActive) return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
-    if (!employeeEligible) return json(404, { error: SALESPERSON_NOT_EMPLOYED_MESSAGE });
+    if (!customerActive) return json(422, { error: 'Choose an active Customer and an eligible Employee.' });
+    if (!employeeEligible) return json(422, { error: SALESPERSON_NOT_EMPLOYED_MESSAGE });
     if (!await deps.updateSale(transactionNo, input)) {
       return json(404, { error: 'The active Sale could not be found.' });
     }
