@@ -5,7 +5,13 @@ export type SalesRole = 'user' | 'admin' | 'superadmin';
 export type SalesStatusFilter = 'active' | 'inactive' | 'all';
 export type SalesActor = { userId: string; role: string; modules: ErpModule[]; rights: string[]; unavailable: boolean };
 export type SalesCustomerOption = { customerNo: string; name: string | null };
-export type SalesEmployeeOption = { employeeNo: string; firstName: string | null; lastName: string | null };
+export type SalesEmployeeOption = {
+  employeeNo: string;
+  firstName: string | null;
+  lastName: string | null;
+  hireDate?: string | null;
+  separationDate?: string | null;
+};
 export type SalesListRow = {
   transactionNo: string;
   salesDate: string | null;
@@ -34,7 +40,8 @@ type Dependencies = {
   listEligibleEmployees: (requiredRight?: string) => Promise<SalesEmployeeOption[]>;
   getSaleForEdit: (transactionNo: string) => Promise<SalesEditRecord | null>;
   isCustomerActive: (customerNo: string, requiredRight?: string) => Promise<boolean>;
-  isEmployeeEligible: (employeeNo: string, requiredRight?: string) => Promise<boolean>;
+  /** True when the active (not deleted) Employee is employed on salesDate (see isEmployedOn). */
+  isEmployeeEligible: (employeeNo: string, salesDate: string, requiredRight?: string) => Promise<boolean>;
   createSale: (input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<string>;
   updateSale: (transactionNo: string, input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<boolean>;
 };
@@ -61,6 +68,14 @@ export function isValidSalesDate(value: unknown): value is string {
   const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   return day <= [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 }
+
+/** A salesperson must be employed on the Sales Date: hired on or before it and not separated before it. */
+export function isEmployedOn(employee: { hireDate?: string | null; separationDate?: string | null }, salesDate: string) {
+  if (!isValidSalesDate(salesDate) || !employee.hireDate || employee.hireDate > salesDate) return false;
+  return !employee.separationDate || employee.separationDate >= salesDate;
+}
+
+export const SALESPERSON_NOT_EMPLOYED_MESSAGE = 'The selected Salesperson was not employed on the Sales Date. Choose an Employee employed on that date.';
 
 function normalizedCode(value: unknown, pattern: RegExp) {
   if (typeof value !== 'string') return null;
@@ -259,11 +274,10 @@ export async function handleCreateSaleRequest(request: Request, deps: Dependenci
   try {
     const [customerActive, employeeEligible] = await Promise.all([
       deps.isCustomerActive(input.customerNo),
-      deps.isEmployeeEligible(input.employeeNo),
+      deps.isEmployeeEligible(input.employeeNo, input.salesDate),
     ]);
-    if (!customerActive || !employeeEligible) {
-      return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
-    }
+    if (!customerActive) return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
+    if (!employeeEligible) return json(404, { error: SALESPERSON_NOT_EMPLOYED_MESSAGE });
     const transactionNo = await deps.createSale(input);
     return json(201, { saved: true, transactionNo });
   } catch (error) {
@@ -292,13 +306,13 @@ export async function handleUpdateSaleRequest(request: Request, transactionNo: u
       input.customerNo === currentSale.customerNo
         ? Promise.resolve(true)
         : deps.isCustomerActive(input.customerNo, 'edit_sale'),
-      input.employeeNo === currentSale.employeeNo
+      // An untouched header keeps its salesperson; a new salesperson or a new date must satisfy the employment rule.
+      input.employeeNo === currentSale.employeeNo && input.salesDate === currentSale.salesDate
         ? Promise.resolve(true)
-        : deps.isEmployeeEligible(input.employeeNo, 'edit_sale'),
+        : deps.isEmployeeEligible(input.employeeNo, input.salesDate, 'edit_sale'),
     ]);
-    if (!customerActive || !employeeEligible) {
-      return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
-    }
+    if (!customerActive) return json(404, { error: 'Choose an active Customer and an eligible Employee.' });
+    if (!employeeEligible) return json(404, { error: SALESPERSON_NOT_EMPLOYED_MESSAGE });
     if (!await deps.updateSale(transactionNo, input)) {
       return json(404, { error: 'The active Sale could not be found.' });
     }
