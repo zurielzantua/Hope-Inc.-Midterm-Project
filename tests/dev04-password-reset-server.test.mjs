@@ -123,7 +123,7 @@ test('a recovery proof is signed, short-lived, and bound to the authenticated se
   assert.equal(await passwordResetDependencies().getRecoveryUser(), false);
 });
 
-test('completion checks the signed-in identity, updates through Auth, and clears the local session', async () => {
+test('completion checks the signed-in identity, updates through Auth, and signs out every session', async () => {
   const state = setup();
   const deps = passwordResetDependencies();
   assert.equal(await deps.completeReset('ValidPassword1').then((result) => result.updated), false);
@@ -137,7 +137,7 @@ test('completion checks the signed-in identity, updates through Auth, and clears
     ['getUser'],
     ['getClaims', undefined],
     ['updateUser', { password: 'ValidPassword1' }],
-    ['signOut', { scope: 'local' }],
+    ['signOut', { scope: 'global' }],
     ['cookieDelete', 'hope_password_recovery'],
   ]);
   const weak = setup({ updateResult: { error: { code: 'weak_password', status: 422 } } });
@@ -169,4 +169,21 @@ test('a session already revoked by the password update counts as signed out', as
   const failedDeps = passwordResetDependencies();
   assert.equal(await failedDeps.verifyRecovery('opaque-hash', 'recovery'), true);
   assert.deepEqual(await failedDeps.completeReset('ValidPassword1'), { updated: true, signedOut: false });
+  // When the global sign-out fails, this browser's session is still ended.
+  assert.deepEqual(failed.calls.filter(([name]) => name === 'signOut').slice(-2), [['signOut', { scope: 'global' }], ['signOut', { scope: 'local' }]]);
+});
+
+test('a successful reset revokes old sessions and refresh tokens on other devices', async () => {
+  const state = setup();
+  const otherDeviceSessions = new Set(['laptop-session', 'phone-session']);
+  const original = state.sessionClient.auth.signOut;
+  state.sessionClient.auth.signOut = async (input) => {
+    if (input?.scope === 'global') otherDeviceSessions.clear();
+    return original(input);
+  };
+  const deps = passwordResetDependencies();
+  assert.equal(await deps.verifyRecovery('opaque-hash', 'recovery'), true);
+  assert.deepEqual(await deps.completeReset('ValidPassword1'), { updated: true, signedOut: true });
+  assert.equal(otherDeviceSessions.size, 0);
+  assert.equal(state.calls.some(([name, input]) => name === 'signOut' && input?.scope === 'local'), false);
 });

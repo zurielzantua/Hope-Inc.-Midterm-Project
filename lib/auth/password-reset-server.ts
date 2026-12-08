@@ -166,14 +166,22 @@ export function passwordResetDependencies() {
         throw updateError;
       }
 
+      // A new password must end every session of the account, not just this
+      // browser: scope 'global' revokes all sessions and their refresh tokens,
+      // so a session on another device (or a stolen one) stops working.
+      let signedOut: boolean;
       try {
-        const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
-        await clearRecoveryProof().catch(() => {});
-        return { updated: true as const, signedOut: !signOutError || isSessionNotFound(signOutError) };
+        const { error: signOutError } = await client.auth.signOut({ scope: 'global' });
+        signedOut = !signOutError || isSessionNotFound(signOutError);
       } catch (error) {
-        await clearRecoveryProof().catch(() => {});
-        return { updated: true as const, signedOut: isSessionNotFound(error) };
+        signedOut = isSessionNotFound(error);
       }
+      if (!signedOut) {
+        // Still end this browser's session so the reset page cannot be reused.
+        await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      }
+      await clearRecoveryProof().catch(() => {});
+      return { updated: true as const, signedOut };
     },
   };
 }

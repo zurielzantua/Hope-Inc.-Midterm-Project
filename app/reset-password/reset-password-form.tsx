@@ -160,7 +160,7 @@ export function ResetPasswordForm() {
       )}
       {stage === 'success' && (
         <p role="status" className="mt-5 rounded-md bg-success/10 px-3 py-2 text-sm text-ink">
-          {signedOut ? 'Your password was updated. Sign in with your new password.' : 'Your password was updated, but we could not end this session automatically. Sign out before continuing.'}
+          {signedOut ? 'Your password was updated and you were signed out on all devices. Sign in with your new password.' : 'Your password was updated, but we could not sign you out on all devices automatically. Sign out on your other devices before continuing.'}
         </p>
       )}
       {(stage === 'invalid' || stage === 'unavailable') && (
