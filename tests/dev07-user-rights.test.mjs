@@ -14,7 +14,10 @@ const output = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(output).toString('base64')}`;
-const { handleReadUserRights, handleSaveUserRights, groupRights, getModuleSelection, setRightsSelection } = await import(moduleUrl);
+const {
+  handleReadUserRights, handleSaveUserRights, groupRights, getModuleSelection, setRightsSelection,
+  initialAccessSelection, setModuleEnabled, setModuleAll, setRightSelected,
+} = await import(moduleUrl);
 
 const targetId = '11111111-1111-4111-8111-111111111111';
 const moduleNames = [
@@ -36,6 +39,10 @@ const catalog = moduleNames.flatMap(([moduleCode, moduleName, count], moduleInde
   })),
 );
 
+const moduleList = moduleNames.map(([moduleCode, moduleName], moduleIndex) => ({
+  moduleId: moduleIndex + 1, moduleCode, moduleName, isEnabled: false,
+}));
+
 function request(method, body, url = 'https://hope.example/api/user-management/rights', origin = 'https://hope.example') {
   return new Request(url, {
     method,
@@ -54,8 +61,13 @@ function dependencies(overrides = {}) {
       if (overrides.readError) throw overrides.readError;
       return overrides.rights ?? catalog;
     },
-    saveRights: async (userId, rightIds) => {
-      calls.push(['saveRights', userId, rightIds]);
+    loadModules: async (userId) => {
+      calls.push(['loadModules', userId]);
+      if (overrides.moduleError) throw overrides.moduleError;
+      return overrides.modules ?? moduleList;
+    },
+    saveAccess: async (userId, selection) => {
+      calls.push(['saveAccess', userId, selection]);
       if (overrides.saveError) throw overrides.saveError;
       return overrides.saveResult ?? true;
     },
@@ -80,7 +92,7 @@ test('regular Users cannot read or update Rights Management', async () => {
   assert.equal(read.calls.length, 0);
 
   const save = dependencies({ actor: { userId: targetId, role: 'user' } });
-  const saveResponse = await handleSaveUserRights(request('PATCH', { userId: targetId, rightIds: [1] }), save);
+  const saveResponse = await handleSaveUserRights(request('PATCH', { userId: targetId, moduleIds: [1], rightIds: [1] }), save);
   assert.equal(saveResponse.status, 403);
   assert.equal(save.calls.length, 0);
 });
@@ -88,9 +100,9 @@ test('regular Users cannot read or update Rights Management', async () => {
 test('Admin and Superadmin updates carry only the target and permission IDs', async () => {
   for (const role of ['admin', 'superadmin']) {
     const deps = dependencies({ actor: { userId: '22222222-2222-4222-8222-222222222222', role } });
-    const response = await handleSaveUserRights(request('PATCH', { userId: targetId, rightIds: [2, 8] }), deps);
+    const response = await handleSaveUserRights(request('PATCH', { userId: targetId, moduleIds: [1, 2], rightIds: [2, 8] }), deps);
     assert.equal(response.status, 200);
-    assert.deepEqual(deps.calls, [['saveRights', targetId, [2, 8]]]);
+    assert.deepEqual(deps.calls, [['saveAccess', targetId, { moduleIds: [1, 2], rightIds: [2, 8] }]]);
   }
 });
 
@@ -99,16 +111,20 @@ test('invalid target IDs, forged actor fields, duplicate rights, and cross-origi
   assert.equal(invalidTarget.status, 400);
 
   for (const body of [
-    { userId: targetId, rightIds: [1], actorUserId: '22222222-2222-4222-8222-222222222222' },
-    { userId: targetId, rightIds: [1], role: 'superadmin' },
-    { userId: targetId, rightIds: [1, 1] },
-    { userId: targetId, rightIds: [0] },
+    { userId: targetId, moduleIds: [1], rightIds: [1], actorUserId: '22222222-2222-4222-8222-222222222222' },
+    { userId: targetId, moduleIds: [1], rightIds: [1], role: 'superadmin' },
+    { userId: targetId, moduleIds: [1], rightIds: [1, 1] },
+    { userId: targetId, moduleIds: [1], rightIds: [0] },
+    { userId: targetId, rightIds: [1] },
+    { userId: targetId, moduleIds: [1, 1], rightIds: [] },
+    { userId: targetId, moduleIds: [1, 2, 3, 4, 5, 6], rightIds: [] },
+    { userId: targetId, moduleIds: ['1'], rightIds: [] },
   ]) {
     assert.equal((await handleSaveUserRights(request('PATCH', body), dependencies())).status, 400);
   }
 
   const crossOrigin = await handleSaveUserRights(
-    request('PATCH', { userId: targetId, rightIds: [] }, undefined, 'https://attacker.example'),
+    request('PATCH', { userId: targetId, moduleIds: [], rightIds: [] }, undefined, 'https://attacker.example'),
     dependencies(),
   );
   assert.equal(crossOrigin.status, 403);
@@ -119,7 +135,7 @@ test('rights updates accept localhost and 127.0.0.1 origin aliases in developmen
   process.env.NODE_ENV = 'development';
   t.after(() => { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; });
   const response = await handleSaveUserRights(
-    request('PATCH', { userId: targetId, rightIds: [1] }, 'http://127.0.0.1:3000/api/user-management/rights', 'http://localhost:3000'),
+    request('PATCH', { userId: targetId, moduleIds: [1], rightIds: [1] }, 'http://127.0.0.1:3000/api/user-management/rights', 'http://localhost:3000'),
     dependencies(),
   );
   assert.equal(response.status, 200);
@@ -131,7 +147,7 @@ test('a missing rights RPC fails closed without leaking database details', async
   assert.equal(response.status, 503);
   assert.doesNotMatch(await response.text(), /private RPC details/);
 
-  const saveResponse = await handleSaveUserRights(request('PATCH', { userId: targetId, rightIds: [] }), dependencies({
+  const saveResponse = await handleSaveUserRights(request('PATCH', { userId: targetId, moduleIds: [], rightIds: [] }), dependencies({
     saveError: { code: 'PGRST202', message: 'private RPC details' },
   }));
   assert.equal(saveResponse.status, 503);
@@ -164,8 +180,61 @@ test('server and database permission errors remain denied, and false save result
   assert.equal(denied.status, 403);
 
   const falseSave = await handleSaveUserRights(
-    request('PATCH', { userId: targetId, rightIds: [] }),
+    request('PATCH', { userId: targetId, moduleIds: [], rightIds: [] }),
     dependencies({ saveResult: false }),
   );
   assert.equal(falseSave.status, 503);
+});
+
+test('rights read returns the five modules with their on/off state', async () => {
+  const modules = moduleList.map((module) => ({ ...module, isEnabled: module.moduleCode === 'product' }));
+  const deps = dependencies({ modules });
+  const response = await handleReadUserRights(request('GET', undefined, `https://hope.example/api/user-management/rights?userId=${targetId}`), deps);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.modules, modules);
+  assert.deepEqual(deps.calls, [['loadRights', targetId], ['loadModules', targetId]]);
+
+  const incomplete = await handleReadUserRights(
+    request('GET', undefined, `https://hope.example/api/user-management/rights?userId=${targetId}`),
+    dependencies({ modules: moduleList.slice(0, 4) }),
+  );
+  assert.equal(incomplete.status, 503);
+  const missingRpc = await handleReadUserRights(
+    request('GET', undefined, `https://hope.example/api/user-management/rights?userId=${targetId}`),
+    dependencies({ moduleError: { code: 'PGRST202', message: 'private RPC details' } }),
+  );
+  assert.equal(missingRpc.status, 503);
+  assert.doesNotMatch(await missingRpc.text(), /private RPC details/);
+});
+
+test('guide §3.8: a module can be switched on with no action rights (view only)', async () => {
+  const deps = dependencies();
+  const response = await handleSaveUserRights(request('PATCH', { userId: targetId, moduleIds: [2], rightIds: [] }), deps);
+  assert.equal(response.status, 200);
+  assert.deepEqual(deps.calls, [['saveAccess', targetId, { moduleIds: [2], rightIds: [] }]]);
+
+  const start = initialAccessSelection(moduleList, catalog);
+  assert.deepEqual(start, { moduleIds: [], rightIds: [] });
+  assert.deepEqual(setModuleEnabled(start, 2, [21, 22], true), { moduleIds: [2], rightIds: [] });
+});
+
+test('module box, All/None and single rights follow the prototype rules', () => {
+  const productRights = [21, 22, 23];
+  let selection = { moduleIds: [1], rightIds: [1, 2] };
+  selection = setModuleAll(selection, 2, productRights, true);
+  assert.deepEqual(selection, { moduleIds: [1, 2], rightIds: [1, 2, 21, 22, 23] });
+  // Unticking a module switches it off and clears only its rights.
+  assert.deepEqual(setModuleEnabled(selection, 2, productRights, false), { moduleIds: [1], rightIds: [1, 2] });
+  // None switches the module off as well.
+  assert.deepEqual(setModuleAll(selection, 1, [1, 2, 3], false), { moduleIds: [2], rightIds: [21, 22, 23] });
+  // Ticking a right also switches its module on; unticking keeps the module on.
+  assert.deepEqual(setRightSelected({ moduleIds: [], rightIds: [] }, 3, 41, true), { moduleIds: [3], rightIds: [41] });
+  assert.deepEqual(setRightSelected({ moduleIds: [3], rightIds: [41] }, 3, 41, false), { moduleIds: [3], rightIds: [] });
+});
+
+test('existing users keep modules in which they already hold rights', () => {
+  const rights = catalog.map((right) => ({ ...right, isAssigned: right.rightId === 1 || right.rightId === 41 }));
+  const modules = moduleList.map((module) => ({ ...module, isEnabled: module.moduleCode === 'product' }));
+  assert.deepEqual(initialAccessSelection(modules, rights), { moduleIds: [1, 2, 3], rightIds: [1, 41] });
 });
