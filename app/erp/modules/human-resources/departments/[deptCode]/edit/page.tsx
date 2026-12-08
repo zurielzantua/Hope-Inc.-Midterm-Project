@@ -26,7 +26,8 @@ export default async function EditDepartmentPage({ params }: EditDepartmentPageP
   let department;
   try { department = await deps.getDepartmentForEdit(deptCode.toUpperCase(), access.role); }
   catch { return <Unavailable />; }
-  if (!department) notFound();
+  // Inactive departments must be restored before they can be edited.
+  if (!department || department.status === 'inactive') notFound();
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/human-resources">
