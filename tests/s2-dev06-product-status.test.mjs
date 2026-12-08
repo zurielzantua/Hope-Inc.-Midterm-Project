@@ -217,5 +217,9 @@ test('Product row action reads Delete with the prototype confirmation (guide Fig
   const action = await readFile(new URL('../app/erp/modules/product/product-status-action.tsx', import.meta.url), 'utf8');
   assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
   assert.doesNotMatch(action, /Soft delete/);
-  assert.match(action, /window\.confirm\('Mark\ this\ product\ as\ inactive\?\ Related\ prices\ stay\ in\ history\.'\)/);
+  // The confirmation states the real rule: deletion is refused while active prices exist.
+  assert.match(action, /window\.confirm\('Mark this product as inactive\? A product with active prices cannot be deleted; delete its prices first\.'\)/);
+  assert.doesNotMatch(action, /Related prices stay in history/);
+  // The server's refusal message is still shown to the user.
+  assert.match(action, /typeof result\?\.message === 'string' \? result\.message/);
 });

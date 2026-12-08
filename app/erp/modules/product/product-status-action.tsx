@@ -17,7 +17,7 @@ export function ProductStatusAction({ productCode, isDeleted, canDelete, canRest
 
   async function changeStatus() {
     if (saving) return;
-    if (nextIsDeleted && !window.confirm('Mark this product as inactive? Related prices stay in history.')) return;
+    if (nextIsDeleted && !window.confirm('Mark this product as inactive? A product with active prices cannot be deleted; delete its prices first.')) return;
     setSaving(true);
     setError('');
     try {
