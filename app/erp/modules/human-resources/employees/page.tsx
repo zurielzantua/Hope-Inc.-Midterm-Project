@@ -166,7 +166,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
                           <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/profile`}
                             className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Profile</Link>
-                          {canEditEmployee && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
+                          {canEditEmployee && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
                             className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                           {canAddHistoryWithoutViewing && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/new`}
                             className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Add History</Link>}

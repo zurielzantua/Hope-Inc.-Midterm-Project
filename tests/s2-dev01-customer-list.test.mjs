@@ -18,11 +18,15 @@ const { loadCustomerList, handleCustomerListRequest, customerSearchFilter } = aw
 const accessModule = uri('export const loadCurrentErpModules = async () => globalThis.__customerListState.access;');
 const adminModule = uri('export const createSupabaseAdminClient = () => globalThis.__customerListState.client;');
 const configModule = uri("export const getSupabaseConfig = () => ({ url: 'https://hope.example.test', key: 'sb_publishable_test' });");
+const statusTabsSource = await readFile(new URL('../lib/status-tabs.ts', import.meta.url), 'utf8');
+const statusTabsModule = uri(compile(statusTabsSource));
+const { statusTabHref, statusCountsFrom } = await import(statusTabsModule);
 const serverSource = (await readFile(new URL('../lib/customer-list-server.ts', import.meta.url), 'utf8'))
   .replace("from '@/lib/auth/erp-modules-server'", `from '${accessModule}'`)
   .replace("from '@/lib/customer-list'", `from '${listModule}'`)
   .replace("from '@/lib/supabase/server'", `from '${adminModule}'`)
-  .replace("from '@/lib/supabase/config'", `from '${configModule}'`);
+  .replace("from '@/lib/supabase/config'", `from '${configModule}'`)
+  .replace("from '@/lib/status-tabs'", `from '${statusTabsModule}'`);
 const serverModule = await import(uri(compile(serverSource)));
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 after(() => {
@@ -49,9 +53,14 @@ function setup({ role = 'admin', modules = [customerModule], unavailable = false
   };
   state.client = {
     from(table) {
-      const queryState = { table, columns: '', filters: [], search: null, order: null };
+      const queryState = { table, columns: '', filters: [], search: null, order: null, count: null, head: false };
       const query = {
-        select(columns) { queryState.columns = columns; return this; },
+        select(columns, options = {}) {
+          queryState.columns = columns;
+          queryState.count = options.count ?? null;
+          queryState.head = options.head === true;
+          return this;
+        },
         eq(column, value) { queryState.filters.push([column, value]); return this; },
         or(expression) { queryState.search = expression; return this; },
         order(column, options) { queryState.order = [column, options]; return this; },
@@ -61,6 +70,7 @@ function setup({ role = 'admin', modules = [customerModule], unavailable = false
             return Promise.resolve({ data: null, error: { message: 'private database detail' } }).then(resolve, reject);
           }
           const data = (state.rows[table] ?? []).filter((row) => queryState.filters.every(([column, value]) => row[column] === value));
+          if (queryState.head) return Promise.resolve({ data: null, count: data.length, error: null }).then(resolve, reject);
           return Promise.resolve({ data, error: null }).then(resolve, reject);
         },
       };
@@ -71,6 +81,9 @@ function setup({ role = 'admin', modules = [customerModule], unavailable = false
   process.env.SUPABASE_SECRET_KEY = 'test-only-secret';
   return state;
 }
+
+const listCalls = (state) => state.calls.filter((call) => !call.head);
+const countCalls = (state) => state.calls.filter((call) => call.head);
 
 function request(url) {
   return new Request(`https://hope.example.test${url}`);
@@ -89,16 +102,16 @@ test('Admin and Superadmin receive status and stamp for active, inactive, and al
     assert.equal(active.kind, 'ok');
     assert.deepEqual(active.customers.map((row) => row.status), ['active']);
     assert.equal(active.customers[0].stamp, activeRow.stamp);
-    assert.deepEqual(state.calls[1].filters, [['is_deleted', false]]);
-    assert.match(state.calls[1].columns, /is_deleted,stamp/);
+    assert.deepEqual(listCalls(state)[1].filters, [['is_deleted', false]]);
+    assert.match(listCalls(state)[1].columns, /is_deleted,stamp/);
 
     const inactive = await loadCustomerList({ status: 'inactive' }, deps);
     assert.deepEqual(inactive.customers.map((row) => row.customerNo), ['C0002']);
-    assert.deepEqual(state.calls[2].filters, [['is_deleted', true]]);
+    assert.deepEqual(listCalls(state)[2].filters, [['is_deleted', true]]);
 
     const all = await loadCustomerList({ status: 'all' }, deps);
     assert.equal(all.customers.length, 2);
-    assert.deepEqual(state.calls[3].filters, []);
+    assert.deepEqual(listCalls(state)[3].filters, []);
   }
 });
 
@@ -110,9 +123,9 @@ test('User requests always use active view and never receive status or stamp', a
   assert.deepEqual(result.customers, [{
     customerNo: 'C0001', name: 'Acme Clinic', address: '42 Main Street', paymentTerms: '30D',
   }]);
-  assert.equal(state.calls[0].table, 'customer_active');
-  assert.equal(state.calls[0].columns, 'custno,custname,address,payterm');
-  assert.deepEqual(state.calls[0].filters, []);
+  assert.equal(listCalls(state)[0].table, 'customer_active');
+  assert.equal(listCalls(state)[0].columns, 'custno,custname,address,payterm');
+  assert.deepEqual(listCalls(state)[0].filters, []);
 
   const response = await handleCustomerListRequest(
     request('/api/customer?role=admin&status=inactive'),
@@ -128,10 +141,10 @@ test('search filters ID, name, address, and payment terms with a safely quoted l
   const state = setup();
   const result = await loadCustomerList({ search: '42, Main' }, serverModule.customerListDependencies());
   assert.equal(result.kind, 'ok');
-  assert.deepEqual([...state.calls[0].search.matchAll(/([a-z]+)\.ilike\./g)].map((match) => match[1]), [
+  assert.deepEqual([...listCalls(state)[0].search.matchAll(/([a-z]+)\.ilike\./g)].map((match) => match[1]), [
     'custno', 'custname', 'address', 'payterm',
   ]);
-  assert.ok(state.calls[0].search.includes('address.ilike."%42, Main%"'));
+  assert.ok(listCalls(state)[0].search.includes('address.ilike."%42, Main%"'));
 
   const hostileSearch = 'x),status.eq.false';
   const expression = customerSearchFilter(hostileSearch);
@@ -204,7 +217,8 @@ test('Customer page is a force-dynamic protected route backed by the same author
     .replace("from '@/lib/customer-list-server'", `from '${uri('export const customerListDependencies = () => ({});')}'`)
     .replace("from '@/lib/customer-list'", `from '${uri('export const loadCustomerList = async () => globalThis.__customerPageResult;')}'`)
     .replace("from './customer-status-action'", `from '${uri('export const CustomerStatusAction = () => null;')}'`)
-    .replace("from '../../erp-shell'", `from '${uri('export const ErpShell = () => null;')}'`);
+    .replace("from '../../erp-shell'", `from '${uri('export const ErpShell = () => null;')}'`)
+    .replace("from '../../status-tabs'", `from '${uri('export const StatusTabs = () => null;')}'`);
   const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx; export const Fragment = Symbol.for("react.fragment");');
   const pageModule = await import(uri(compile(pageSource, true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
 
@@ -217,6 +231,24 @@ test('Customer page is a force-dynamic protected route backed by the same author
   };
   const page = await pageModule.default({ searchParams: Promise.resolve({}) });
   assert.equal(page.props.currentPath, '/erp/modules/customer');
+  assert.equal(findElements(page, (node) => node.type?.name === 'StatusTabs').length, 0);
+  assert.equal(findElements(page, (node) => node.type === 'select').length, 0);
+
+  globalThis.__customerPageResult = {
+    kind: 'ok', access: { role: 'admin', modules: [], rights: [] }, filters: { search: 'Acme', status: 'inactive' }, customers: [],
+    counts: { active: 3, inactive: 1, all: 4 },
+  };
+  const managerPage = await pageModule.default({ searchParams: Promise.resolve({ status: 'inactive', q: 'Acme' }) });
+  const tabs = findElements(managerPage, (node) => node.type?.name === 'StatusTabs');
+  assert.equal(tabs.length, 1);
+  assert.deepEqual(tabs[0].props.counts, { active: 3, inactive: 1, all: 4 });
+  assert.equal(tabs[0].props.current, 'inactive');
+  assert.equal(tabs[0].props.search, 'Acme');
+  assert.equal(tabs[0].props.basePath, '/erp/modules/customer');
+  assert.equal(findElements(managerPage, (node) => node.type === 'select').length, 0);
+  const hidden = findElements(managerPage, (node) => node.type === 'input' && node.props?.name === 'status');
+  assert.equal(hidden.length, 1);
+  assert.equal(hidden[0].props.value, 'inactive');
 });
 
 test('Customer API route delegates list and create requests to their authorization handlers', async () => {
@@ -240,4 +272,90 @@ test('Customer API route delegates list and create requests to their authorizati
   } finally {
     delete globalThis.__customerRouteState;
   }
+});
+
+function findElements(node, predicate, found = []) {
+  if (Array.isArray(node)) {
+    for (const child of node) findElements(child, predicate, found);
+    return found;
+  }
+  if (!node || typeof node !== 'object') return found;
+  if (predicate(node)) found.push(node);
+  if (node.props) findElements(node.props.children, predicate, found);
+  return found;
+}
+
+test('Admin and Superadmin get server-side Active / Inactive / All counts with exact head queries', async () => {
+  for (const role of ['admin', 'superadmin']) {
+    const state = setup({ role });
+    const result = await loadCustomerList({ status: 'active', search: 'Acme' }, serverModule.customerListDependencies());
+    assert.equal(result.kind, 'ok');
+    assert.deepEqual(result.counts, { active: 1, inactive: 1, all: 2 });
+    const counts = countCalls(state);
+    assert.equal(counts.length, 2);
+    for (const call of counts) {
+      assert.equal(call.table, 'customer');
+      assert.equal(call.count, 'exact');
+      assert.equal(call.head, true);
+      assert.equal(call.search, null);
+    }
+    assert.deepEqual(counts.map((call) => call.filters), [[['is_deleted', false]], [['is_deleted', true]]]);
+
+    const response = await handleCustomerListRequest(request('/api/customer?status=all'), serverModule.customerListDependencies());
+    assert.deepEqual((await response.json()).counts, { active: 1, inactive: 1, all: 2 });
+  }
+});
+
+test('Users get no status counts and no count queries', async () => {
+  const state = setup({ role: 'user' });
+  const result = await loadCustomerList({}, serverModule.customerListDependencies());
+  assert.equal(result.kind, 'ok');
+  assert.equal(result.counts, null);
+  assert.equal(countCalls(state).length, 0);
+  const response = await handleCustomerListRequest(request('/api/customer'), serverModule.customerListDependencies());
+  assert.equal('counts' in (await response.json()), false);
+});
+
+test('status count failures fail closed', async () => {
+  const state = setup();
+  state.client.from = ((original) => (table) => {
+    const query = original(table);
+    const select = query.select;
+    query.select = function (columns, options) {
+      if (options?.head) return { eq: async () => ({ data: null, count: null, error: { message: 'private count detail' } }) };
+      return select.call(this, columns, options);
+    };
+    return query;
+  })(state.client.from);
+  const response = await handleCustomerListRequest(request('/api/customer'), serverModule.customerListDependencies());
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(await response.text(), /private count detail/);
+});
+
+test('status tab links keep the search and only use known statuses', () => {
+  assert.equal(statusTabHref('/erp/modules/customer', 'inactive'), '/erp/modules/customer?status=inactive');
+  assert.equal(statusTabHref('/erp/modules/customer', 'all', 'a&b c'), '/erp/modules/customer?status=all&q=a%26b+c');
+  assert.deepEqual(statusCountsFrom(5, 2), { active: 5, inactive: 2, all: 7 });
+  assert.throws(() => statusCountsFrom(null, 2), /Invalid status count/);
+  assert.throws(() => statusCountsFrom(-1, 2), /Invalid status count/);
+});
+
+test('status tabs component renders labelled links with counts and marks the current tab', async () => {
+  const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx; export const Fragment = Symbol.for("react.fragment");');
+  const linkModule = uri('export default function Link() {}');
+  // StatusTabs renders the shared RecordStatusTabs (one tab component for every list).
+  const recordTabsModule = uri(compile((await readFile(new URL('../app/erp/record-status-tabs.tsx', import.meta.url), 'utf8'))
+    .replace("from 'next/link'", `from '${linkModule}'`), true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`));
+  const source = (await readFile(new URL('../app/erp/status-tabs.tsx', import.meta.url), 'utf8'))
+    .replace("from 'next/link'", `from '${linkModule}'`)
+    .replace("from '@/lib/status-tabs'", `from '${statusTabsModule}'`)
+    .replace("from './record-status-tabs'", `from '${recordTabsModule}'`);
+  const { StatusTabs } = await import(uri(compile(source, true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
+  const tree = StatusTabs({ basePath: '/erp/modules/customer', label: 'Customer status', current: 'active', counts: { active: 3, inactive: 1, all: 4 } });
+  const links = findElements(tree, (node) => node.type?.name === 'Link');
+  assert.deepEqual(links.map((link) => link.props.href), [
+    '/erp/modules/customer?status=active', '/erp/modules/customer?status=inactive', '/erp/modules/customer?status=all',
+  ]);
+  assert.deepEqual(links.map((link) => link.props.children.join('')), ['Active (3)', 'Inactive (1)', 'All (4)']);
+  assert.deepEqual(links.map((link) => link.props['aria-current']), ['page', undefined, undefined]);
 });
