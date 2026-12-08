@@ -9,17 +9,21 @@ SELECT COALESCE(max(salesdate) + 1, DATE '2025-01-01') AS report_from
 
 SELECT 'C' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 4)) AS customer_one,
        'D' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 4)) AS customer_two,
+       'F' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 4)) AS customer_empty,
        'E' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 4)) AS test_employee,
        'P' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 5)) AS product_one,
        'Q' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 5)) AS product_two,
        'TX' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS sale_one,
        'TX' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS sale_two,
-       'TX' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS sale_three
+       'TX' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS sale_three,
+       'TX' || upper(substr(md5(clock_timestamp()::text || random()::text), 1, 6)) AS sale_empty
 \gset
 
 BEGIN;
 SELECT pg_catalog.set_config('hope.s4_dba_03.customer_one', :'customer_one', true),
        pg_catalog.set_config('hope.s4_dba_03.customer_two', :'customer_two', true),
+       pg_catalog.set_config('hope.s4_dba_03.customer_empty', :'customer_empty', true),
+       pg_catalog.set_config('hope.s4_dba_03.sale_empty', :'sale_empty', true),
        pg_catalog.set_config('hope.s4_dba_03.employee', :'test_employee', true),
        pg_catalog.set_config('hope.s4_dba_03.product_one', :'product_one', true),
        pg_catalog.set_config('hope.s4_dba_03.product_two', :'product_two', true),
@@ -30,7 +34,8 @@ SELECT pg_catalog.set_config('hope.s4_dba_03.customer_one', :'customer_one', tru
        pg_catalog.set_config('hope.s4_dba_03.report_to', (:'report_from'::date + 31)::text, true);
 
 INSERT INTO public.customer (custno, custname, address, payterm)
-VALUES (:'customer_one', 'Top Report One', 'Test', '30D'), (:'customer_two', 'Top Report Two', 'Test', '30D');
+VALUES (:'customer_one', 'Top Report One', 'Test', '30D'), (:'customer_two', 'Top Report Two', 'Test', '30D'),
+       (:'customer_empty', 'Top Report Empty', 'Test', '30D');
 INSERT INTO public.employee (empno, firstname, lastname, gender, hiredate)
 VALUES (:'test_employee', 'Report', 'Fixture', 'F', DATE '2020-01-01');
 INSERT INTO public.product (prodcode, description, unit)
@@ -43,12 +48,16 @@ INSERT INTO public.sales (transno, salesdate, custno, empno)
 VALUES
     (:'sale_one', :'report_from'::date, :'customer_one', :'test_employee'),
     (:'sale_two', (:'report_from'::date + 1), :'customer_one', :'test_employee'),
-    (:'sale_three', (:'report_from'::date + 2), :'customer_two', :'test_employee');
+    (:'sale_three', (:'report_from'::date + 2), :'customer_two', :'test_employee'),
+    (:'sale_empty', (:'report_from'::date + 3), :'customer_empty', :'test_employee');
 INSERT INTO public.salesdetail (transno, prodcode, quantity)
 VALUES
     (:'sale_one', :'product_one', 1.25),
     (:'sale_two', :'product_one', 2.00),
-    (:'sale_three', :'product_two', 1.00);
+    (:'sale_three', :'product_two', 1.00),
+    (:'sale_empty', :'product_two', 4.00);
+-- Every line of sale_empty is soft-deleted: the Sale stays active at 0.00.
+UPDATE public.salesdetail SET is_deleted = true WHERE transno = :'sale_empty';
 
 DO $test$
 BEGIN
@@ -116,6 +125,22 @@ BEGIN
        OR (SELECT count(*) FROM public.report_top_products(v_from, v_to, 100)) <> 2
        OR (SELECT count(*) FROM public.report_top_sales(v_from, v_to, 100)) <> 3 THEN
         RAISE EXCEPTION 'Top report row counts are incorrect';
+    END IF;
+    -- A Sale whose lines are all deleted (total 0.00) and a customer with
+    -- nothing sold in the range are not listed.
+    IF EXISTS (SELECT 1 FROM public.report_top_customers(v_from, v_to, 100)
+                WHERE custno = current_setting('hope.s4_dba_03.customer_empty') OR sales_total::numeric <= 0)
+       OR EXISTS (SELECT 1 FROM public.report_top_sales(v_from, v_to, 100)
+                   WHERE transno = current_setting('hope.s4_dba_03.sale_empty') OR sales_total::numeric <= 0)
+       OR EXISTS (SELECT 1 FROM public.report_top_products(v_from, v_to, 100) WHERE sales_total::numeric <= 0) THEN
+        RAISE EXCEPTION 'Top reports listed a customer, sale or product at 0.00';
+    END IF;
+    -- Guide §3.7 TRY IT: the three reports agree.
+    IF (SELECT sum(sales_total::numeric) FROM public.report_top_customers(v_from, v_to, 100))
+           IS DISTINCT FROM (SELECT sum(sales_total::numeric) FROM public.report_top_products(v_from, v_to, 100))
+       OR (SELECT sum(sales_total::numeric) FROM public.report_top_customers(v_from, v_to, 100))
+           IS DISTINCT FROM (SELECT sum(sales_total::numeric) FROM public.report_top_sales(v_from, v_to, 100)) THEN
+        RAISE EXCEPTION 'Top Customers, Top Products and Top Sales totals disagree';
     END IF;
     -- S4-DBA-01 (20261207100000) restores the HopeDB price row
     -- 2011-02-01 NB0005 1184.72, so the legacy NB0005 Sales are priced and
