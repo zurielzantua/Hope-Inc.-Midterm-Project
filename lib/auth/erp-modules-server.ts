@@ -42,30 +42,45 @@ export async function loadCurrentErpModules(): Promise<ErpModuleAccess | null> {
     return unavailable(userId, access.role);
   }
 
+  const positiveIds = (values: unknown[]) => Array.from(new Set(values
+    .filter((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0)));
+
   let rightQuery = adminClient
     .from('right_catalog')
     .select('right_id,module_id,right_code');
+  // Guide §3.8: a User's ticked module boxes (user_module_access) decide which
+  // modules they may open and view; their action rights (user_permission)
+  // decide what they may do there. A module can be on with no rights
+  // (view only). An active right always implies its module.
+  let grantedModuleIds: number[] = [];
   if (!hasAllErpRights(access.role)) {
-    const { data: assignments, error: assignmentError } = await adminClient
-      .from('user_permission')
-      .select('right_id')
-      .eq('auth_user_id', userId)
-      .eq('is_deleted', false);
-    if (assignmentError) return unavailable(userId, access.role);
+    const [{ data: assignments, error: assignmentError }, { data: moduleAccess, error: moduleAccessError }] = await Promise.all([
+      adminClient
+        .from('user_permission')
+        .select('right_id')
+        .eq('auth_user_id', userId)
+        .eq('is_deleted', false),
+      adminClient
+        .from('user_module_access')
+        .select('module_id')
+        .eq('auth_user_id', userId)
+        .eq('is_deleted', false),
+    ]);
+    if (assignmentError || moduleAccessError) return unavailable(userId, access.role);
 
-    const rightIds = Array.from(new Set((assignments ?? [])
-      .map((assignment) => assignment.right_id)
-      .filter((rightId) => Number.isSafeInteger(rightId) && rightId > 0)));
-    if (rightIds.length === 0) return { userId, role: access.role, modules: [], rights: [], unavailable: false };
-    rightQuery = rightQuery.in('right_id', rightIds);
+    const rightIds = positiveIds((assignments ?? []).map((assignment) => assignment.right_id));
+    grantedModuleIds = positiveIds((moduleAccess ?? []).map((row) => row.module_id));
+    if (rightIds.length === 0 && grantedModuleIds.length === 0) {
+      return { userId, role: access.role, modules: [], rights: [], unavailable: false };
+    }
+    // No rights: query an impossible id so the catalogue lookup returns none.
+    rightQuery = rightQuery.in('right_id', rightIds.length > 0 ? rightIds : [0]);
   }
 
   const { data: rights, error: rightError } = await rightQuery.eq('is_deleted', false);
   if (rightError) return unavailable(userId, access.role);
 
-  const moduleIds = Array.from(new Set((rights ?? [])
-    .map((right) => right.module_id)
-    .filter((moduleId) => Number.isSafeInteger(moduleId) && moduleId > 0)));
+  const moduleIds = positiveIds([...grantedModuleIds, ...(rights ?? []).map((right) => right.module_id)]);
   if (moduleIds.length === 0) return { userId, role: access.role, modules: [], rights: [], unavailable: false };
 
   const { data: modules, error: moduleError } = await adminClient
