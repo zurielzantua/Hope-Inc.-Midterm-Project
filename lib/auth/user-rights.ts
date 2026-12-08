@@ -192,6 +192,11 @@ export function closesRightsDialog(key: string, saving: boolean) {
   return key === 'Escape' && !saving;
 }
 
+/** Guide §3.8: Rights are an action on User rows; Admins and the Superadmin already hold every right. */
+export function showsRightsAction(target: { roleCode: string; isDeleted: boolean }) {
+  return target.roleCode === 'user' && !target.isDeleted;
+}
+
 async function getManager(deps: RightsDependencies) {
   let actor: RightsActor | null;
   try { actor = await deps.getActor(); }

@@ -16,7 +16,7 @@ const output = ts.transpileModule(source, {
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(output).toString('base64')}`;
 const {
   handleReadUserRights, handleSaveUserRights, groupRights, getModuleSelection, setRightsSelection,
-  initialAccessSelection, closesRightsDialog, setModuleEnabled, setModuleAll, setRightSelected,
+  initialAccessSelection, closesRightsDialog, showsRightsAction, setModuleEnabled, setModuleAll, setRightSelected,
 } = await import(moduleUrl);
 
 const targetId = '11111111-1111-4111-8111-111111111111';
@@ -262,3 +262,11 @@ test('Escape closes the Rights dialog from anywhere unless a save is running', a
   assert.match(dialog, /dialogRef\.current\?\.focus\(\)/);
 });
 
+test('Rights is offered only on active User rows (guide 3.8)', async () => {
+  assert.equal(showsRightsAction({ roleCode: 'user', isDeleted: false }), true);
+  assert.equal(showsRightsAction({ roleCode: 'admin', isDeleted: false }), false);
+  assert.equal(showsRightsAction({ roleCode: 'superadmin', isDeleted: false }), false);
+  assert.equal(showsRightsAction({ roleCode: 'user', isDeleted: true }), false);
+  const client = await readFile(new URL('../app/erp/users/user-management-client.tsx', import.meta.url), 'utf8');
+  assert.match(client, /\{showsRightsAction\(user\) && <button[^>]*onClick=\{\(\) => openRights\(user\)\}>Rights<\/button>\}/);
+});

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { RightsDialog } from './rights-dialog';
+import { showsRightsAction } from '@/lib/auth/user-rights';
 
 type ActorRole = 'admin' | 'superadmin';
 type UserRow = {
@@ -299,7 +300,7 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
                   <td className="px-4 py-3">
                     {canManage ? <div className="flex flex-wrap items-center gap-3">
                       <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => openEdit(user)}>Edit</button>
-                      <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => openRights(user)}>Rights</button>
+                      {showsRightsAction(user) && <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => openRights(user)}>Rights</button>}
                       {!isSelfSuperadmin && <button type="button" className="font-semibold text-navy underline-offset-4 hover:underline" disabled={busy} onClick={() => void setBlocked(user)}>{user.isBlocked ? 'Unblock' : 'Block'}</button>}
                       {canApprove && <button type="button" className="font-semibold text-warning underline-offset-4 hover:underline" disabled={busy} onClick={() => void approveUser(user)}>Approve</button>}
                       {canPromote && <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => void promoteUser(user)}>Make Admin</button>}
