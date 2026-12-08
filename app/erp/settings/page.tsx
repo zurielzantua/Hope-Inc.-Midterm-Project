@@ -15,8 +15,8 @@ export default async function SystemSettingsPage() {
     return (
       <ErpShell role={moduleAccess.role} modules={moduleAccess.modules} currentPath="/erp/settings" moduleLinksUnavailable={moduleAccess.unavailable}>
         <section role="alert" className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal">System Settings</p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-navy">Superadmin only</h1>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">System Settings</p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-ink">Superadmin only</h1>
           <p className="mt-2 text-sm text-muted">System Settings and the Audit Log are available to Superadmin accounts only. Your account does not have access to this page.</p>
           <Link href="/erp" className="mt-5 inline-flex button-secondary">Back to Dashboard</Link>
         </section>

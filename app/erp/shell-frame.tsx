@@ -67,7 +67,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
   return (
     <DrawerContext.Provider value={{ open, setOpen, buttonRef }}>
-      <div data-nav-open={open ? 'true' : 'false'} className="group/shell min-h-screen bg-canvas text-ink print:min-h-0 print:bg-white">
+      <div data-nav-open={open ? 'true' : 'false'} className="group/shell app-backdrop min-h-screen text-ink print:min-h-0 print:bg-white">
         {children}
         {open && (
           <div aria-hidden="true" onClick={() => setOpen(false)}

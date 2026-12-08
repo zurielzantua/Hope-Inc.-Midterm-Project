@@ -56,7 +56,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
       <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources / Employees</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Human Resources / Employees</p>
             <h1 className="text-title text-ink">Employee Profile</h1>
             <p className="mt-2 text-sm text-muted">{employee.employeeNo} · {[employee.firstName, employee.lastName].filter(Boolean).join(' ')}</p>
           </div>
@@ -90,7 +90,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
         <p role="alert" className="rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">Job History could not be loaded. Refresh or contact an administrator.</p>
       ) : !canViewHistory || history?.kind === 'forbidden' ? (
         <section className="rounded-md border border-line bg-cloud p-5">
-          <h2 className="font-semibold text-navy">Job History is restricted</h2>
+          <h2 className="font-semibold text-ink">Job History is restricted</h2>
           <p className="mt-1 text-sm text-muted">View Job History must be assigned to see current or historical positions and salary.</p>
         </section>
       ) : history?.kind === 'not_found' ? (
@@ -98,7 +98,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
       ) : null}
 
       <div className="border-t border-line pt-4">
-        <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-teal underline">Back to Employees</Link>
+        <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-primary underline">Back to Employees</Link>
       </div>
     </ErpShell>
   );

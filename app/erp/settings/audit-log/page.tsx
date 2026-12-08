@@ -37,8 +37,8 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
     return (
       <ErpShell role={access.role} modules={access.modules} currentPath="/erp/settings" moduleLinksUnavailable={access.unavailable}>
         <section role="alert" className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal">System Settings / Audit Log</p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-navy">Superadmin only</h1>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">System Settings / Audit Log</p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-ink">Superadmin only</h1>
           <p className="mt-2 text-sm text-muted">The Audit Log is available to Superadmin accounts only. Your account does not have access to this page.</p>
           <Link href="/erp" className="mt-5 inline-flex button-secondary">Back to Dashboard</Link>
         </section>
@@ -47,7 +47,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
   }
   if (result.kind === 'unavailable') return <Unavailable />;
   if (result.kind === 'invalid') {
-    return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">{result.message} <Link href="/erp/settings/audit-log" className="font-medium text-teal underline">Clear filters</Link></p></main>;
+    return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">{result.message} <Link href="/erp/settings/audit-log" className="font-medium text-primary underline">Clear filters</Link></p></main>;
   }
   if (result.kind !== 'ok') return <Unavailable />;
 
@@ -125,11 +125,11 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
 
         <nav aria-label="Audit log pages" className="mt-4 flex items-center justify-between">
           {hasPreviousPage
-            ? <Link href={pageHref(filters, filters.page - 1)} className="text-sm font-medium text-teal underline">Previous</Link>
+            ? <Link href={pageHref(filters, filters.page - 1)} className="text-sm font-medium text-primary underline">Previous</Link>
             : <span />}
           <span className="text-sm text-muted">Page {filters.page}</span>
           {hasNextPage
-            ? <Link href={pageHref(filters, filters.page + 1)} className="text-sm font-medium text-teal underline">Next</Link>
+            ? <Link href={pageHref(filters, filters.page + 1)} className="text-sm font-medium text-primary underline">Next</Link>
             : <span />}
         </nav>
     </ErpShell>

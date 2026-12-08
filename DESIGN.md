@@ -5,78 +5,61 @@ Single source of truth for the HOPE ERP interface. Tokens live in `app/globals.c
 ## 1. Brand identity
 
 - **Product:** an internal ERP for Hope, Inc. staff (Customers, Products, HR, Sales, Reports, Administration). Users work in it all day; it must feel calm, precise and trustworthy.
-- **Style:** Minimalism & Swiss Style, light mode, dense dashboard layout (density 8/10, motion 2/10, variance 3/10). Recommended for "enterprise apps, dashboards, professional tools"; accessibility needs: 4.5:1 text, keyboard, visible focus, reduced motion.
-- **Personality:** deep navy navigation, white work surfaces, one blue for action, colour used only for meaning (status, feedback).
-- **Name:** "HOPE ERP" in the shell; "Hope, Inc." in prose. Currency is `$` (unchanged).
-- **Not allowed in the app:** gradients, glassmorphism, glows/neon, decorative grids, oversized heroes, fake metrics, emoji icons, serif display headings, piles of cards and badges.
+- **Visual direction:** the HOPE landing page sets the identity for the whole product: deep navy backdrop with soft teal and bronze light and a faint 48px grid, dark teal-edged panels, teal actions, bronze eyebrow labels and serif headings. Work screens keep dense, quiet layouts on top of that identity: compact tables, consistent button sizes and one primary action per view.
+- **Name:** "Hope, Inc." with an "ERP System" label in the shell. Currency is `$` (unchanged).
+- **Landing page:** restored as designed by the team, including its illustrative headline figures. Those figures are not measured data.
+- **Not allowed in work screens:** glow on data, decorative charts, invented metrics, emoji icons, competing filled buttons.
 
 ## 2. Colour tokens
 
-Semantic names first; legacy names stay as aliases so older classes keep working (`navy→nav`, `teal→primary`, `bronze→nav-focus`, `cloud→canvas`, `ink→text`, `muted→text-muted`, `line→border`, `error→danger`). New code uses the semantic names.
+Teal and red each have two shades: a light shade for text, links and focus rings on dark surfaces (`text-primary`, `text-danger`), and a darker fill behind white text (`bg-primary-fill`, `bg-danger-fill`). Legacy aliases still work (`navy→nav`, `teal→primary-fill`, `bronze→nav-focus`, `cloud→canvas`, `ink→text`, `muted→text-muted`, `line→border`, `error→danger`).
 
 | Token | Hex | Tailwind | Use |
 |---|---|---|---|
-| nav | #14243B | `bg-nav` | Sidebar, mobile drawer |
-| nav-active | #24395A | `bg-nav-active` | Active / hover nav item |
-| nav-text-muted | #A9B6C8 | `text-nav-muted` | Group labels, secondary text on nav |
-| nav-focus | #8FB3F5 | `ring-nav-focus` | Focus ring + active marker on nav |
-| primary | #2455AD | `bg-primary`, `text-primary` | Primary actions, links, focus ring |
-| primary-hover | #1C4590 | `hover:bg-primary-hover` | Hover/pressed primary |
-| primary-tint | #EAF0FA | `bg-primary-tint` | Info notice, tertiary hover, selected tab |
-| canvas | #F5F7FA | `bg-canvas` | Page background |
-| surface | #FFFFFF | `bg-surface` | Panels, tables, inputs |
-| subtle | #F1F4F8 | `bg-subtle` | Table header, toolbar, read-only inputs |
-| inactive | #EEF1F5 | `bg-inactive` | Inactive (soft-deleted) table rows |
-| text | #172B44 | `text-ink` | Body text, headings |
-| text-muted | #5B6B80 | `text-muted` | Hints, metadata, secondary text |
-| border | #DCE2E9 | `border-line` | Dividers, panel/table borders (decorative) |
-| border-strong | #7A8799 | `border-line-strong` | Input/secondary-button boundaries |
-| success / tint | #166534 / #E8F4EC | `text-success`, `bg-success-tint` | Active, Paid, saved |
-| warning / tint | #92400E / #FBF1E2 | `text-warning`, `bg-warning-tint` | Pending, Overpaid, caution |
-| danger / hover / tint | #B91C1C / #991B1B / #FCEBEB | `bg-danger`, `text-danger`, `bg-danger-tint` | Delete, Blocked, errors |
-| neutral | #475569 | `text-neutral` | Inactive / Separated badges |
+| nav | #081A22 | `bg-nav` | Sidebar, mobile drawer |
+| nav-active | #12333F | `bg-nav-active` | Active / hover nav item |
+| nav-text-muted | #A3B8C0 | `text-nav-muted` | Secondary text on nav |
+| nav-focus (bronze) | #C28C58 | `text-bronze`, `ring-nav-focus` | Eyebrow labels, active nav marker, focus on nav |
+| primary | #5CC6CE | `text-primary` | Links, accent text, focus ring |
+| primary-fill / hover | #0B6E75 / #0A5F65 | `bg-primary-fill` | Primary buttons (white text) |
+| primary-tint | #11383F | `bg-primary-tint` | Info notice, selected tab |
+| canvas | #163341 | `.app-backdrop` | Page backdrop (with gradient + grid) |
+| surface | #0D2630 | `bg-surface` | Panels, tables, inputs |
+| subtle | #11303B | `bg-subtle` | Table header, toolbars |
+| inactive | #0A1E26 | `bg-inactive` | Inactive (soft-deleted) rows |
+| text | #EAF1F3 | `text-ink` | Body text, headings |
+| text-muted | #A3B8C0 | `text-muted` | Hints, metadata |
+| border / border-strong | #24434E / #5F808B | `border-line`, `border-line-strong` | Dividers / control boundaries |
+| success / tint | #6FD3A0 / #0F3A2C | `text-success`, `bg-success-tint` | Active, Paid |
+| warning / tint | #E8B66E / #3A2C14 | `text-warning`, `bg-warning-tint` | Pending, Overpaid |
+| danger / fill / hover / tint | #F29B9B / #B43F49 / #9C3640 / #3E1C22 | `text-danger`, `bg-danger-fill`, `bg-danger-tint` | Delete, Blocked, errors |
+| neutral | #B7C6CC | `text-neutral` | Inactive badges |
 
-The brief's muted grey `#64748B` measured **4.43:1 on the canvas** (fails AA), so text-muted was darkened to `#5B6B80`.
+Print switches these tokens back to black on white (`@media print` in `globals.css`).
 
 ### Measured contrast (WCAG 2.x relative luminance)
 
-| Foreground | Background | Ratio | Requirement | Result |
-|---|---|---|---|---|
-| text #172B44 | surface #FFFFFF | 14.33 | 4.5 | Pass |
-| text #172B44 | canvas #F5F7FA | 13.35 | 4.5 | Pass |
-| text #172B44 | inactive row #EEF1F5 | 12.65 | 4.5 | Pass |
-| text #172B44 | subtle #F1F4F8 | 12.99 | 4.5 | Pass |
-| text-muted #5B6B80 | surface | 5.44 | 4.5 | Pass |
-| text-muted #5B6B80 | canvas | 5.07 | 4.5 | Pass |
-| text-muted #5B6B80 | inactive row | 4.80 | 4.5 | Pass |
-| text-muted #5B6B80 | subtle (table header) | 4.93 | 4.5 | Pass |
-| text-muted #5B6B80 | primary-tint | 4.75 | 4.5 | Pass |
-| white | primary #2455AD | 7.05 | 4.5 | Pass |
-| white | primary-hover #1C4590 | 9.12 | 4.5 | Pass |
-| primary #2455AD (links) | surface / canvas | 7.05 / 6.57 | 4.5 | Pass |
-| primary #2455AD | inactive row / primary-tint | 6.22 / 6.16 | 4.5 | Pass |
-| white | danger #B91C1C | 6.47 | 4.5 | Pass |
-| white | danger-hover #991B1B | 8.31 | 4.5 | Pass |
-| danger #B91C1C | surface / canvas | 6.47 / 6.03 | 4.5 | Pass |
-| success #166534 | success-tint | 6.31 | 4.5 | Pass |
-| warning #92400E | warning-tint | 6.34 | 4.5 | Pass |
-| danger #B91C1C | danger-tint | 5.61 | 4.5 | Pass |
-| neutral #475569 (Inactive badge, white pill with outline) | surface #FFFFFF | 7.58 | 4.5 | Pass |
-| white | nav #14243B | 15.61 | 4.5 | Pass |
-| white | nav-active #24395A | 11.62 | 4.5 | Pass |
-| nav-text-muted #A9B6C8 | nav / nav-active | 7.59 / 5.65 | 4.5 | Pass |
-| nav-focus #8FB3F5 (ring) | nav / nav-active | 7.38 / 5.50 | 3.0 (UI) | Pass |
-| primary #2455AD (focus ring) | surface / canvas | 7.05 / 6.57 | 3.0 (UI) | Pass |
-| border-strong #7A8799 (inputs) | surface / canvas / subtle | 3.65 / 3.40 / 3.31 | 3.0 (UI) | Pass |
-| border #DCE2E9 | surface | 1.30 | decorative only | n/a — never the only boundary of a control |
-| inactive #EEF1F5 | surface | 1.13 | decorative only | n/a — inactive rows also carry an "Inactive" text badge |
+| Foreground | Background | Ratio | Requirement |
+|---|---|---|---|
+| text #EAF1F3 | surface / canvas / subtle / inactive | 13.74 / 11.60 / 12.17 / 14.98 | 4.5 |
+| text-muted #A3B8C0 | surface / canvas / subtle / inactive / primary-tint | 7.61 / 6.42 / 6.74 / 8.29 / 6.12 | 4.5 |
+| primary #5CC6CE | surface / canvas / subtle / inactive / primary-tint | 7.80 / 6.58 / 6.90 / 8.50 / 6.27 | 4.5 |
+| white | primary-fill / primary-hover | 6.00 / 7.40 | 4.5 |
+| white | danger-fill / danger-hover | 5.60 / 6.96 | 4.5 |
+| danger #F29B9B | surface / canvas | 7.43 / 6.27 | 4.5 |
+| success / warning / danger | their tints | 6.92 / 7.32 / 7.13 | 4.5 |
+| neutral #B7C6CC | surface / inactive | 8.95 / 9.75 | 4.5 |
+| white / nav-text-muted | nav | 17.78 / 8.61 | 4.5 |
+| nav-text-muted | nav-active | 6.48 | 4.5 |
+| bronze #C28C58 | nav / nav-active / canvas / surface | 6.08 / 4.57 / 4.54 / 5.37 | 4.5 |
+| border-strong #5F808B | surface / canvas / subtle | 3.70 / 3.12 / 3.28 | 3.0 (UI) |
 
 ## 3. Typography
 
-- **Family:** IBM Plex Sans via `next/font/google` in `app/layout.tsx` (self-hosted at build, exposed as `--font-sans`; fallback `Segoe UI, system-ui, sans-serif`). `font-display` maps to the same family — no serif in the app.
-- **Scale:** page title 24px/32 semibold (`text-title` or `text-2xl font-semibold`) · section 16–18px semibold · body 14px/20 · table 13–14px · metadata/labels 12px/16.
-- **Numbers:** money, quantities, counts and dates in tables use `tabular-nums` (`.tabular` or the `Td numeric` prop) and are right-aligned; format with `app/ui/format.ts`.
-- Sentence case for headings and buttons; uppercase only for 12px group labels with `tracking-wide`.
+- **Headings:** Georgia serif (`h1`–`h3`, `font-display`), as on the landing page. Page title 24px, section 16–18px.
+- **Body and data:** IBM Plex Sans via `next/font/google` in `app/layout.tsx`; body 14px, table 13–14px, metadata 12px.
+- **Eyebrow labels:** monospace, uppercase, 0.14em tracking, bronze (sidebar groups and small section labels).
+- **Numbers:** money, quantities and dates in tables use `tabular-nums` and are right-aligned; format with `app/ui/format.ts`.
 
 ## 4. Spacing, grid, radius, elevation
 
@@ -181,7 +164,7 @@ Report pages print with `print:hidden` on sidebar, header bar, skip link, toolba
 
 | Do | Don't |
 |---|---|
-| Use semantic tokens (`bg-primary`, `text-muted`, `bg-inactive`) | Hard-code hex values or reintroduce teal/neon glows |
+| Use semantic tokens (`bg-primary-fill`, `text-primary`, `text-muted`) | Hard-code hex values; use the light `primary` shade behind white text |
 | One primary button per view | Several competing filled buttons |
 | Status as text badge + tint | Colour-only status, opacity-faded rows |
 | Right-align numbers with tabular numerals | Centre or left-align money columns |
@@ -196,7 +179,7 @@ Report pages print with `print:hidden` on sidebar, header bar, skip link, toolba
 
 UX guideline lookups made for this system and the rules taken from them:
 
-- `--design-system "enterprise ERP dashboard data-dense admin" --variance 3 --motion 2 --density 8` → Minimalism & Swiss Style; "subtle hover (200–250ms), sharp shadows if any, clear type hierarchy"; contrast 4.5:1, focus states, reduced motion, test 375/768/1024/1440. Its palette suggestion was not adopted (brief colours kept); its Fira font suggestion replaced by the brief's IBM Plex Sans.
+- `--design-system "enterprise ERP dashboard data-dense admin" --variance 3 --motion 2 --density 8` → Minimalism & Swiss Style (palette later replaced by the landing-page identity, §1); "subtle hover (200–250ms), sharp shadows if any, clear type hierarchy"; contrast 4.5:1, focus states, reduced motion, test 375/768/1024/1440. Its palette suggestion was not adopted (brief colours kept); its Fira font suggestion replaced by the brief's IBM Plex Sans.
 - `ux: data table` / `horizontal scroll table mobile` → "overflow-x-auto wrapper"; "ensure content fits viewport width" (no page-level horizontal scroll).
 - `ux: form error summary validation` → focusable error summary at the top of the form, focus it after failed submit, keep inline errors; errors via `role="alert"`.
 - `ux: inline field error aria-describedby` → specific error below the input referenced with `aria-describedby`.

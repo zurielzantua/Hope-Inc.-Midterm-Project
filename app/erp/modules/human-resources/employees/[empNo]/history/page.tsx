@@ -46,7 +46,7 @@ export default async function EmployeeHistoryPage({ params, searchParams }: JobH
         basePath={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history`} />
       <section className="rounded-md border border-line bg-surface p-4 shadow-soft">
         <div className="mt-6 border-t border-line pt-4">
-          <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-teal underline">Back to Employees</Link>
+          <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-primary underline">Back to Employees</Link>
         </div>
       </section>
     </ErpShell>

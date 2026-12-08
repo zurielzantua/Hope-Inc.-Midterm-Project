@@ -43,7 +43,7 @@ function pageContext(currentPath: string, modules: readonly ErpModule[]) {
 }
 
 function groupHeading(label: string) {
-  return <p className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wide text-nav-muted">{label}</p>;
+  return <p className="px-3 pb-1 pt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-bronze">{label}</p>;
 }
 
 export async function ErpShell({ role, modules, currentPath, moduleLinksUnavailable = false, children }: ErpShellProps) {
@@ -61,10 +61,10 @@ export async function ErpShell({ role, modules, currentPath, moduleLinksUnavaila
       <aside className="fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-nav text-white transition-transform duration-base max-lg:invisible max-lg:-translate-x-full max-lg:shadow-overlay max-lg:group-data-[nav-open=true]/shell:visible max-lg:group-data-[nav-open=true]/shell:translate-x-0 print:hidden" id={SIDEBAR_ID} aria-label="Sidebar">
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4">
           <Link href="/erp" className="flex items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nav-focus">
-            <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-control bg-primary text-sm font-bold">H</span>
+            <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-control border border-teal/50 bg-teal/15 text-sm font-bold text-white shadow-[0_0_18px_rgb(11_110_117_/_0.28)]">H</span>
             <span className="leading-tight">
-              <span className="block text-sm font-semibold tracking-wide">HOPE ERP</span>
-              <span className="block text-xs text-nav-muted">Hope, Inc.</span>
+              <span className="block text-sm font-bold">Hope, Inc.</span>
+              <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-nav-muted">ERP System</span>
             </span>
           </Link>
           <DrawerCloseButton />

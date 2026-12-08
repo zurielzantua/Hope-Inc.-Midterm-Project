@@ -17,9 +17,9 @@ function ErrorPage({ message }: { message: string }) {
   return (
     <main className="min-h-screen bg-cloud px-4 py-5 text-ink sm:px-6 lg:px-8">
       <section role="alert" className="mx-auto max-w-3xl rounded-md border border-error/30 bg-surface p-5 shadow-soft">
-        <h1 className="font-display text-xl font-bold text-navy">Human Resources is unavailable</h1>
+        <h1 className="font-display text-xl font-bold text-ink">Human Resources is unavailable</h1>
         <p className="mt-2 text-sm text-muted">{message}</p>
-        <Link href="/" className="mt-4 inline-flex font-semibold text-teal underline">Return to sign in</Link>
+        <Link href="/" className="mt-4 inline-flex font-semibold text-primary underline">Return to sign in</Link>
       </section>
     </main>
   );
@@ -53,7 +53,7 @@ export default async function JobPage({ searchParams }: JobPageProps) {
       <HrSectionNavigation current="jobs" />
 
       <section className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">Human Resources</p>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-title text-ink">Jobs</h1>
@@ -110,7 +110,7 @@ export default async function JobPage({ searchParams }: JobPageProps) {
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-3">
                               {canEdit && job.status !== 'inactive' && <Link href={`/erp/modules/human-resources/jobs/${encodeURIComponent(job.jobCode)}/edit`}
-                                className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                                className="font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                               {(job.status === 'inactive' ? canRestore : canDelete) && (
                                 <JobStatusAction jobCode={job.jobCode} isDeleted={job.status === 'inactive'} canDelete={canDelete} canRestore={canRestore} />
                               )}

@@ -51,7 +51,7 @@ export function EmployeeHistoryTimeline({ employee, records: loadedRecords, curr
       </div>
 
       <section aria-label="Current position" className="mt-5 rounded-md border border-teal/20 bg-teal/5 p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-teal">Current Job / Department</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-primary">Current Job / Department</h2>
         <p className="mt-2 text-sm font-semibold text-ink">
           {currentPosition
             ? `${currentPosition.jobCode}${currentPosition.jobDescription ? ` · ${currentPosition.jobDescription}` : ''}${currentPosition.departmentName ? ` · ${currentPosition.departmentName}` : ''}`
@@ -95,7 +95,7 @@ export function EmployeeHistoryTimeline({ employee, records: loadedRecords, curr
                   {isManager && <td className="px-4 py-3">{record.stamp || '—'}</td>}
                   {showActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
                     {canEdit && record.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/${encodeURIComponent(record.jobCode)}/${encodeURIComponent(record.effectiveDate)}`}
-                      className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                      className="font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                     <EmployeeHistoryStatusAction employeeNo={employee.employeeNo} jobCode={record.jobCode}
                       effectiveDate={record.effectiveDate} isDeleted={record.recordStatus === 'inactive'}
                       canDelete={canDelete} canRestore={canRestore} />

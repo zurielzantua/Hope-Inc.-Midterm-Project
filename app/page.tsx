@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Notice } from "@/app/ui";
 import { googleAuthMessages, isGoogleAuthEnabled, readGoogleAuthNotice, type GoogleAuthNotice } from "@/lib/auth/google-oauth";
 
 const googleAuthEnabled = isGoogleAuthEnabled(process.env.NEXT_PUBLIC_HOPE_GOOGLE_AUTH_ENABLED);
@@ -10,8 +9,8 @@ const googleAuthEnabled = isGoogleAuthEnabled(process.env.NEXT_PUBLIC_HOPE_GOOGL
 function ContinueWithGoogle({ disabled = false }: { disabled?: boolean }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-3 text-meta text-muted" aria-hidden="true">
-        <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
+      <div className="flex items-center gap-3 text-xs text-white/45" aria-hidden="true">
+        <span className="h-px flex-1 bg-white/15" />or<span className="h-px flex-1 bg-white/15" />
       </div>
       {/* A same-site form POST starts the PKCE redirect; see app/api/auth/google/route.ts. */}
       <form method="post" action="/api/auth/google">
@@ -19,14 +18,14 @@ function ContinueWithGoogle({ disabled = false }: { disabled?: boolean }) {
           type="submit"
           disabled={disabled || !googleAuthEnabled}
           aria-describedby={googleAuthEnabled ? undefined : "google-auth-unavailable"}
-          className="button-secondary w-full"
+          className="button-secondary w-full border-white/20 bg-white/5 text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span className="mr-2 font-bold" aria-hidden="true">G</span>
           Continue with Google
         </button>
       </form>
       {!googleAuthEnabled && (
-        <p id="google-auth-unavailable" className="text-center text-meta text-muted">
+        <p id="google-auth-unavailable" className="text-center text-xs text-white/55">
           Google sign-in is not configured for this system.
         </p>
       )}
@@ -36,29 +35,39 @@ function ContinueWithGoogle({ disabled = false }: { disabled?: boolean }) {
 
 const modules = [
   {
-    name: "Customers",
-    description: "Maintain customer records and contact information.",
+    name: "Product Management System",
+    description: "Track inventory, pricing, product lifecycle, and supplier performance in one place.",
+    icon: "PR",
   },
   {
-    name: "Products",
-    description: "Maintain the product catalogue and review price history.",
+    name: "Human Resource Management System",
+    description: "Manage recruitment, payroll, attendance, learning and people performance at scale.",
+    icon: "HR",
   },
   {
-    name: "Human Resources",
-    description: "Maintain employee, job and department records.",
+    name: "Sales Management System",
+    description: "Handle pipelines, quotations, revenue forecasting, and field sales execution.",
+    icon: "SA",
   },
   {
-    name: "Sales",
-    description: "Record sales and payments and review customer balances.",
+    name: "Customer Management System",
+    description: "Centralize customers, support requests, lifecycle journeys, and retention insights.",
+    icon: "CX",
   },
-  {
-    name: "Reports",
-    description: "Review and print sales, product and employee reports.",
-  },
-  {
-    name: "User Management",
-    description: "Manage accounts and assign module access and action rights.",
-  },
+];
+
+const quickStats = [
+  { label: "Active users", value: "24k+" },
+  { label: "Monthly revenue", value: "$1.8M" },
+  { label: "Operational uptime", value: "99.9%" },
+  { label: "Response time", value: "< 2 min" },
+];
+
+const featureHighlights = [
+  "Unified operations dashboard",
+  "Role-based access and secure data access",
+  "Real-time inventory and sales visibility",
+  "Smart reporting for leadership teams",
 ];
 
 type AuthView = "login" | "register";
@@ -96,10 +105,10 @@ function RegistrationForm({
   const isSuccess = status === "success";
   const isError = ["invalid", "duplicate", "rate-limited", "unavailable", "error"].includes(status);
   const feedbackClass = isSuccess
-    ? "border-success/30 bg-success-tint text-ink"
+    ? "border-success/45 bg-success/15 text-white"
     : isError
-      ? "border-danger/30 bg-danger-tint text-ink"
-      : "border-primary/30 bg-primary-tint text-ink";
+      ? "border-error/45 bg-error/10 text-white"
+      : "border-teal/45 bg-teal/10 text-white";
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,8 +133,8 @@ function RegistrationForm({
 
   return (
     <div>
-      <h2 className="text-section text-ink">Create your account</h2>
-      <p className="mt-1 text-sm text-muted">New accounts start as User and need admin approval.</p>
+      <h2 className="font-display text-lg font-semibold text-white">Create your account</h2>
+      <p className="mt-1 text-sm text-white/65">New accounts start as User and need admin approval.</p>
 
       {status !== "idle" && (
         <div
@@ -209,10 +218,10 @@ function RegistrationForm({
         </div>
       )}
 
-      <p className="mt-4 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-sm text-white/65">
         Already have an account?{" "}
         <a
-          className="button-link"
+          className="font-semibold text-bronze underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60"
           href="#access-panel"
           onClick={onSignIn}
         >
@@ -331,37 +340,95 @@ export default function HomePage() {
   ];
 
   return (
-    <main className="min-h-screen bg-cloud text-ink">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <p className="font-semibold text-ink">HOPE ERP</p>
-          <nav aria-label="Public navigation" className="flex flex-wrap gap-1">
-            <a href="#modules" className="button-link">Modules</a>
-            <a href="#security" className="button-link">Access</a>
-            <a href="#contact" className="button-link">Support</a>
+    <main className="app-shell min-h-screen">
+      <header className="mx-auto max-w-7xl px-4 pb-8 pt-5 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md border border-teal/50 bg-teal/15 text-lg font-bold text-white shadow-[0_0_18px_rgba(11,110,117,0.28)]">
+              H
+            </div>
+            <div>
+              <p className="text-base font-bold text-white">Hope, Inc.</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">ERP System</p>
+            </div>
+          </div>
+
+          <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto font-mono text-xs font-medium uppercase tracking-wide text-white/65 sm:order-none sm:w-auto sm:gap-6">
+            <a href="#modules" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Modules</a>
+            <a href="#security" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Security</a>
+            <a href="#contact" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Contact</a>
           </nav>
+
+          <div className="flex items-center gap-2">
+            <a href="#access-panel" onClick={() => openAuthPanel("login")} className="button-secondary min-h-10 border-white/20 bg-white/5 px-3 text-white hover:bg-white/10">
+              Sign In
+            </a>
+            <a href="#access-panel" onClick={() => openAuthPanel("register")} className="button-primary min-h-10 px-3">
+              Register
+            </a>
+          </div>
         </div>
       </header>
 
-      <section className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_26rem] lg:gap-12 lg:py-12">
-        <div className="space-y-2 lg:py-5">
-          <h1 className="text-2xl font-semibold leading-tight sm:text-3xl">Hope, Inc. operations workspace</h1>
-          <p className="max-w-prose text-sm leading-6 text-muted">Access customer and product records, employee information, sales transactions and reports from one workspace.</p>
-          <div className="hidden flex-wrap gap-2 pt-3 lg:flex">
-            <a href="#access-panel" onClick={() => openAuthPanel("login")} className="button-primary">Sign In</a>
-            <a href="#access-panel" onClick={() => openAuthPanel("register")} className="button-secondary">Register</a>
+      <section className="mx-auto grid max-w-7xl gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:px-8">
+        <div className="pt-4 lg:pt-12">
+          <div className="mb-5 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-bronze">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal shadow-[0_0_10px_rgba(11,110,117,0.9)]" aria-hidden="true" />
+            Transform operations
+          </div>
+
+          <h1 className="neon-heading font-display max-w-xl text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-[3.5rem]">
+            The smarter ERP for growing teams.
+          </h1>
+
+          <p className="mt-5 max-w-xl text-base leading-7 text-white/70 sm:text-lg">
+            Hope, Inc. unifies product operations, human resources, sales performance, and customer experience into one modern platform built for scale.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <a href="#access-panel" onClick={() => openAuthPanel("login")} className="button-primary px-5">
+              Sign In to Dashboard
+            </a>
+            <a href="#access-panel" onClick={() => openAuthPanel("register")} className="button-secondary border-white/20 bg-white/5 px-5 text-white hover:bg-white/10">
+              Register
+            </a>
+          </div>
+
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {quickStats.map((stat) => (
+              <div key={stat.label} className="neon-panel relative overflow-hidden rounded-md border border-teal/30 bg-[#0d2630]/85 p-4">
+                <span className="absolute right-3 top-3 h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_8px_rgba(35,120,86,0.8)]" aria-hidden="true" />
+                <div className="neon-value font-mono text-2xl font-bold text-white">{stat.value}</div>
+                <div className="mt-1 font-mono text-[10px] uppercase tracking-wide text-white/55">{stat.label}</div>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div id="access-panel" className="rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
-                <div role="group" aria-label="Account access" className="grid grid-cols-2 gap-1 rounded-control border border-line bg-subtle p-1">
+        <div id="access-panel" className="lg:pt-8">
+          <div className="overflow-hidden rounded-md border border-teal/40 bg-[#0b2029]/95 shadow-[0_0_36px_rgba(11,110,117,0.18)]">
+            <div className="border-b border-white/10 bg-white/[0.03] p-4 sm:p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-error" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-warning" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-success" />
+                </div>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-bronze">Secure access</span>
+              </div>
+
+              <div>
+                <div className="grid grid-cols-2 gap-1 rounded-sm border border-white/10 bg-black/20 p-1">
                   {tabs.map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => openAuthPanel(tab.id)}
-                      aria-pressed={activeTab === tab.id}
-                      className={activeTab === tab.id ? "button-primary" : "button-tertiary"}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`min-h-11 min-w-0 rounded-md px-1.5 py-2 text-center text-xs font-semibold leading-4 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/35 focus-visible:ring-offset-1 sm:px-3 sm:text-sm sm:leading-5 ${
+                        activeTab === tab.id
+                          ? "bg-teal text-white shadow-[0_0_14px_rgba(11,110,117,0.4)]"
+                          : "text-white/60 hover:bg-white/5 hover:text-white"
+                      }`}
                     >
                       {tab.label}
                     </button>
@@ -370,13 +437,16 @@ export default function HomePage() {
 
                 <div className="mt-5 space-y-4">
                   {googleNotice && (
-                    <Notice tone={googleAuthMessages[googleNotice].tone === "error" ? "error" : "success"}>
+                    <p
+                      role={googleAuthMessages[googleNotice].tone === "error" ? "alert" : "status"}
+                      className={`rounded-sm border px-3 py-2.5 text-sm text-white ${googleAuthMessages[googleNotice].tone === "error" ? "border-error/45 bg-error/10" : "border-success/45 bg-success/15"}`}
+                    >
                       {googleAuthMessages[googleNotice].text}
-                    </Notice>
+                    </p>
                   )}
                   {activeTab === "login" && (
                     <form className="space-y-4" method="post" action="/api/auth/login" onSubmit={handleLogin} aria-busy={loginBusy}>
-                      {loginError && <Notice tone="error">{loginError}</Notice>}
+                      {loginError && <p role="alert" className="rounded-sm border border-error/45 bg-error/10 px-3 py-2.5 text-sm text-white">{loginError}</p>}
                       <div>
                         <label className="field-label" htmlFor="login-email">
                           Email address
@@ -407,9 +477,9 @@ export default function HomePage() {
                         />
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-muted">
+                      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-white/65">
                         <span>Need a first password? Contact an administrator.</span>
-                        <Link href="/forgot-password" className="button-link">
+                        <Link href="/forgot-password" className="font-semibold text-bronze underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">
                           Forgot password?
                         </Link>
                       </div>
@@ -435,30 +505,89 @@ export default function HomePage() {
                   )}
 
                 </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section id="modules" className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
-        <h2 className="mb-3 text-section">Workspace modules</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section id="modules" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-8 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
+          <div>
+            <p className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-bronze"><span className="h-px w-5 bg-bronze" aria-hidden="true" />Core modules</p>
+            <h2 className="font-display mt-2 text-2xl font-bold text-white sm:text-3xl">Everything your teams need to run smarter.</h2>
+          </div>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {modules.map((module) => (
-            <article key={module.name} className="rounded-panel border border-line bg-surface p-4">
-              <h3 className="font-semibold">{module.name}</h3>
-              <p className="mt-1 text-sm leading-5 text-muted">{module.description}</p>
+            <article key={module.name} className="neon-panel group relative overflow-hidden rounded-md border border-white/10 bg-[#0d2630]/90 p-5 transition-all hover:-translate-y-1 hover:border-teal/50 hover:shadow-[0_0_26px_rgba(11,110,117,0.2)]">
+              <span className="absolute right-0 top-0 h-px w-16 bg-gradient-to-l from-bronze to-transparent" aria-hidden="true" />
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-teal/30 bg-teal/10 font-mono text-xs font-bold tracking-wide text-white">
+                {module.icon}
+              </div>
+              <h3 className="font-display mt-4 text-base font-semibold leading-6 text-white">{module.name}</h3>
+              <p className="mt-2 text-sm leading-6 text-white/65">{module.description}</p>
             </article>
           ))}
         </div>
       </section>
 
-      <section id="security" className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
-        <h2 className="text-section">Workspace access</h2>
-        <p className="mt-1 text-sm text-muted">New accounts require approval. Your role and assigned rights determine the modules and actions available to you.</p>
+      <section id="security" className="border-y border-white/10 bg-[#081a22] text-white">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+            <div>
+              <p className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-bronze"><span className="h-px w-5 bg-bronze" aria-hidden="true" />Why teams choose Hope</p>
+              <h2 className="font-display mt-3 text-2xl font-bold sm:text-3xl">Built for secure growth, insight, and accountability.</h2>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {featureHighlights.map((item) => (
+                  <div key={item} className="flex items-center gap-3 border-t border-white/10 py-3 text-sm text-white/75">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border border-success/50 bg-success/20 font-mono text-xs text-white">✓</span>
+                    {item}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-l-2 border-bronze/70 pl-5 sm:pl-6">
+              <div className="border-y border-white/15 py-4">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-bronze">Executive overview</p>
+                <div className="mt-4 flex items-end justify-between">
+                  <div>
+                    <div className="text-3xl font-bold text-white">86%</div>
+                    <div className="text-sm text-white/70">Faster team reporting</div>
+                  </div>
+                  <div className="rounded-sm border border-success/50 bg-success/20 px-2 py-1 font-mono text-xs font-semibold text-white">+18.4%</div>
+                </div>
+
+                <div className="mt-6 space-y-3">
+                  {[75, 58, 90, 76].map((value, index) => (
+                    <div key={value}>
+                      <div className="mb-1 flex justify-between font-mono text-[10px] uppercase tracking-wide text-white/55">
+                        <span>{["Product", "HR", "Sales", "Support"][index]}</span>
+                        <span>{value}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/15">
+                        <div className="h-2 rounded-full bg-white/85" style={{ width: `${value}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <footer id="contact" className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-sm text-muted sm:px-6">
-          <span className="font-semibold text-ink">Hope, Inc. ERP</span>
-          <span>For account help, contact your ERP administrator.</span>
+      <footer id="contact" className="border-t border-white/10 bg-black/20">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-sm text-white/55 sm:px-6 lg:flex-row lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-sm border border-teal/40 bg-teal/15 font-mono text-sm font-bold text-white">
+              H
+            </div>
+            <span className="font-semibold text-white">Hope, Inc. ERP</span>
+          </div>
+          <div>© 2026 Hope, Inc. All rights reserved.</div>
         </div>
       </footer>
     </main>

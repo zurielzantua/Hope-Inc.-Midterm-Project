@@ -78,7 +78,7 @@ export function PriceHistoryForm({ mode, product, price }: PriceHistoryFormProps
         </form>
 
         <aside className="h-fit rounded-md border border-teal/20 bg-teal/5 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-teal">Rights &amp; History</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-primary">Rights &amp; History</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink">
             <li>This form is available only with the matching price action right.</li>
             <li>The selected Product Code is fixed to the parent Product.</li>

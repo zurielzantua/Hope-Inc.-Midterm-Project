@@ -171,7 +171,7 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
           {!loading && loadError && (
             <div role="alert" className="rounded-md border border-error/30 bg-error/10 p-4 text-sm text-ink">
               <p>{loadError}</p>
-              <button type="button" className="mt-3 font-semibold text-navy underline" onClick={() => setReloadKey((key) => key + 1)} disabled={saving}>Try again</button>
+              <button type="button" className="mt-3 font-semibold text-ink underline" onClick={() => setReloadKey((key) => key + 1)} disabled={saving}>Try again</button>
             </div>
           )}
 
@@ -183,7 +183,7 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
                 return (
                   <section key={module.moduleCode} aria-labelledby={`rights-module-${module.moduleCode}`} className="rounded-md bg-cloud p-3 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <label className="flex min-h-10 items-center gap-2 font-semibold text-navy">
+                      <label className="flex min-h-10 items-center gap-2 font-semibold text-ink">
                         <input
                           type="checkbox"
                           checked={moduleOn}
@@ -194,7 +194,7 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
                         />
                         <span id={`rights-module-${module.moduleCode}`}>{module.moduleName}</span>
                       </label>
-                      <div className="flex items-center gap-2 text-sm font-semibold text-navy">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                         <button type="button" className="button-link" aria-label={`Enable ${module.moduleName} and select all actions`} onClick={() => selectAllInModule(module.moduleId, module.rights, true)} disabled={saving}>All</button>
                         <button type="button" className="button-link" aria-label={`Disable ${module.moduleName} and clear all actions`} onClick={() => selectAllInModule(module.moduleId, module.rights, false)} disabled={saving}>None</button>
                       </div>

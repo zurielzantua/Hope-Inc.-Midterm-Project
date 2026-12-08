@@ -18,9 +18,9 @@ function ErrorPage({ message }: { message: string }) {
   return (
     <main className="min-h-screen bg-cloud px-4 py-5 text-ink sm:px-6 lg:px-8">
       <section role="alert" className="mx-auto max-w-3xl rounded-md border border-error/30 bg-surface p-5 shadow-soft">
-        <h1 className="font-display text-xl font-bold text-navy">Human Resources is unavailable</h1>
+        <h1 className="font-display text-xl font-bold text-ink">Human Resources is unavailable</h1>
         <p className="mt-2 text-sm text-muted">{message}</p>
-        <Link href="/" className="mt-4 inline-flex font-semibold text-teal underline">Return to sign in</Link>
+        <Link href="/" className="mt-4 inline-flex font-semibold text-primary underline">Return to sign in</Link>
       </section>
     </main>
   );
@@ -60,7 +60,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
       <HrSectionNavigation current="employees" />
 
       <section className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">Human Resources</p>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-title text-ink">Employees</h1>
@@ -121,7 +121,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">
                           <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/profile`}
                             aria-label={`Employee profile ${employee.employeeNo}`}
-                            className="text-navy underline decoration-line underline-offset-4 hover:text-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{employee.employeeNo}</Link>
+                            className="text-ink underline decoration-line underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">{employee.employeeNo}</Link>
                         </th>
                         <td className="px-4 py-3">{employee.lastName || '—'}</td>
                         <td className="px-4 py-3">{employee.firstName || '—'}</td>
@@ -134,11 +134,11 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
                           {/* Guide §3.5: "The History button on an employee opens JOBHISTORY". */}
                           {canViewJobHistory && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history`}
-                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">History</Link>}
+                            className="font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">History</Link>}
                           {canEditEmployee && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
-                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                            className="font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                           {canAddHistoryWithoutViewing && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/new`}
-                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Add History</Link>}
+                            className="font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Add History</Link>}
                           <EmployeeStatusAction employeeNo={employee.employeeNo}
                             isDeleted={employee.recordStatus === 'inactive'}
                             canDelete={canDeleteEmployee} canRestore={canRestoreEmployee} />

@@ -100,7 +100,7 @@ export function DepartmentForm({ mode, role, department }: DepartmentFormProps) 
         </form>
 
         <aside className="h-fit rounded-md border border-teal/20 bg-teal/5 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-teal">Rights &amp; validation</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-primary">Rights &amp; validation</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink">
             <li>This form is available only when the matching Department action right is assigned.</li>
             <li>Department Code is unique and cannot be changed after creation.</li>

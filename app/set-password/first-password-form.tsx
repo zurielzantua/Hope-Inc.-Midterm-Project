@@ -128,14 +128,14 @@ export function FirstPasswordForm() {
 
   return (
     <div className="px-1 pb-1 pt-7 sm:px-3">
-      <h1 className="font-display text-2xl font-bold text-navy sm:text-3xl">Set your first password</h1>
+      <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">Set your first password</h1>
       <p className="mt-2 text-sm text-muted">Continue using your one-time invitation.</p>
       {message && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-sm text-ink">{message}</p>}
 
       {stage === 'loading' && <p role="status" className="mt-5 text-sm text-muted">Checking your setup session…</p>}
       {stage === 'verify' && (
         <div className="mt-5 space-y-4">
-          <p className="rounded-md bg-teal/10 px-3 py-2 text-sm text-navy">Verify the invitation to continue. You will not be signed in to the ERP yet.</p>
+          <p className="rounded-md bg-teal/10 px-3 py-2 text-sm text-ink">Verify the invitation to continue. You will not be signed in to the ERP yet.</p>
           <button type="button" className="button-primary w-full" disabled={busy} onClick={verifyInvitation}>
             {busy ? 'Verifying…' : 'Verify invitation'}
           </button>
@@ -143,7 +143,7 @@ export function FirstPasswordForm() {
       )}
       {stage === 'password' && (
         <form className="mt-5 space-y-4" onSubmit={submitPassword} aria-busy={busy}>
-          <p className="rounded-md bg-teal/10 px-3 py-2 text-sm text-navy">Email link verified. Complete setup before signing in.</p>
+          <p className="rounded-md bg-teal/10 px-3 py-2 text-sm text-ink">Email link verified. Complete setup before signing in.</p>
           <div>
             <label className="field-label" htmlFor="first-password">New password</label>
             <input className="form-input" id="first-password" name="password" type="password" autoComplete="new-password" minLength={6} maxLength={1024} required disabled={busy} />
@@ -156,7 +156,7 @@ export function FirstPasswordForm() {
         </form>
       )}
       {stage === 'success' && <p role="status" className="mt-5 rounded-md bg-success/10 px-3 py-2 text-sm text-ink">Your password is set. Sign in with your new password.</p>}
-      {(stage === 'invalid' || stage === 'success') && <a href="/" className="mt-5 inline-block font-semibold text-teal underline underline-offset-4">Go to sign in</a>}
+      {(stage === 'invalid' || stage === 'success') && <a href="/" className="mt-5 inline-block font-semibold text-primary underline underline-offset-4">Go to sign in</a>}
     </div>
   );
 }
