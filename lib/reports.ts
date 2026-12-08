@@ -1,14 +1,15 @@
 import type { ErpModule } from '@/lib/auth/erp-modules';
 
 export const REPORTS = [
-  { code: 'product-master-list', right: 'product_master_list', title: 'Product Master List', description: 'Active Products and their current effective prices.' },
-  { code: 'active-employees', right: 'active_employees', title: 'Active Employees', description: 'Employees who have not separated.' },
-  { code: 'all-employees', right: 'all_employees', title: 'All Employees', description: 'Employees, including separated staff.' },
-  { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', description: 'Chronological Job and Department assignments; salary appears only with the View Job History right.' },
+  { code: 'product-master-list', right: 'product_master_list', title: 'Product Master List', heading: 'Product Master List (Current Price)', description: 'Active Products and their current effective prices.' },
+  { code: 'active-employees', right: 'active_employees', title: 'Active Employees', heading: 'Active Employees (Not Separated)', description: 'Employees who have not separated.' },
+  { code: 'all-employees', right: 'all_employees', title: 'All Employees', heading: 'All Employees (Including Separated)', description: 'Employees, including separated staff.' },
+  { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', heading: 'Employee Job History', description: 'Chronological Job and Department assignments; salary appears only with the View Job History right.' },
 ] as const;
 
 export type ReportCode = typeof REPORTS[number]['code'];
-export type ReportColumn = { key: string; label: string };
+/** `format: 'money'` columns hold plain decimal text and are rendered as $1,234.50 (prototype money format). */
+export type ReportColumn = { key: string; label: string; format?: 'money' };
 export type ReportRow = Record<string, string | null>;
 export type ReportEmployeeOption = { employeeNo: string; name: string };
 export type ReportAccess = { role: 'user' | 'admin' | 'superadmin'; modules: ErpModule[]; rights: string[] };
@@ -71,16 +72,40 @@ function reportSelection(access: ReportAccess, code: unknown): ReportSelection |
   return { access, definition };
 }
 
-function employeeColumns(manager: boolean, includeSeparation: boolean): ReportColumn[] {
+/**
+ * Guide section 3.7, Figs. 31/32: Emp No, Last Name, First Name, Gender, Birth Date, Hire Date;
+ * All Employees adds Sep Date and an employment Status (Active / Separated from sepDate).
+ * Record Status/Stamp are not report columns: reports read active (not soft-deleted) rows only.
+ */
+function employeeColumns(includeSeparation: boolean): ReportColumn[] {
   return [
     { key: 'employeeNo', label: 'Employee No.' },
-    { key: 'firstName', label: 'First Name' },
     { key: 'lastName', label: 'Last Name' },
+    { key: 'firstName', label: 'First Name' },
     { key: 'gender', label: 'Gender' },
+    { key: 'birthDate', label: 'Birth Date' },
     { key: 'hireDate', label: 'Hire Date' },
-    ...(includeSeparation ? [{ key: 'separationDate', label: 'Separation Date' }] : []),
-    ...(manager ? [{ key: 'recordStatus', label: 'Status' }, { key: 'stamp', label: 'Stamp' }] : []),
+    ...(includeSeparation ? [{ key: 'separationDate', label: 'Separation Date' }, { key: 'employmentStatus', label: 'Status' }] : []),
   ];
+}
+
+/** Employment status for the All Employees report: an employee with a separation date is Separated. */
+export function employmentStatus(separationDate: string | null | undefined) {
+  return separationDate ? 'Separated' : 'Active';
+}
+
+export function formatReportMoney(value: string | null | undefined) {
+  if (value === null || value === undefined || value === '') return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return value;
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+}
+
+/** Display text for one report cell; money columns get the $ format, empty cells show an em dash. */
+export function reportCellText(column: ReportColumn, row: ReportRow) {
+  const value = row[column.key];
+  if (column.format === 'money') return formatReportMoney(value) ?? '—';
+  return value || '—';
 }
 
 export async function loadReportIndex(deps: Dependencies): Promise<ReportIndexResult> {
@@ -111,10 +136,10 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
     if (definition.code === 'product-master-list') {
       return { kind: 'ok', access, report: {
         code: definition.code,
-        title: definition.title,
+        title: definition.heading,
         columns: [
           { key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Description' },
-          { key: 'unit', label: 'Unit' }, { key: 'currentPrice', label: 'Current Price' },
+          { key: 'unit', label: 'Unit' }, { key: 'currentPrice', label: 'Current Price', format: 'money' },
         ],
         rows: await deps.listProducts(),
       } };
@@ -123,14 +148,15 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
     if (definition.code === 'active-employees' || definition.code === 'all-employees') {
       return { kind: 'ok', access, report: {
         code: definition.code,
-        title: definition.title,
-        columns: employeeColumns(access.role !== 'user', definition.code === 'all-employees'),
-        rows: await deps.listEmployees(definition.code),
+        title: definition.heading,
+        columns: employeeColumns(definition.code === 'all-employees'),
+        rows: (await deps.listEmployees(definition.code)).map((row) => definition.code === 'all-employees'
+          ? { ...row, employmentStatus: employmentStatus(row.separationDate) } : row),
       } };
     }
 
     if (employeeNoValue === undefined || employeeNoValue === '') {
-      return { kind: 'select_employee', access, title: definition.title, employees: await deps.listHistoryEmployees() };
+      return { kind: 'select_employee', access, title: definition.heading, employees: await deps.listHistoryEmployees() };
     }
     if (typeof employeeNoValue !== 'string' || !/^[A-Za-z0-9-]{1,5}$/.test(employeeNoValue.trim())) {
       return { kind: 'invalid', message: 'Choose a valid Employee.' };
@@ -141,7 +167,7 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
     const manager = access.role !== 'user';
     return { kind: 'ok', access, report: {
       code: definition.code,
-      title: definition.title,
+      title: definition.heading,
       subtitle: history.includesSalary
         ? `${history.employeeNo} · ${history.employeeName}`
         : `${history.employeeNo} · ${history.employeeName} · Salary hidden: the View Job History right is not assigned.`,
@@ -151,7 +177,7 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
         { key: 'jobDescription', label: 'Job' },
         { key: 'departmentCode', label: 'Department Code' },
         { key: 'departmentName', label: 'Department' },
-        ...(history.includesSalary ? [{ key: 'salary', label: 'Salary' }] : []),
+        ...(history.includesSalary ? [{ key: 'salary', label: 'Salary', format: 'money' as const }] : []),
         ...(manager ? [{ key: 'recordStatus', label: 'Status' }, { key: 'stamp', label: 'Stamp' }] : []),
       ],
       rows: history.records.map((record) => ({
@@ -161,7 +187,7 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
         departmentCode: record.departmentCode,
         departmentName: record.departmentName,
         ...(history.includesSalary ? { salary: record.salary ?? null } : {}),
-        ...(manager ? { recordStatus: record.recordStatus ?? 'active', stamp: record.stamp ?? null } : {}),
+        ...(manager ? { recordStatus: record.recordStatus === 'inactive' ? 'Inactive' : 'Active', stamp: record.stamp ?? null } : {}),
       })),
     } };
   } catch {

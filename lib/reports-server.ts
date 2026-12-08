@@ -100,23 +100,18 @@ function nullable(value: unknown) {
   throw new Error('Invalid report field');
 }
 
-function mapEmployee(value: unknown, manager: boolean): ReportRow {
+function mapEmployee(value: unknown): ReportRow {
   const row = record(value);
   if (typeof row.empno !== 'string') throw new Error('Invalid Employee report row');
-  const result: ReportRow = {
+  return {
     employeeNo: row.empno,
-    firstName: nullable(row.firstname),
     lastName: nullable(row.lastname),
+    firstName: nullable(row.firstname),
     gender: nullable(row.gender),
+    birthDate: nullable(row.birthdate),
     hireDate: nullable(row.hiredate),
     separationDate: nullable(row.sepdate),
   };
-  if (manager) {
-    if (typeof row.is_deleted !== 'boolean') throw new Error('Invalid Employee report row');
-    result.recordStatus = row.is_deleted ? 'Inactive' : 'Active';
-    result.stamp = nullable(row.stamp);
-  }
-  return result;
 }
 
 function mapHistoryEmployee(value: unknown): ReportEmployeeOption {
@@ -163,22 +158,14 @@ export function reportDependencies() {
       return products.map((product) => ({ ...product, currentPrice: prices.get(product.productCode) ?? null }));
     },
     async listEmployees(report: 'active-employees' | 'all-employees'): Promise<ReportRow[]> {
-      const access = await requireReportAccess(report);
-      const activeOnly = report === 'active-employees';
-      const manager = access.role !== 'user';
-      if (!manager) {
-        let query = adminClient().from('employee_active').select('empno,firstname,lastname,gender,hiredate,sepdate');
-        if (activeOnly) query = query.is('sepdate', null);
-        const { data, error } = await query.order('empno', { ascending: true });
-        if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
-        return data.map((value: unknown) => mapEmployee(value, false));
-      }
-      const table = activeOnly ? 'employee_active' : 'employee';
-      let query = adminClient().from(table).select('empno,firstname,lastname,gender,hiredate,sepdate,is_deleted,stamp');
-      if (activeOnly) query = query.is('sepdate', null);
+      // Guide section 3.7 / Figs. 31-32: every role reads the same active (not soft-deleted) rows;
+      // the report right granted by an Admin is what allows Birth Date to be shown here.
+      await requireReportAccess(report);
+      let query = adminClient().from('employee_active').select('empno,lastname,firstname,gender,birthdate,hiredate,sepdate');
+      if (report === 'active-employees') query = query.is('sepdate', null);
       const { data, error } = await query.order('empno', { ascending: true });
       if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
-      return data.map((value: unknown) => mapEmployee(value, true));
+      return data.map(mapEmployee);
     },
     async listHistoryEmployees(): Promise<ReportEmployeeOption[]> {
       const access = await requireReportAccess('employee-job-history');

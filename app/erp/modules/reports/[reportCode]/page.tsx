@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../erp-shell';
-import { loadReportPage } from '@/lib/reports';
+import { loadReportPage, reportCellText } from '@/lib/reports';
 import { reportDependencies } from '@/lib/reports-server';
 import { ReportPrintActions } from '../print-button';
 
@@ -79,7 +79,7 @@ export default async function ReportPage({ params, searchParams }: ReportPagePro
               </thead>
               <tbody>
                 {result.report.rows.map((row, index) => <tr key={`${index}-${row.employeeNo ?? row.productCode ?? row.effectiveDate ?? ''}`} className="border-t border-line bg-surface text-ink">
-                  {result.report.columns.map((column) => <td key={column.key} className="whitespace-nowrap px-4 py-3 print:whitespace-normal print:px-2 print:py-1">{row[column.key] || '—'}</td>)}
+                  {result.report.columns.map((column) => <td key={column.key} className="whitespace-nowrap px-4 py-3 print:whitespace-normal print:px-2 print:py-1">{reportCellText(column, row)}</td>)}
                 </tr>)}
               </tbody>
             </table>
