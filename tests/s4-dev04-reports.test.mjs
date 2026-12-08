@@ -118,9 +118,6 @@ test('Top reports validate dates and Top N before calling the data query', async
       customerName: 'Acme', employeeName: 'Juan Reyes', salesTotal: '72.50',
     }],
   });
-  const form = await loadReportPage('top-customers', {}, authorized);
-  assert.equal(form.kind, 'select_filters');
-  assert.equal(form.filters.topN, '10');
   const result = await loadReportPage('top-customers', { from: '2026-01-01', to: '2026-01-31', topN: '5' }, authorized);
   assert.equal(result.kind, 'ok');
   assert.match(result.report.subtitle, /unavailable totals are excluded/);
@@ -142,6 +139,53 @@ test('Top reports validate dates and Top N before calling the data query', async
   assert.equal(calls, 1);
 });
 
+test('Top reports open on all dates with Top 10 and still accept a range, using the guide columns', async () => {
+  const seen = [];
+  const authorized = deps({
+    getActor: async () => actor('user', ['reports'], ['top_customers', 'top_products', 'top_sales']),
+    listTopCustomers: async (filters) => { seen.push(filters); return [{ customerNo: 'C0001', customerName: 'Acme', salesTotal: '510.00' }]; },
+    listTopProducts: async (filters) => { seen.push(filters); return [{ productCode: 'PR0001', description: 'Printer', totalQuantity: '444.00', salesTotal: '412.50' },
+      { productCode: 'PR0002', description: 'Paper', totalQuantity: '1.25', salesTotal: '10.00' }]; },
+    listTopSales: async (filters) => { seen.push(filters); return [{ transactionNo: 'TR000001', salesDate: '2026-01-20', customerNo: 'C0001',
+      customerName: 'Acme', employeeName: 'Juan Reyes', salesTotal: '234.50' }]; },
+  });
+  const opened = await loadReportPage('top-customers', {}, authorized);
+  assert.equal(opened.kind, 'ok');
+  assert.deepEqual(seen.at(-1), { from: '0001-01-01', to: '9999-12-31', topN: 10 });
+  assert.deepEqual(opened.report.filters, { from: '', to: '', topN: '10' });
+  assert.match(opened.report.subtitle, /^All dates · Top 10/);
+  assert.equal(opened.report.title, 'Top Customers by Sales');
+  assert.deepEqual(opened.report.columns.map(({ label }) => label), ['Rank', 'Customer No.', 'Customer Name', 'Total Sales']);
+  assert.equal(opened.report.columns.at(-1).format, 'money');
+
+  const fromOnly = await loadReportPage('top-customers', { from: '2026-01-01', topN: '3' }, authorized);
+  assert.equal(fromOnly.kind, 'ok');
+  assert.deepEqual(seen.at(-1), { from: '2026-01-01', to: '9999-12-31', topN: 3 });
+  assert.match(fromOnly.report.subtitle, /^From 2026-01-01 · Top 3/);
+
+  const products = await loadReportPage('top-products', {}, authorized);
+  assert.equal(products.report.title, 'Top Products by Sales Amount');
+  assert.deepEqual(products.report.columns.map(({ label }) => label), ['Rank', 'Product Code', 'Description', 'Quantity Sold', 'Sales Amount']);
+  assert.deepEqual(products.report.rows.map((row) => row.totalQuantity), ['444', '1.25']);
+
+  const sales = await loadReportPage('top-sales', {}, authorized);
+  assert.deepEqual(sales.report.columns.map(({ label }) => label), ['Rank', 'Transaction No.', 'Sales Date', 'Customer', 'Employee', 'Total']);
+  assert.equal(sales.report.columns.at(-1).format, 'money');
+
+  const api = await handleReportRequest(new Request('https://hope.test/api/reports/top-sales'), 'top-sales', authorized);
+  assert.equal(api.status, 200);
+});
+
+test('Report index follows the guide section 3.7 order', async () => {
+  const all = ['top_customers', 'product_master_list', 'top_products', 'active_employees', 'all_employees', 'employee_job_history', 'top_sales'];
+  const result = await loadReportIndex(deps({ getActor: async () => actor('admin', ['reports'], all) }));
+  assert.deepEqual(result.reports.map(({ title }) => title), ['Top Customers', 'Product Master List', 'Top Products',
+    'Active Employees', 'All Employees', 'Employee Job History', 'Top Sales']);
+  const page = await readFile(new URL('../app/erp/modules/reports/[reportCode]/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /result\.report\.filters && \(/);
+  assert.doesNotMatch(page, /select_filters/);
+});
+
 test('Report API rejects unauthorized and incomplete Employee History requests', async () => {
   const denied = await handleReportRequest(new Request('https://hope.test/api/reports/product-master-list'),
     'product-master-list', deps({ getActor: async () => actor('user', ['reports'], []) }));
@@ -151,7 +195,7 @@ test('Report API rejects unauthorized and incomplete Employee History requests',
   assert.equal(needsEmployee.status, 400);
   assert.equal((await handleReportRequest(new Request('https://hope.test/api/reports/employee-job-history?employee=00001&employee=00003'),
     'employee-job-history', deps({ getActor: async () => actor('user', ['reports', 'human_resources'], ['employee_job_history', 'view_job_history']) }))).status, 400);
-  assert.equal((await handleReportRequest(new Request('https://hope.test/api/reports/top-sales'), 'top-sales', deps({
+  assert.equal((await handleReportRequest(new Request('https://hope.test/api/reports/top-sales?topN=0'), 'top-sales', deps({
     getActor: async () => actor('user', ['reports'], ['top_sales']),
   }))).status, 400);
 });

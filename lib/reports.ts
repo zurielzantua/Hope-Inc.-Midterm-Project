@@ -1,21 +1,27 @@
 import type { ErpModule } from '@/lib/auth/erp-modules';
 
+/** Report list in the exact order of the guide section 3.7 table (and the prototype report tabs). */
 export const REPORTS = [
-  { code: 'product-master-list', right: 'product_master_list', title: 'Product Master List', description: 'Active Products and their current effective prices.' },
-  { code: 'active-employees', right: 'active_employees', title: 'Active Employees', description: 'Employees who have not separated.' },
-  { code: 'all-employees', right: 'all_employees', title: 'All Employees', description: 'Employees, including separated staff.' },
-  { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', description: 'Chronological Job and Department assignments; salary appears only with the View Job History right.' },
-  { code: 'top-customers', right: 'top_customers', title: 'Top Customers', description: 'Customers ranked by Sales in a date range.' },
-  { code: 'top-products', right: 'top_products', title: 'Top Products', description: 'Products ranked by quantity and Sales amount.' },
-  { code: 'top-sales', right: 'top_sales', title: 'Top Sales', description: 'Largest complete Sales in a date range.' },
+  { code: 'top-customers', right: 'top_customers', title: 'Top Customers', heading: 'Top Customers by Sales', description: 'Customers ranked by Sales in a date range.' },
+  { code: 'product-master-list', right: 'product_master_list', title: 'Product Master List', heading: 'Product Master List (Current Price)', description: 'Active Products and their current effective prices.' },
+  { code: 'top-products', right: 'top_products', title: 'Top Products', heading: 'Top Products by Sales Amount', description: 'Products ranked by quantity and Sales amount.' },
+  { code: 'active-employees', right: 'active_employees', title: 'Active Employees', heading: 'Active Employees (Not Separated)', description: 'Employees who have not separated.' },
+  { code: 'all-employees', right: 'all_employees', title: 'All Employees', heading: 'All Employees (Including Separated)', description: 'Employees, including separated staff.' },
+  { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', heading: 'Employee Job History', description: 'Chronological Job and Department assignments; salary appears only with the View Job History right.' },
+  { code: 'top-sales', right: 'top_sales', title: 'Top Sales', heading: 'Top Sales', description: 'Largest complete Sales in a date range.' },
 ] as const;
 
 export type ReportCode = typeof REPORTS[number]['code'];
-export type ReportColumn = { key: string; label: string };
+/** `format: 'money'` columns hold plain decimal text and are rendered as $1,234.50 (prototype money format). */
+export type ReportColumn = { key: string; label: string; format?: 'money' };
 export type ReportRow = Record<string, string | null>;
 export type ReportEmployeeOption = { employeeNo: string; name: string };
 export type ReportAccess = { role: 'user' | 'admin' | 'superadmin'; modules: ErpModule[]; rights: string[] };
-export type ReportData = { code: ReportCode; title: string; columns: ReportColumn[]; rows: ReportRow[]; subtitle?: string };
+/** Top reports echo their filters so the page can show the From / To / Top N form above the results. */
+export type TopReportFormValues = { from: string; to: string; topN: string };
+export type ReportData = {
+  code: ReportCode; title: string; columns: ReportColumn[]; rows: ReportRow[]; subtitle?: string; filters?: TopReportFormValues;
+};
 export type TopReportFilters = { from: string; to: string; topN: number };
 export type ReportQuery = { employee?: unknown; from?: unknown; to?: unknown; topN?: unknown };
 
@@ -56,7 +62,6 @@ export type ReportIndexResult =
 export type ReportPageResult =
   | { kind: 'ok'; access: ReportAccess; report: ReportData }
   | { kind: 'select_employee'; access: ReportAccess; title: string; employees: ReportEmployeeOption[] }
-  | { kind: 'select_filters'; access: ReportAccess; title: string; filters: { from: string; to: string; topN: string } }
   | { kind: 'invalid'; message: string }
   | { kind: 'unauthenticated' | 'forbidden' | 'not_found' | 'unavailable' };
 
@@ -100,6 +105,17 @@ function isValidReportDate(value: string) {
   return day <= [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 }
 
+/**
+ * Open-ended bounds used when From and/or To is left blank, so a Top report shows every Sale
+ * when first opened (the prototype starts with empty dates = all dates) and still accepts a range.
+ */
+export const REPORT_ALL_DATES = { from: '0001-01-01', to: '9999-12-31' } as const;
+
+/** Sale quantities are stored with two decimals; show whole numbers without ".00" (e.g. 444, 1.25). */
+export function reportQuantity(value: string | null) {
+  return value && /^\d+\.\d+$/.test(value) ? value.replace(/\.?0+$/, '') : value;
+}
+
 function reportFilter(value: unknown) {
   return value === undefined ? '' : typeof value === 'string' ? value.trim() : null;
 }
@@ -137,23 +153,31 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
       if (topNValue && !/^\d{1,3}$/.test(topNValue)) return { kind: 'invalid', message: 'Top N must be an integer from 1 to 100.' };
       const topN = topNValue ? Number(topNValue) : 10;
       if (!Number.isSafeInteger(topN) || topN < 1 || topN > 100) return { kind: 'invalid', message: 'Top N must be an integer from 1 to 100.' };
-      if (!from || !to) return { kind: 'select_filters', access, title: definition.title, filters: { from, to, topN: String(topN) } };
-      if (!isValidReportDate(from) || !isValidReportDate(to) || from > to) return { kind: 'invalid', message: 'Choose a valid From/To date range.' };
-      const filters = { from, to, topN };
+      if ((from && !isValidReportDate(from)) || (to && !isValidReportDate(to)) || (from && to && from > to)) {
+        return { kind: 'invalid', message: 'Choose a valid From/To date range.' };
+      }
+      const filters = { from: from || REPORT_ALL_DATES.from, to: to || REPORT_ALL_DATES.to, topN };
       const rows = definition.code === 'top-customers' ? await deps.listTopCustomers(filters)
         : definition.code === 'top-products' ? await deps.listTopProducts(filters)
         : await deps.listTopSales(filters);
-      const columns = definition.code === 'top-customers'
-        ? [{ key: 'rank', label: 'Rank' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'salesTotal', label: 'Sales Total' }]
+      // Column sets follow guide Figs. 28 (Top Customers), 30 (Top Products) and 34 (Top Sales).
+      const columns: ReportColumn[] = definition.code === 'top-customers'
+        ? [{ key: 'rank', label: 'Rank' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer Name' }, { key: 'salesTotal', label: 'Total Sales', format: 'money' }]
         : definition.code === 'top-products'
-          ? [{ key: 'rank', label: 'Rank' }, { key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Product' }, { key: 'totalQuantity', label: 'Quantity Sold' }, { key: 'salesTotal', label: 'Sales Amount' }]
-          : [{ key: 'rank', label: 'Rank' }, { key: 'transactionNo', label: 'Transaction No.' }, { key: 'salesDate', label: 'Sales Date' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer' }, { key: 'employeeName', label: 'Employee' }, { key: 'salesTotal', label: 'Sales Total' }];
+          ? [{ key: 'rank', label: 'Rank' }, { key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Description' }, { key: 'totalQuantity', label: 'Quantity Sold' }, { key: 'salesTotal', label: 'Sales Amount', format: 'money' }]
+          : [{ key: 'rank', label: 'Rank' }, { key: 'transactionNo', label: 'Transaction No.' }, { key: 'salesDate', label: 'Sales Date' }, { key: 'customerName', label: 'Customer' }, { key: 'employeeName', label: 'Employee' }, { key: 'salesTotal', label: 'Total', format: 'money' }];
+      const range = from && to ? `${from} to ${to}` : from ? `From ${from}` : to ? `Up to ${to}` : 'All dates';
       return { kind: 'ok', access, report: {
         code: definition.code,
-        title: definition.title,
-        subtitle: `${from} to ${to} · Top ${topN} · Sales with unavailable totals are excluded.`,
+        title: definition.heading,
+        subtitle: `${range} · Top ${topN} · Sales with unavailable totals are excluded.`,
         columns,
-        rows: rows.map((row, index) => ({ ...row, rank: String(index + 1) })),
+        rows: rows.map((row, index) => ({
+          ...row,
+          ...(definition.code === 'top-products' ? { totalQuantity: reportQuantity(row.totalQuantity) } : {}),
+          rank: String(index + 1),
+        })),
+        filters: { from, to, topN: String(topN) },
       } };
     }
 
@@ -241,7 +265,6 @@ export async function handleReportRequest(request: Request, reportCode: unknown,
   if (result.kind === 'invalid') return json(400, { error: result.message });
   if (result.kind === 'unavailable') return json(503, { error: 'Report data is temporarily unavailable.' });
   if (result.kind === 'select_employee') return json(400, { error: 'Select an Employee before requesting this report.' });
-  if (result.kind === 'select_filters') return json(400, { error: 'Enter From, To and Top N before requesting this report.' });
   if (result.kind !== 'ok') return json(503, { error: 'Report data is temporarily unavailable.' });
   return json(200, result.report);
 }

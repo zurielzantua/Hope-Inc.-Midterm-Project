@@ -55,33 +55,6 @@ export default async function ReportPage({ params, searchParams }: ReportPagePro
       </ErpShell>
     );
   }
-  if (result.kind === 'select_filters') {
-    return (
-      <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/modules/reports">
-        <Link href="/erp/modules/reports" className="text-sm font-medium text-teal underline">← Reports</Link>
-        <section className="mt-4 rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal">Reports</p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-navy">{result.title}</h1>
-          <form action={`/erp/modules/reports/${reportCode}`} method="get" className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-3 sm:items-end">
-            <div>
-              <label htmlFor="report-from" className="mb-1 block text-sm font-medium text-ink">From *</label>
-              <input id="report-from" name="from" type="date" required defaultValue={result.filters.from} className="form-input" />
-            </div>
-            <div>
-              <label htmlFor="report-to" className="mb-1 block text-sm font-medium text-ink">To *</label>
-              <input id="report-to" name="to" type="date" required defaultValue={result.filters.to} className="form-input" />
-            </div>
-            <div>
-              <label htmlFor="report-top-n" className="mb-1 block text-sm font-medium text-ink">Top N (1–100) *</label>
-              <input id="report-top-n" name="topN" type="number" min={1} max={100} step={1} required
-                defaultValue={result.filters.topN} className="form-input" />
-            </div>
-            <button type="submit" className="button-primary sm:col-span-3">Run Report</button>
-          </form>
-        </section>
-      </ErpShell>
-    );
-  }
   if (result.kind !== 'ok') return <Unavailable />;
 
   return (
@@ -97,6 +70,26 @@ export default async function ReportPage({ params, searchParams }: ReportPagePro
           </div>
           <ReportPrintActions title={result.report.title} />
         </header>
+        {result.report.filters && (
+          <form action={`/erp/modules/reports/${reportCode}`} method="get"
+            className="mt-5 grid max-w-3xl gap-4 rounded-md border border-line bg-cloud p-4 sm:grid-cols-4 sm:items-end print:hidden">
+            <div>
+              <label htmlFor="report-from" className="mb-1 block text-sm font-medium text-ink">From</label>
+              <input id="report-from" name="from" type="date" defaultValue={result.report.filters.from} className="form-input" />
+            </div>
+            <div>
+              <label htmlFor="report-to" className="mb-1 block text-sm font-medium text-ink">To</label>
+              <input id="report-to" name="to" type="date" defaultValue={result.report.filters.to} className="form-input" />
+            </div>
+            <div>
+              <label htmlFor="report-top-n" className="mb-1 block text-sm font-medium text-ink">Top N (1–100)</label>
+              <input id="report-top-n" name="topN" type="number" min={1} max={100} step={1} required
+                defaultValue={result.report.filters.topN} className="form-input" />
+            </div>
+            <button type="submit" className="button-primary">Run Report</button>
+            <p className="text-xs text-muted sm:col-span-4">Leave From or To blank to include all dates on that side.</p>
+          </form>
+        )}
         {result.report.rows.length === 0 ? (
           <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No rows match this report.</p>
         ) : (
