@@ -1,6 +1,6 @@
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
 import type { SalesActor, SalesCustomerOption, SalesEditRecord, SalesEmployeeOption, SalesListRow, SalesRole, SalesStatusFilter } from '@/lib/sales';
-import { customerNameSearchFilter, employeeNameSearchFilter, salesSearchFilter } from '@/lib/sales';
+import { customerNameSearchFilter, employeeNameSearchFilter, isEmployedOn, salesSearchFilter } from '@/lib/sales';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
@@ -70,7 +70,12 @@ function mapEmployee(value: unknown): SalesEmployeeOption {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Employee record');
   const row = value as Record<string, unknown>;
   if (typeof row.empno !== 'string') throw new Error('Invalid Employee record');
-  return { employeeNo: row.empno, firstName: nullableString(row.firstname), lastName: nullableString(row.lastname) };
+  return {
+    employeeNo: row.empno,
+    firstName: nullableString(row.firstname),
+    lastName: nullableString(row.lastname),
+    ...('hiredate' in row ? { hireDate: nullableString(row.hiredate), separationDate: nullableString(row.sepdate) } : {}),
+  };
 }
 
 function mapTotal(value: unknown) {
@@ -119,7 +124,6 @@ function validSalesSearch(search: string) {
 
 async function listOptions<T>(table: 'customer_active' | 'employee_active', columns: string, order: string[], mapper: (value: unknown) => T) {
   let query = adminClient().from(table).select(columns);
-  if (table === 'employee_active') query = query.is('sepdate', null);
   for (const column of order) query = query.order(column, { ascending: true });
   const { data, error } = await query;
   if (error || !Array.isArray(data)) throw error ?? new Error(`Invalid ${table} result`);
@@ -199,7 +203,7 @@ export function salesDependencies() {
       return requireSalesAccess(requiredRight).then(() => listOptions('customer_active', 'custno,custname', ['custname', 'custno'], mapCustomer));
     },
     listEligibleEmployees(requiredRight = 'add_sale') {
-      return requireSalesAccess(requiredRight).then(() => listOptions('employee_active', 'empno,firstname,lastname', ['lastname', 'firstname', 'empno'], mapEmployee));
+      return requireSalesAccess(requiredRight).then(() => listOptions('employee_active', 'empno,firstname,lastname,hiredate,sepdate', ['lastname', 'firstname', 'empno'], mapEmployee));
     },
     async getSaleForEdit(transactionNo: string): Promise<SalesEditRecord | null> {
       await requireSalesAccess('edit_sale');
@@ -227,11 +231,14 @@ export function salesDependencies() {
       if (error) throw error;
       return Boolean(data);
     },
-    async isEmployeeEligible(employeeNo: string, requiredRight = 'add_sale') {
+    async isEmployeeEligible(employeeNo: string, salesDate: string, requiredRight = 'add_sale') {
       await requireSalesAccess(requiredRight);
-      const { data, error } = await adminClient().from('employee_active').select('empno').eq('empno', employeeNo).is('sepdate', null).maybeSingle();
+      // employee_active excludes deleted Employees; the dates decide employment on the Sales Date.
+      const { data, error } = await adminClient().from('employee_active').select('empno,hiredate,sepdate').eq('empno', employeeNo).maybeSingle();
       if (error) throw error;
-      return Boolean(data);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+      const row = data as Record<string, unknown>;
+      return isEmployedOn({ hireDate: nullableString(row.hiredate), separationDate: nullableString(row.sepdate) }, salesDate);
     },
     async createSale(input: { salesDate: string; customerNo: string; employeeNo: string }) {
       await requireSalesAccess('add_sale');

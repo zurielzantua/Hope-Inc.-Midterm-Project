@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { isPaymentBeforeSale, PAYMENT_BEFORE_SALE_MESSAGE } from '@/lib/payments';
 
-export function PaymentForm({ transactionNo }: { transactionNo: string }) {
+export function PaymentForm({ transactionNo, salesDate = null }: { transactionNo: string; salesDate?: string | null }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -15,6 +16,11 @@ export function PaymentForm({ transactionNo }: { transactionNo: string }) {
     setSaving(true);
     setError('');
     const values = new FormData(event.currentTarget);
+    if (isPaymentBeforeSale(String(values.get('paymentDate') ?? ''), salesDate)) {
+      setError(PAYMENT_BEFORE_SALE_MESSAGE);
+      setSaving(false);
+      return;
+    }
     try {
       const response = await fetch(`/api/sales/${encodeURIComponent(transactionNo)}/payments`, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -50,7 +56,9 @@ export function PaymentForm({ transactionNo }: { transactionNo: string }) {
         </div>
         <div>
           <label htmlFor="payment-date" className="mb-1 block text-sm font-medium text-ink">Payment Date *</label>
-          <input id="payment-date" name="paymentDate" type="date" required disabled={saving} className="form-input" />
+          <input id="payment-date" name="paymentDate" type="date" required min={salesDate ?? undefined}
+            aria-describedby={salesDate ? 'payment-date-hint' : undefined} disabled={saving} className="form-input" />
+          {salesDate && <p id="payment-date-hint" className="mt-1 text-xs text-muted">On or after the Sales Date ({salesDate}).</p>}
         </div>
         <div>
           <label htmlFor="payment-amount" className="mb-1 block text-sm font-medium text-ink">Amount *</label>

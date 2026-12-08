@@ -366,3 +366,11 @@ test('Sales list keeps one trailing Actions column holding Details and Edit', as
   assert.match(actions, /'Details' : 'Add Details'/);
   assert.match(actions, /canEditSale && sale\.recordStatus !== 'inactive'/);
 });
+
+test('Add Sale Detail form clears the product and quantity after a line is added', async () => {
+  const form = await readFile(new URL('../app/erp/modules/sales/sale-detail-form.tsx', import.meta.url), 'utf8');
+  const success = form.slice(form.indexOf('if (!response.ok)'), form.indexOf('} catch {'));
+  assert.match(success, /if \(mode === 'add'\) \{\s*(\/\/[^\n]*\n\s*)?setProductCode\(''\);\s*setQuantity\('1'\);\s*\}/);
+  assert.ok(success.indexOf("setProductCode('')") > success.indexOf('return;'), 'reset only after a successful save');
+  assert.match(success, /router\.refresh\(\)/);
+});

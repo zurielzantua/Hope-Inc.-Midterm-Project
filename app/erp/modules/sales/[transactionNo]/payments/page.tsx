@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../../erp-shell';
-import { loadPaymentsPage, PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
+import { isOverpaid, loadPaymentsPage, PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { paymentDependencies } from '@/lib/payments-server';
 import { PaymentForm } from '../../payment-form';
 import { PaymentStatusAction } from '../../payment-status-action';
@@ -33,6 +33,7 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
 
   const { access, sale, payments } = result;
   const canRecord = sale.recordStatus === 'active' && sale.salesTotal !== null && sale.balance !== null;
+  const overpaid = isOverpaid(sale.balance);
   const notice = query.notice === 'recorded' ? 'Payment recorded and balance refreshed.' : null;
   const detailsPath = `/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`;
 
@@ -51,15 +52,16 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
           <dl className="grid min-w-64 gap-2 rounded-md bg-cloud p-4 text-sm sm:grid-cols-3">
             <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Sale Total</dt><dd className="mt-1 font-semibold text-navy">{money(sale.salesTotal) ?? 'Unavailable'}</dd></div>
             <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Payments</dt><dd className="mt-1 font-semibold text-navy">{money(sale.paymentsTotal) ?? 'Unavailable'}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Balance</dt><dd className="mt-1 font-semibold text-navy">{money(sale.balance) ?? 'Unavailable'}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Balance</dt><dd className={`mt-1 font-semibold ${overpaid ? 'text-error' : 'text-navy'}`}>{money(sale.balance) ?? 'Unavailable'}{overpaid && <span className="ml-2 rounded-full border border-error/30 bg-error/10 px-2 py-0.5 text-xs font-semibold text-error">Overpaid</span>}</dd></div>
           </dl>
         </header>
 
         <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
+        {overpaid && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">Overpaid: active Payments exceed the Sale total by {money(String(-Number(sale.balance)))}. Check the receipts or delete the extra Payment.</p>}
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
         {sale.recordStatus === 'inactive' && <p className="mt-4 text-sm text-muted">This Sale is inactive; new Payments cannot be recorded.</p>}
         {sale.recordStatus === 'active' && sale.salesTotal === null && <p role="alert" className="mt-4 text-sm text-error">A Payment cannot be recorded while one or more Sale lines lack an eligible price.</p>}
-        {canRecord && <div className="mt-5"><PaymentForm transactionNo={sale.transactionNo} /></div>}
+        {canRecord && <div className="mt-5"><PaymentForm transactionNo={sale.transactionNo} salesDate={sale.salesDate} /></div>}
 
         {payments.length === 0 ? (
           <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No Payments recorded for this Sale.</p>
