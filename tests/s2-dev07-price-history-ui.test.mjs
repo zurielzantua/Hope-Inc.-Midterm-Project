@@ -98,6 +98,14 @@ test('Price History page shows status tabs for managers only and formats money w
   assert.equal(findElements(userTree, (node) => node.type === 'tr').length - 1, 2);
 });
 
+test('Product list matches Fig. 11: no separate Price History column, Prices first in Actions', async () => {
+  const page = await read('../app/erp/modules/product/page.tsx');
+  assert.doesNotMatch(page, /Price History<\/th>/);
+  const actions = page.slice(page.indexOf('<div className="flex flex-wrap items-center gap-3">'));
+  assert.ok(actions.indexOf('>Prices</Link>') < actions.indexOf('>Edit</Link>'));
+  assert.match(page, /<th scope="col" className="px-4 py-3">Actions<\/th>/);
+});
+
 test('price row action reads Delete with prototype-style confirmation', async () => {
   const action = await read('../app/erp/modules/product/price-history/price-status-action.tsx');
   assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);

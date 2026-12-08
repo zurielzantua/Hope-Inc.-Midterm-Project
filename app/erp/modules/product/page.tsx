@@ -38,8 +38,6 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
   const canEdit = rights.includes('edit_product');
   const canDelete = rights.includes('delete_product');
   const canRestore = isManager;
-  const canChangeStatus = result.kind === 'ok' && result.products.some((product) =>
-    product.status === 'inactive' ? canRestore : canDelete);
   const search = result.kind === 'ok' ? result.filters.search : typeof params.q === 'string' ? params.q : '';
   const status = result.kind === 'ok' ? result.filters.status : typeof params.status === 'string' && ['active', 'inactive', 'all'].includes(params.status) ? params.status : 'all';
   const notice = params.notice === 'created' ? 'Product added.' : params.notice === 'updated' ? 'Product updated.'
@@ -99,10 +97,9 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
                   <th scope="col" className="px-4 py-3">Description</th>
                   <th scope="col" className="px-4 py-3">Unit</th>
                   <th scope="col" className="px-4 py-3">Current price</th>
-                  <th scope="col" className="px-4 py-3">Price History</th>
                   {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                   {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                  {(canEdit || canChangeStatus) && <th scope="col" className="px-4 py-3">Actions</th>}
+                  <th scope="col" className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -112,10 +109,11 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
                     <td className="px-4 py-3">{product.description || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3">{product.unit || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3">{formatPrice(product.currentPrice)}</td>
-                    <td className="px-4 py-3"><Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Prices</Link></td>
                     {isManager && <td className="whitespace-nowrap px-4 py-3">{product.status === 'inactive' ? 'Inactive' : 'Active'}</td>}
                     {isManager && <td className="px-4 py-3">{product.stamp || '—'}</td>}
-                    {(canEdit || canChangeStatus) && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+                    <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+                      {/* Guide 3.4 / Fig. 11: the Prices button opens the product's price history. */}
+                      <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Prices</Link>
                       {canEdit && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                       {(product.status === 'inactive' ? canRestore : canDelete) && (
                         <ProductStatusAction
@@ -125,7 +123,7 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
                           canRestore={canRestore}
                         />
                       )}
-                    </div></td>}
+                    </div></td>
                   </tr>
                 ))}
               </tbody>
