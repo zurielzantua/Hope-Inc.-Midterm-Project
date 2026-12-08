@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { EmployeeFormRecord } from '@/lib/employee-mutations-server';
+import { BIRTH_AFTER_HIRE_MESSAGE, SEPARATION_BEFORE_HIRE_MESSAGE } from '@/lib/employee-mutations';
 
 type EmployeeFormProps = { mode: 'add' | 'edit'; role: string; employee?: EmployeeFormRecord };
 
@@ -28,6 +29,15 @@ export function EmployeeForm({ mode, role, employee }: EmployeeFormProps) {
       ...(isManager ? { birthDate: String(form.get('birthDate') ?? '') } : {}),
     };
     const body = isEdit ? details : { employeeNo: String(form.get('employeeNo') ?? ''), ...details };
+    // Same date-order rules as the server (guide §4.2), checked before sending.
+    const dateError = details.hireDate && details.separationDate && details.separationDate < details.hireDate
+      ? SEPARATION_BEFORE_HIRE_MESSAGE
+      : details.hireDate && details.birthDate && details.birthDate > details.hireDate ? BIRTH_AFTER_HIRE_MESSAGE : '';
+    if (dateError) {
+      setError(dateError);
+      setSaving(false);
+      return;
+    }
 
     try {
       const response = await fetch(isEdit

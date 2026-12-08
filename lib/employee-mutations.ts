@@ -22,6 +22,8 @@ type Dependencies = {
 };
 
 const EMPLOYEE_NO = /^[A-Z0-9-]{1,5}$/;
+export const SEPARATION_BEFORE_HIRE_MESSAGE = 'Separation date cannot be before the hire date.';
+export const BIRTH_AFTER_HIRE_MESSAGE = 'Birth date cannot be after the hire date.';
 const GENDERS = new Set(['M', 'F']);
 const json = (status: number, body: Record<string, unknown>) => Response.json(body, {
   status,
@@ -45,7 +47,8 @@ function normalizedDate(value: unknown, optional: boolean): string | null | unde
   return value;
 }
 
-function parseEmployee(value: unknown, includeEmployeeNo: boolean, canManageBirthDate: boolean): EmployeeInput | EmployeeEditInput | null {
+// Returns the parsed input, null for malformed input, or a specific date-order message (guide §4.2).
+function parseEmployee(value: unknown, includeEmployeeNo: boolean, canManageBirthDate: boolean): EmployeeInput | EmployeeEditInput | string | null {
   if (!isRecord(value)) return null;
   const keys = [
     ...(includeEmployeeNo ? ['employeeNo'] : []),
@@ -59,8 +62,6 @@ function parseEmployee(value: unknown, includeEmployeeNo: boolean, canManageBirt
   const separationDate = normalizedDate(value.separationDate, true);
   const birthDate = canManageBirthDate ? normalizedDate(value.birthDate, true) : null;
   if (!hireDate || separationDate === undefined || birthDate === undefined) return null;
-  if (separationDate !== null && separationDate < hireDate) return null;
-  if (birthDate !== null && birthDate > hireDate) return null;
 
   const details: EmployeeEditInput = {
     firstName: value.firstName.trim(),
@@ -70,11 +71,16 @@ function parseEmployee(value: unknown, includeEmployeeNo: boolean, canManageBirt
     separationDate,
     ...(canManageBirthDate ? { birthDate } : {}),
   };
-  if (!includeEmployeeNo) return details;
-  if (typeof value.employeeNo !== 'string') return null;
-  const employeeNo = value.employeeNo.trim().toUpperCase();
-  if (!EMPLOYEE_NO.test(employeeNo)) return null;
-  return { employeeNo, ...details };
+  let parsed: EmployeeInput | EmployeeEditInput = details;
+  if (includeEmployeeNo) {
+    if (typeof value.employeeNo !== 'string') return null;
+    const employeeNo = value.employeeNo.trim().toUpperCase();
+    if (!EMPLOYEE_NO.test(employeeNo)) return null;
+    parsed = { employeeNo, ...details };
+  }
+  if (separationDate !== null && separationDate < hireDate) return SEPARATION_BEFORE_HIRE_MESSAGE;
+  if (birthDate !== null && birthDate > hireDate) return BIRTH_AFTER_HIRE_MESSAGE;
+  return parsed;
 }
 
 function duplicateEmployee(error: unknown) {
@@ -116,6 +122,7 @@ export async function handleCreateEmployeeRequest(request: Request, deps: Depend
   if ('response' in access) return access.response;
   const canManageBirthDate = access.actor.role === 'admin' || access.actor.role === 'superadmin';
   const input = parseEmployee(await readBody(request), true, canManageBirthDate);
+  if (typeof input === 'string') return json(400, { error: input });
   if (!input) return json(400, { error: 'Enter a valid employee number, name, gender, and dates.' });
   try {
     await deps.createEmployee(input as EmployeeInput);
@@ -133,6 +140,7 @@ export async function handleUpdateEmployeeRequest(request: Request, employeeNo: 
   if (!EMPLOYEE_NO.test(normalizedNo)) return json(404, { error: 'Employee not found.' });
   const canManageBirthDate = access.actor.role === 'admin' || access.actor.role === 'superadmin';
   const input = parseEmployee(await readBody(request), false, canManageBirthDate);
+  if (typeof input === 'string') return json(400, { error: input });
   if (!input) return json(400, { error: 'Enter valid employee details and dates.' });
   try {
     // Inactive employees are read-only for every role: restore them first.
