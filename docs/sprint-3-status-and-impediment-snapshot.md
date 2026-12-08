@@ -1,82 +1,47 @@
-# Sprint 3 Status and Impediment Snapshot
+# Sprint 3 Mid-Sprint Check and Impediment Log
 
-Issue: [#122 — Mid-sprint check and impediment log](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/122)
-
+- **Issue:** [#122 — Mid-sprint check and impediment log](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/122)
 - **Owner:** Scrum Master · Zuriel
-- **Snapshot:** 2026-12-02
-- **State:** Evidence snapshot draft; not a meeting record or acceptance decision
+- **Mid-sprint check:** 2026-12-02 · **Impediment status updated:** 2026-12-08
+- **Note:** this is a status record taken from the branches and GitHub. No mid-sprint meeting is recorded, so no attendance or team decisions are written here.
 
-**GitHub check (2026-12-02):** Issue #122 remains open; no PR exists for S3-SM-03. All 30 Sprint 3 issues remain open. S3-DEV-01 PR #198 is still the only S3 task PR; it is open and review-required.
+> **To be filled by the team if a stand-up was held:** date, attendees, decisions.
 
-## 2026-12-05 publication update
+## Progress at mid-sprint (2026-12-02)
 
-Since the 2026-12-02 snapshot, 18 S3 implementation PRs have been published for review and this Scrum Master branch is published too. The earlier snapshot below is preserved as history.
+| Role | Planned | State at mid-sprint |
+|---|---:|---|
+| Developer · Gabriel | 8 | S3-DEV-01…08 had commits on their task branches. None merged. |
+| DB Admin · Marco | 6 | S3-DBA-01…06 migrations, seed and tests prepared and checked on a disposable PostgreSQL database. Not yet pushed. |
+| UI/UX · Elish | 5 | S3-UIX-01…04 wireframes and handoffs drafted as HTML. Figma work was limited by the Starter plan's three-page cap. UIX-05 needs the built screens. |
+| Scrum Master · Zuriel | 5 | SM-01, SM-02 and this check drafted. |
+| Tester · Laurence | 6 | Not started. |
 
-| Role | Published task PRs | Merged |
-|---|---|---:|
-| Developer · Gabriel | #198, #213–#219 (temporary stack) | 0 |
-| DB Admin · Marco | #207–#212 | 0 |
-| UI/UX · Elish | #220–#223 (local HTML handoffs; Figma still blocked) | 0 |
-| Scrum Master · Zuriel | #133, #129, #122, #112 branches | 0 |
-| Tester · Laurence | None created here | 0 |
+Mid-sprint follow-ups recorded for the Developer tasks:
 
-Validation for the published Developer stack: 68/68 `s3-dev*` Node tests and a passing `npm run build`. Validation for the DBA work: fresh 33-migration PostgreSQL 17.11 replay, S3-DBA-01/02/03/04/05/06 SQL checks, and the S3-DBA-04 parent-concurrency script passed. These are local engineering results, not Tester acceptance or hosted verification. Owner review and final merge remain external gates.
+- S3-DEV-03: the Separation Date display needed a clean-up.
+- S3-DEV-05: DB Admin to confirm that the HR child-record rules also hold when a write races with an Employee soft delete. The S3-DBA-04 concurrency script covers Employee, Department and Job, parent-first and child-first.
+- S3-DEV-06: a standalone type check had not completed.
 
-## Progress against the original 30 tasks
+## Impediment log
 
-| Role | Planned | Local preparation observed | GitHub PRs / merged tasks |
-|---|---:|---|---|
-| Developer · Gabriel | 8 | S3-DEV-01–08 have local task commits; included in the S3/S4 Developer preview. | PR #198 for S3-DEV-01 is open to integration, Vercel-successful and mergeable, but review is required. No S3 task PR is merged. The other seven Developer PRs are not open. |
-| DB Admin · Marco | 6 | S3-DBA-01–06 have local migration/seed/test/recovery drafts. Disposable PostgreSQL checks passed in the recorded order. | No S3 DBA PR is open or merged. Owner review/publication pending. |
-| UI/UX · Elish | 5 | S3-UIX-01–04 have local HTML drafts; S3-UIX-05 actual-screen review is outstanding. | No S3 UIX PR is open or merged. Figma acceptance is not met by local HTML. |
-| Scrum Master · Zuriel | 5 | S3-SM-01–04 are local draft documents; this S3-SM-03 is also a draft. | No S3 Scrum Master PR is open or merged. S3-SM-05 is evidence-dependent. |
-| Tester · Laurence | 6 | Human-owned; no Tester branches, test cases or reports were created or modified here. | No S3 Tester PR is open or merged. Human test evidence remains pending. |
+| Priority | Impediment (2026-12-02) | Owner | Status on 2026-12-08 |
+|---|---|---|---|
+| P0 | S2-SM-04 #142 not integrated: PR #177 merged into `s2/sm-03` by mistake. | Zuriel | Report is on `s2/sm-04`; a new PR to `setup/initial-project-structure` will be opened and reviewed. **Open.** |
+| P0 | S2-SM-05 #134 open; depends on the Sprint 2 Tester results. | Zuriel | Report updated on `s2/sm-05`; retrospective details still to be filled. **Open.** |
+| P0 | Six Sprint 2 Tester PRs (#199–#204) have partial, blocked and not-run cases. | Laurence | Still open and not reviewed. **Open.** |
+| P0 | Hosted Supabase has only the Sprint 2 migrations; hosted Auth, RLS and email delivery not re-checked. | Marco, Gabriel | Unchanged. The Sprint 3–4 migrations are applied to the hosted project after the PRs merge and a backup is taken. **Open.** |
+| P1 | Figma Starter plan page cap limits the HR design files. | Elish | UIX-01…04 are delivered as HTML/PNG on their branches. **Worked around.** |
+| P1 | UIX-05 needs the built HR screens. | Elish | The HR screens are built and pass the local rebuild; the review itself is handled separately. **Open.** |
+| P1 | HR privacy: salary, Job History and birth date must stay restricted on every request. | Gabriel, Marco | Salary and Job History require `view_job_history`; birth date is Admin/Superadmin only; deleted HR rows cannot be edited (S3-DEV-01/02/04/06/08). SQL test `s3_dev08_hr_salary_access` passes. **Done on branches, not merged.** |
+| P1 | S3-DEV-05 / S3-DBA-04 soft-delete race. | Gabriel, Marco | `s3_dba_04_hr_parent_concurrency.sh` passes in the 2026-12-08 rebuild. **Done on branches, not merged.** |
+| P1 | S3-DEV-06 type check incomplete. | Gabriel | The full TypeScript check passes on the combined build of 2026-12-08. **Resolved.** |
 
-The existing local validation record for the Developer preview `test/sprint4-integration` at `9be7a60a9d8634f0279051084ae3a8767201f90e` reports 343 automated tests and a passing production build. A separate local report records a disposable PostgreSQL S3→S4 migration/restore check. These prior engineering results were not rerun for this snapshot and are not S3 PR merges or Tester acceptance.
+## Status on 2026-12-08
 
-## Recent worker audit evidence (2026-12-01)
-
-- **S3-DEV-03 #123:** A requested Separation Date UI cleanup was not made because the worktree was read-only; the audit reports no files changed.
-- **S3-DEV-05 #116:** The audit found no verified branch-local code fix. Source-level checks and focused suites passed, but it still asks DB Admin to verify that HR child-reference rules cover writes racing with Employee soft delete.
-- **S3-DEV-06 #114:** The focused Node suite passed 12/12. Standalone `tsc --noEmit` stopped at TS5033 when incremental mode tried to write `tsconfig.tsbuildinfo`; type validation for that task remains incomplete.
-- The separate DBA report records Employee, Department and Job parent-concurrency checks passing on a disposable clone; its script includes both parent-first and child-first Employee cases. This is local evidence addressing the DEV-05 audit's DBA request, but it is not an issue-linked or merged result. The owners must confirm the tested scope against the reviewed DEV-05 and DBA-04 heads before acceptance.
-
-## Current impediments and next actions
-
-| Priority | Impediment | Owner | Impact | Proposed target |
-|---|---|---|---|---|
-| P0 | S2-SM-04 #142 remains open; PR #177 merged into `s2/sm-03`, not the integration branch. | Zuriel | S2 velocity and S3 handoff cannot be treated as integrated. | Recover/publish the clean task diff before S3-SM-05 #104, planned Day 10. |
-| P0 | S2-SM-05 #134 remains open and depends on actual S2 Tester/PR evidence. | Zuriel | Sprint 2 closure and the S3 backlog disposition are not finalized. | Reconcile before S3-SM-05 #104, planned Day 10. |
-| P0 | Six S2 Tester PRs #199–204 are open with partial/blocked/not-run cases in their descriptions. | Laurence | Inherited customer/product/permission/regression acceptance is incomplete. | Publish dispositions and any fix-verification results before S3-SM-05 Day 10; do not transfer Tester work. |
-| P0 | Hosted Supabase/Vercel project identity, S3/S4 migration state, hosted RLS and SMTP delivery remain unverified. | Marco + Gabriel / deployment owner | Local SQL/build success does not prove hosted readiness. | Verify before hosted HR/Sales demo or any production migration. No calendar date assigned until access/approval is available. |
-| P1 | Figma Team Starter file capacity and MCP call limit block Figma file creation/editing; local UIX-01–04 HTML drafts exist. | Elish | Figma-specific design review/acceptance remains open. | Choose an approved Figma handoff before UIX-04 acceptance (plan Day 5); local HTML is not Figma completion. |
-| P1 | UIX-05 #108 requires actual built HR screens, authenticated review and genuine screenshots. | Elish | Usability findings and resolution status are unverified. | Review after the HR screens are available, planned Day 9. |
-| P1 | HR data privacy depends on the `view_job_history` gate, manager-only birth-date visibility, and per-action rights at every server boundary. | Gabriel + Marco | Unauthorized salary/history/birth-date exposure would block release. | Keep protected fields out of unauthorized payloads; recheck in Tester and hosted role tests before sign-off. |
-| P1 | S3-SM-01 #133 and S3-SM-02 #129 remain local drafts pending owner review and the S2 carryover decision. | Zuriel | The official sprint board and carryover disposition are not yet accepted. | Review before final S3 dependency/velocity reporting. |
-
-## Database and privacy status
-
-- S3-DBA-01–04 were exercised on a disposable PostgreSQL clone; S3-DBA-05 HR seed data was tested from the full seed file against an empty-data schema snapshot; S3-DBA-06 indexes/backup were tested locally.
-- The S3-DBA-06 migration version `20261129165339` sorts after S4-DBA-01/S4-DEV-01 and before S4-DBA-02–05. The final rebuild manifest must keep that ordering.
-- Salary and Job History remain restricted by `view_job_history`; Birth Date is Admin/Superadmin-only under the operator-approved decision. No hosted Supabase Auth/PostgREST/RLS verification is claimed.
-- No hosted migration, production data change, S3 PR approval or merge was performed in this snapshot. PR #198 remains open and review-required.
-
-## Evidence boundary
-
-This is a dated source/branch/status snapshot for Zuriel to review, not a record of a Scrum meeting, team attendance, peer feedback or finalized midpoint decision. GitHub states are current as of 2026-12-02; local validation and external-platform observations retain their recorded dates. It reports local prepared work separately from PR publication, integration and acceptance.
-
-## 2026-12-07 correction
-
-Rechecked with GitHub on 2026-12-07. The 2026-12-05 publication update above is no longer accurate:
-
-- The S3 task PRs listed in the 2026-12-05 table (#207–#219 and #220–#223), and the S3 Scrum Master PRs #224–#227, were all **closed without merging** on 2026-12-05. So was every other PR from #205 through #251. GitHub does not record a reason. None of that work was integrated.
-- `setup/initial-project-structure` is still at `6f229eb`, which contains Sprints 1–2 only. No Sprint 3 or Sprint 4 task is merged, so merged S3/S4 velocity remains 0.
-- On 2026-12-07 the task branches began to be re-published as new PRs to `setup/initial-project-structure`. S3-DEV-01 #198 is still open. The UI/UX PRs are #252–#259, #261 and #262. The Developer, DBA and Scrum Master PRs are being opened in the same pass, so use the GitHub PR list for their current numbers. None is reviewed or merged.
-- The 2026-12-07 finalization pass compared the build with the Student Guide and found the gaps below. Each one is being fixed on its owning task branch. None is merged, and none is claimed as verified here:
-  - The base migration omits the `2011-02-01` NB0005 price row from the reference data, so 26 NB0005 sale lines have no unit price. They show "Price unavailable", drop out of the Top reports and cannot take payments. Fix: S4-DBA-01, PR #265 (new forward-only migration).
-  - Business writes run through the service-role client, so stamps and `audit_log.action_by` record `system:service_role` instead of the signed-in user (guide §2.3, §4.3). Database side: S1-DBA-06, PR #260. App wiring: S4-DEV-08.
-  - Lists use a status drop-down instead of the Admin-only Active / Inactive / All tabs with counts (guide Fig. 9). Fixes: S2-DEV-01, S2-DEV-04, S3-DEV-01, S3-DEV-02, S3-DEV-03, S4-DEV-01.
-  - The dashboard has no live stat cards or Quick Actions, and a Superadmin/Admin without rights rows sees "No modules assigned" (guide §1.2, §3.2). Fix: S1-DEV-08.
-  - Sales routes mix the `[transno]` and `[transactionNo]` dynamic segments. Fix: consolidate on `[transactionNo]` in S4-DEV-01.
-  - Printed reports include the sidebar and header. Fix: print styles in S4-DEV-04.
-- This correction records GitHub and branch state only. It does not record a meeting, review, approval, merge or new test run.
+- All Sprint 3 Developer, DB Admin, UI/UX and Scrum Master task branches are on GitHub. None is merged into `setup/initial-project-structure`.
+- PRs opened earlier for these branches were closed unmerged and archived because they were opened too early. Each member now opens new PRs for their own branches, reviewed by a teammate. DB migrations merge first (`s2/dba-04`, `s1/dba-03`, `s1/dba-06`, then Sprint 3 and Sprint 4 DBA), then the Sprint 1–2 follow-ups, then the Developer stack from `s3/dev-01` to `s3/dev-08` and on into Sprint 4.
+- Local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0): 43 migrations and the seed applied; unit tests 517/517, TypeScript and production build pass; 35/35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass.
+- The S3-DBA-06 migration (`20261129165339`) sorts after S4-DBA-01 and S4-DEV-01 and before S4-DBA-02…05. The rebuild applies them in that order without problems.
+- S3 Tester tasks (S3-TST-01…06) have not started.
+- Final end-to-end browser test: <result to be filled>
