@@ -117,7 +117,7 @@ test('Edit may preserve an unseen salary and returns no salary in its response',
   assert.equal(response.status, 200);
   assert.deepEqual(update, ['00001', 'PR1', '2026-01-01', {
     jobCode: 'PR2', departmentCode: 'IT', effectiveDate: '2026-02-01',
-  }, 'user']);
+  }]);
   assert.deepEqual(await response.json(), { saved: true });
 
   let salaryWrites = 0;
@@ -134,6 +134,53 @@ test('Edit may preserve an unseen salary and returns no salary in its response',
     dependencies({ getActor: async () => actor('user', ['view_job_history']), updateHistory: async () => { writes += 1; return true; } }));
   assert.equal(forged.status, 403);
   assert.equal(writes, 0);
+});
+
+test('Job History edits of inactive rows are refused for every role; active edits still save', async () => {
+  for (const role of ['user', 'admin', 'superadmin']) {
+    const rows = new Map([
+      ['PR1|2026-01-01', { departmentCode: 'IT', isDeleted: false, stamp: 'EDIT admin' }],
+      ['PR1|2025-01-01', { departmentCode: 'IT', isDeleted: true, stamp: 'DELETE admin' }],
+    ]);
+    const deps = dependencies({
+      getActor: async () => actor(role),
+      updateHistory: async (employeeNo, jobCode, effectiveDate, values) => {
+        const row = rows.get(`${jobCode}|${effectiveDate}`);
+        if (!row || row.isDeleted) return false;
+        Object.assign(row, { departmentCode: values.departmentCode, stamp: 'EDIT actor' });
+        return true;
+      },
+    });
+    const refused = await handleUpdateHistoryRequest(request({ ...input, effectiveDate: '2025-01-01', departmentCode: 'hr' }),
+      '00001', 'PR1', '2025-01-01', deps);
+    assert.equal(refused.status, 404, role);
+    assert.match((await refused.json()).error, /Restore it before editing/);
+    assert.deepEqual(rows.get('PR1|2025-01-01'), { departmentCode: 'IT', isDeleted: true, stamp: 'DELETE admin' });
+
+    const saved = await handleUpdateHistoryRequest(request({ ...input, departmentCode: 'hr' }), '00001', 'PR1', '2026-01-01', deps);
+    assert.equal(saved.status, 200, role);
+    assert.equal(rows.get('PR1|2026-01-01').departmentCode, 'HR');
+  }
+});
+
+test('Job History edit page refuses inactive records for managers and allows active ones', async () => {
+  for (const role of ['admin', 'superadmin']) {
+    const page = (recordStatus) => loadJobHistoryEditPage('00001', 'PR1', '2026-01-01', dependencies({
+      getActor: async () => actor(role),
+      getHistoryForEdit: async () => ({ jobCode: 'PR1', departmentCode: 'IT', effectiveDate: '2026-01-01', salary: '50000.00', recordStatus, stamp: 'DELETE admin' }),
+    }));
+    assert.equal((await page('inactive')).kind, 'not_found', role);
+    assert.equal((await page('active')).kind, 'ok', role);
+  }
+  const listPage = await readFile(new URL('../app/erp/modules/human-resources/employees/[empNo]/history/page.tsx', import.meta.url), 'utf8');
+  assert.match(listPage, /canEdit && record\.recordStatus !== 'inactive' && <Link/);
+});
+
+test('Job History adapter applies the active-only edit filter for every role', async () => {
+  const { state, deps } = await mockJobHistoryServer({ role: 'admin' });
+  await deps.updateHistory('00001', 'PR1', '2026-01-01', { jobCode: 'PR1', departmentCode: 'IT', effectiveDate: '2026-01-01' });
+  const update = state.calls.find(({ update }) => update);
+  assert.deepEqual(update.filters, [['empno', '00001'], ['jobcode', 'PR1'], ['effdate', '2026-01-01'], ['is_deleted', false]]);
 });
 
 test('Write validation rejects invalid dates, codes, salary, and cross-origin requests', async () => {

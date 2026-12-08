@@ -96,7 +96,7 @@ export default async function EmployeeHistoryPage({ params, searchParams }: JobH
                     {isManager && <td className="whitespace-nowrap px-4 py-3">{record.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                     {isManager && <td className="px-4 py-3">{record.stamp || '—'}</td>}
                     {showActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
-                      {canEdit && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/${encodeURIComponent(record.jobCode)}/${encodeURIComponent(record.effectiveDate)}`}
+                      {canEdit && record.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/${encodeURIComponent(record.jobCode)}/${encodeURIComponent(record.effectiveDate)}`}
                         className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                       <EmployeeHistoryStatusAction employeeNo={employee.employeeNo} jobCode={record.jobCode}
                         effectiveDate={record.effectiveDate} isDeleted={record.recordStatus === 'inactive'}

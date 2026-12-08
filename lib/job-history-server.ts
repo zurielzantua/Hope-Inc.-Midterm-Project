@@ -234,18 +234,19 @@ export function jobHistoryDependencies() {
       });
       if (error) throw error;
     },
-    async updateHistory(employeeNo: string, jobCode: string, effectiveDate: string, input: UpdateHistoryInput, role: JobHistoryRole) {
+    async updateHistory(employeeNo: string, jobCode: string, effectiveDate: string, input: UpdateHistoryInput) {
       const values: Record<string, string> = {
         jobcode: input.jobCode,
         deptcode: input.departmentCode,
         effdate: input.effectiveDate,
       };
       if (Object.hasOwn(input, 'salary')) values.salary = input.salary!;
-      let query = adminClient().from('jobhistory').update(values)
+      // Inactive rows are never edited, so their DELETE stamp is preserved until a Restore.
+      const query = adminClient().from('jobhistory').update(values)
         .eq('empno', employeeNo)
         .eq('jobcode', jobCode)
-        .eq('effdate', effectiveDate);
-      if (role === 'user') query = query.eq('is_deleted', false);
+        .eq('effdate', effectiveDate)
+        .eq('is_deleted', false);
       const { data, error } = await query.select('empno').maybeSingle();
       if (error) throw error;
       return Boolean(data);
