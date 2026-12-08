@@ -1,5 +1,11 @@
 # S4-UIX-05 — Final UI Consistency and Usability Review
 
+## Authenticated follow-up — 2026-12-08
+
+The local production build showed a single Sales Actions column and rendered the inactive TR000125 demo sale. At 390 px, the Sales list and Reports index stayed within the document width; wide tables still require scrolling inside their panels. Top Customers opened with results and a Save as PDF control. All seven report endpoints responded for the Superadmin when supplied with the required report parameters.
+
+Follow-up for team sign-off: check touch discoverability of the trailing Sales actions and try the native print dialog on the target browser. This follow-up supersedes the earlier source-only status below.
+
 **Reviewed:** 2026-12-07
 
 **Issue:** [#78 — Final UI consistency and usability pass](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/78)
