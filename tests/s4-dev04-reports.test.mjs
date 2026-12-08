@@ -51,7 +51,8 @@ test('Report index lists exactly the reports whose own report right is granted',
 });
 
 test('Active Employees excludes separated staff; All Employees retains separated records', async () => {
-  const active = await loadReportPage('active-employees', undefined, deps());
+  const admin = deps({ getActor: async () => actor('admin', ['reports'], ['active_employees', 'all_employees']) });
+  const active = await loadReportPage('active-employees', undefined, admin);
   assert.equal(active.kind, 'ok');
   assert.equal(active.report.rows.length, 1);
   assert.equal(active.report.rows[0].employeeNo, '00001');
@@ -59,7 +60,7 @@ test('Active Employees excludes separated staff; All Employees retains separated
   assert.deepEqual(active.report.columns.map(({ label }) => label),
     ['Employee No.', 'Last Name', 'First Name', 'Gender', 'Birth Date', 'Hire Date']);
 
-  const all = await loadReportPage('all-employees', undefined, deps());
+  const all = await loadReportPage('all-employees', undefined, admin);
   assert.equal(all.kind, 'ok');
   assert.equal(all.report.title, 'All Employees (Including Separated)');
   assert.equal(all.report.rows.length, 2);
@@ -68,6 +69,35 @@ test('Active Employees excludes separated staff; All Employees retains separated
     ['Employee No.', 'Last Name', 'First Name', 'Gender', 'Birth Date', 'Hire Date', 'Separation Date', 'Status']);
   assert.deepEqual(all.report.rows.map((row) => row.employmentStatus), ['Active', 'Separated'],
     'Status is the employment status from sepDate, not the record status');
+});
+
+test('Employee reports show Birth Date only to Admin/Superadmin, matching the HR Employees list', async () => {
+  const withBirthDate = employees.map((employee, index) => ({ ...employee, birthDate: index ? '1988-11-03' : '1990-05-12' }));
+  for (const code of ['active-employees', 'all-employees']) {
+    for (const role of ['admin', 'superadmin']) {
+      const shown = await loadReportPage(code, undefined, deps({
+        getActor: async () => actor(role, ['reports'], ['active_employees', 'all_employees']),
+        listEmployees: async () => withBirthDate,
+      }));
+      assert.ok(shown.report.columns.some(({ key }) => key === 'birthDate'), `${role} sees Birth Date`);
+      assert.equal(shown.report.rows[0].birthDate, '1990-05-12');
+    }
+    for (const rights of [['active_employees', 'all_employees'], ['active_employees', 'all_employees', 'view_job_history']]) {
+      const hidden = await loadReportPage(code, undefined, deps({
+        getActor: async () => actor('user', ['reports', 'human_resources'], rights),
+        listEmployees: async () => withBirthDate,
+      }));
+      assert.equal(hidden.kind, 'ok');
+      assert.equal(hidden.report.columns.some(({ key }) => key === 'birthDate'), false, 'column omitted, not blank');
+      assert.ok(hidden.report.rows.every((row) => !('birthDate' in row)), 'Birth Date never reaches the page');
+    }
+    const response = await handleReportRequest(new Request(`https://hope.test/api/reports/${code}`), code, deps({
+      getActor: async () => actor('user', ['reports'], ['active_employees', 'all_employees', 'view_job_history']),
+      listEmployees: async () => withBirthDate,
+    }));
+    assert.equal(response.status, 200);
+    assert.doesNotMatch(await response.text(), /birthDate|1990-05-12|Birth Date/);
+  }
 });
 
 test('Employee reports show the same guide columns to managers: no record Status/Stamp', async () => {
@@ -207,13 +237,14 @@ async function mockReportServer() {
     .replace("from '@/lib/price-history'", `from '${priceModule}'`)
     .replace("from '@/lib/price-history-server'", `from '${todayModule}'`)
     .replace("from '@/lib/supabase/server'", `from '${adminModule}'`)
-    .replace("from '@/lib/supabase/config'", `from '${configModule}'`);
+    .replace("from '@/lib/supabase/config'", `from '${configModule}'`)
+    .replace("from '@/lib/reports'", `from '${reportsModuleUri}'`);
   globalThis.__s4ReportServer = { ...state, historyCalls: [] };
   const { reportDependencies } = await import(uri(compile(source)));
   return { state: globalThis.__s4ReportServer, dependencies: reportDependencies() };
 }
 
-test('Report adapters use current-price RPC and active views; employee reports carry Birth Date', async () => {
+test('Report adapters use current-price RPC and active views; Birth Date is read only for Admin/Superadmin', async () => {
   const { state, dependencies } = await mockReportServer();
   const products = await dependencies.listProducts();
   assert.deepEqual(products.map((row) => row.currentPrice), ['14.50', null]);
@@ -222,17 +253,25 @@ test('Report adapters use current-price RPC and active views; employee reports c
   const all = await dependencies.listEmployees('all-employees');
   assert.equal(all.length, 2);
   assert.ok(state.calls.filter((call) => typeof call.table === 'string' && call.table.startsWith('employee'))
-    .every((call) => call.table === 'employee_active' && call.columns.includes('birthdate') && !call.columns.includes('is_deleted')));
-  assert.equal(active[0].birthDate, '1990-05-12');
+    .every((call) => call.table === 'employee_active' && !call.columns.includes('birthdate') && !call.columns.includes('is_deleted')));
+  assert.equal('birthDate' in active[0], false, 'a User never receives Birth Date');
   assert.ok(state.calls.some((call) => call.rpc === 'product_prices_as_of' && call.args.p_as_of === '2026-11-29'));
+
+  state.access = actor('user', ['reports', 'human_resources'], ['active_employees', 'view_job_history']);
+  const callsBeforeHistoryRight = state.calls.length;
+  const historyRight = await dependencies.listEmployees('active-employees');
+  assert.equal('birthDate' in historyRight[0], false);
+  assert.doesNotMatch(state.calls.slice(callsBeforeHistoryRight).find((call) => call.table === 'employee_active').columns, /birthdate/);
 
   state.access = actor('admin', ['reports'], ['active_employees', 'all_employees']);
   const callsBeforeManagerActive = state.calls.length;
   const managerActive = await dependencies.listEmployees('active-employees');
   assert.deepEqual(managerActive.map((row) => row.employeeNo), ['00001']);
   assert.equal('recordStatus' in managerActive[0], false);
+  assert.equal(managerActive[0].birthDate, '1990-05-12');
   const managerActiveCall = state.calls.slice(callsBeforeManagerActive).find((call) => call.table === 'employee_active');
   assert.ok(managerActiveCall);
+  assert.match(managerActiveCall.columns, /birthdate/);
 
   const callsBeforeManagerAll = state.calls.length;
   const managerAll = await dependencies.listEmployees('all-employees');

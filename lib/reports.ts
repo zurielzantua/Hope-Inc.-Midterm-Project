@@ -73,17 +73,26 @@ function reportSelection(access: ReportAccess, code: unknown): ReportSelection |
 }
 
 /**
+ * Birth Date is personal data (guide section 3.5). Reports follow the HR Employees list rule
+ * (lib/employee-list.ts canViewBirthDate): only Admin and Superadmin see it.
+ */
+export function canViewReportBirthDate(role: ReportAccess['role']) {
+  return role === 'admin' || role === 'superadmin';
+}
+
+/**
  * Guide section 3.7, Figs. 31/32: Emp No, Last Name, First Name, Gender, Birth Date, Hire Date;
  * All Employees adds Sep Date and an employment Status (Active / Separated from sepDate).
+ * Birth Date is omitted entirely for callers who may not see it in HR.
  * Record Status/Stamp are not report columns: reports read active (not soft-deleted) rows only.
  */
-function employeeColumns(includeSeparation: boolean): ReportColumn[] {
+function employeeColumns(includeSeparation: boolean, includeBirthDate: boolean): ReportColumn[] {
   return [
     { key: 'employeeNo', label: 'Employee No.' },
     { key: 'lastName', label: 'Last Name' },
     { key: 'firstName', label: 'First Name' },
     { key: 'gender', label: 'Gender' },
-    { key: 'birthDate', label: 'Birth Date' },
+    ...(includeBirthDate ? [{ key: 'birthDate', label: 'Birth Date' }] : []),
     { key: 'hireDate', label: 'Hire Date' },
     ...(includeSeparation ? [{ key: 'separationDate', label: 'Separation Date' }, { key: 'employmentStatus', label: 'Status' }] : []),
   ];
@@ -146,12 +155,16 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
     }
 
     if (definition.code === 'active-employees' || definition.code === 'all-employees') {
+      const includeBirthDate = canViewReportBirthDate(access.role);
       return { kind: 'ok', access, report: {
         code: definition.code,
         title: definition.heading,
-        columns: employeeColumns(definition.code === 'all-employees'),
-        rows: (await deps.listEmployees(definition.code)).map((row) => definition.code === 'all-employees'
-          ? { ...row, employmentStatus: employmentStatus(row.separationDate) } : row),
+        columns: employeeColumns(definition.code === 'all-employees', includeBirthDate),
+        rows: (await deps.listEmployees(definition.code)).map(({ birthDate, ...row }) => ({
+          ...row,
+          ...(includeBirthDate ? { birthDate: birthDate ?? null } : {}),
+          ...(definition.code === 'all-employees' ? { employmentStatus: employmentStatus(row.separationDate) } : {}),
+        })),
       } };
     }
 
