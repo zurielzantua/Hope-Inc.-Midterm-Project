@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S4-UIX-02 · HOPE ERP Payment Wireframes</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #163341; --teal: #0b6e75; --bronze: #c28c58; --cloud: #f4f7f8;
+      --surface: #fff; --ink: #1a2b35; --muted: #60757f; --line: #dae4e6;
+      --error: #b43f49; font-family: Aptos, "Segoe UI", "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cloud); color: var(--ink); font-size: 14px; line-height: 1.5; }
+    button, input { font: inherit; }
+    a { color: var(--teal); }
+    .top { padding: 22px clamp(16px, 4vw, 56px); background: var(--navy); color: white; }
+    .top h1 { margin: 3px 0; font-size: clamp(22px, 3vw, 30px); }
+    .eyebrow { margin: 0; color: #8dd0cf; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .subhead { margin: 6px 0 0; color: #d6e1e4; }
+    main { width: min(1440px, 100%); margin: auto; padding: 22px clamp(12px, 3vw, 36px) 56px; }
+    .notice, .annotation { padding: 11px 13px; border-left: 3px solid var(--bronze); background: #fffaf4; color: #57432e; }
+    .notice { margin: 0 0 20px; border: 1px solid #d9c4a8; border-left: 3px solid var(--bronze); border-radius: 8px; }
+    .screen { margin: 22px 0 32px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px #1633410d; }
+    .screen-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); background: #f9fbfb; }
+    .screen-head h2 { margin: 0; color: var(--navy); font-size: 17px; }
+    .screen-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .role { align-self: center; padding: 4px 9px; border-radius: 99px; background: #e7f2f2; color: var(--teal); font-size: 11px; font-weight: 700; }
+    .app { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 380px; }
+    .sidebar { padding: 18px 12px; background: var(--navy); color: white; }
+    .brand { padding: 0 10px 17px; border-bottom: 1px solid #ffffff24; font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+    .brand span { display: block; margin-top: 4px; color: #c3d3d8; font-size: 10px; font-weight: 400; }
+    .nav { margin: 17px 0 0; padding: 0; list-style: none; }
+    .nav li { margin: 4px 0; padding: 8px 10px; border-radius: 6px; color: #d6e1e4; font-size: 13px; }
+    .nav .active { background: #ffffff19; color: white; font-weight: 700; }
+    .content { min-width: 0; padding: clamp(16px, 2.4vw, 28px); }
+    .title-row { display: flex; align-items: end; justify-content: space-between; gap: 14px; }
+    .section-label { margin: 0; color: var(--teal); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h3 { margin: 2px 0 0; color: var(--navy); font-size: 25px; }
+    .muted { color: var(--muted); }
+    .button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; padding: 8px 13px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--navy); font-weight: 700; text-decoration: none; }
+    .button.primary { border-color: var(--teal); background: var(--teal); color: white; }
+    .button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #c28c5880; outline-offset: 2px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+    table { width: 100%; min-width: 650px; border-collapse: collapse; text-align: left; font-size: 12px; }
+    th, td { padding: 10px 11px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { background: var(--cloud); color: var(--muted); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+    tr:last-child td, tr:last-child th[scope="row"] { border-bottom: 0; }
+    .inactive { background: #f4f7f8; color: #71818a; }
+    .status { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #e8f4ee; color: #237856; font-size: 10px; font-weight: 700; }
+    .status.off { background: #edf0f1; color: #64747c; }
+    .summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 15px 0; }
+    .metric { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fbfcfc; }
+    .metric dt { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .metric dd { margin: 4px 0 0; color: var(--navy); font-size: 20px; font-weight: 700; }
+    .formula { margin: 0 0 16px; color: var(--muted); font-size: 12px; }
+    .payment-form { max-width: 900px; margin-top: 16px; padding: 17px; border: 1px solid var(--line); border-radius: 9px; }
+    .payment-form h4 { margin: 0; color: var(--navy); font-size: 17px; }
+    .payment-form > p { margin: 3px 0 14px; color: var(--muted); font-size: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+    label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; }
+    input { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); }
+    .readonly { background: var(--cloud); color: var(--muted); }
+    .field-note { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .form-actions { display: flex; justify-content: end; gap: 9px; margin-top: 19px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .annotation { margin: 13px 0 0; font-size: 12px; }
+    .annotation.error { border-left-color: var(--error); background: #fff5f6; color: #6e3439; }
+    code { color: var(--teal); font-size: 11px; }
+    .denied { max-width: 560px; margin: 28px auto; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--cloud); text-align: center; }
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { padding: 10px 12px; }
+      .brand { padding-bottom: 8px; }
+      .nav { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; }
+      .nav li { flex: 0 0 auto; }
+      .title-row { align-items: start; flex-direction: column; }
+      .summary { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .content { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <p class="eyebrow">S4-UIX-02 · Issue #100</p>
+    <h1>Payment and balance wireframes</h1>
+    <p class="subhead">A Payment is linked to one Sale. Current balance is derived from the Sale total and active receipts.</p>
+  </header>
+  <main>
+    <p class="notice"><strong>Requirement source:</strong> Student Guide §4.2 says PAYMENT needs a screen for OR No., date, amount and linked Sale, with balance = total − payments. Project authorization decision: Admin/Superadmin only until Payment-specific rights are defined.</p>
+
+    <section class="screen" aria-labelledby="sales-list-title">
+      <header class="screen-head"><div><h2 id="sales-list-title">01 · Sales list entry point</h2><p>Payments is available to Admin/Superadmin only</p></div><span class="role">Admin / Superadmin</span></header>
+      <div class="app">
+        <aside class="sidebar" aria-label="Application navigation"><div class="brand">HOPE, INC. / ERP SYSTEM<span>ERP · SALES</span></div><ul class="nav"><li>Dashboard</li><li>Customers</li><li>Products</li><li>Human Resources</li><li class="active">Sales</li><li>Reports</li></ul></aside>
+        <div class="content">
+          <div class="title-row"><div><p class="section-label">Sales Management</p><h3>Sales</h3><p class="muted">Select a Sale to inspect its payment history and balance.</p></div><button class="button primary">+ New Sale</button></div>
+          <div class="table-wrap" style="margin-top:17px"><table><caption style="position:absolute;left:-9999px">Manager Sales list payment link</caption><thead><tr><th>Transaction No.</th><th>Sales Date</th><th>Customer</th><th>Total</th><th>Payments</th><th>Status</th></tr></thead><tbody>
+            <tr><th scope="row">TR000084</th><td>2026-11-28</td><td>C0001 · Hope Market</td><td>1,250.00</td><td><a href="#payments-screen">View Payments</a></td><td><span class="status">Active</span></td></tr>
+            <tr class="inactive"><th scope="row">TR000071</th><td>2026-11-19</td><td>C0007 · North Store</td><td>0.00</td><td><a href="#payments-screen">View Payments</a></td><td><span class="status off">Inactive</span></td></tr>
+          </tbody></table></div>
+          <p class="annotation">Only Admin/Superadmin sees the Payments action. User accounts do not receive Payment data or direct-route access.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="payments-screen" aria-labelledby="payment-page-title">
+      <header class="screen-head"><div><h2 id="payment-page-title">02 · Payments and balance</h2><p>Sale context, derived balance and prior receipts</p></div><span class="role">Admin / Superadmin only</span></header>
+      <div class="app">
+        <aside class="sidebar" aria-label="Application navigation"><div class="brand">HOPE, INC. / ERP SYSTEM<span>ERP · SALES / PAYMENTS</span></div><ul class="nav"><li>Dashboard</li><li>Customers</li><li>Products</li><li>Human Resources</li><li class="active">Sales</li><li>Reports</li></ul></aside>
+        <div class="content">
+          <div class="title-row"><div><p class="section-label">Sales / Payments</p><h3>Payments · TR000084</h3><p class="muted">Customer C0001 · Hope Market &nbsp;·&nbsp; Sales Date 2026-11-28</p></div><a class="button" href="#sales-list-title">← Sales</a></div>
+          <dl class="summary"><div class="metric"><dt>Sale Total</dt><dd>1,250.00</dd></div><div class="metric"><dt>Payments Received</dt><dd>500.00</dd></div><div class="metric"><dt>Remaining Balance</dt><dd>750.00</dd></div></dl>
+          <p class="formula">Balance = Sale Total − active Payments &nbsp;→&nbsp; 1,250.00 − 500.00 = 750.00</p>
+          <div class="payment-form"><h4>Record Payment</h4><p>Enter the official receipt details for this Sale.</p>
+            <div class="form-grid">
+              <div><label for="transaction-no">Transaction No.</label><input class="readonly" id="transaction-no" value="TR000084" readonly><p class="field-note">Linked to the selected Sale; not editable.</p></div>
+              <div><label for="or-no">OR No. <span aria-hidden="true">*</span></label><input id="or-no" maxlength="8" minlength="8" placeholder="8-character receipt no."><p class="field-note">Required and unique for each receipt.</p></div>
+              <div><label for="payment-date">Payment Date <span aria-hidden="true">*</span></label><input id="payment-date" type="date"></div>
+              <div><label for="payment-amount">Amount <span aria-hidden="true">*</span></label><input id="payment-amount" inputmode="decimal" placeholder="0.00"><p class="field-note">Use a positive decimal amount.</p></div>
+            </div>
+            <div class="form-actions"><button class="button">Cancel</button><button class="button primary">Record Payment</button></div>
+          </div>
+          <div class="table-wrap" style="margin-top:18px"><table><caption style="position:absolute;left:-9999px">Payment receipts for TR000084</caption><thead><tr><th>OR No.</th><th>Payment Date</th><th>Amount</th><th>Record Status</th><th>Stamp</th></tr></thead><tbody>
+            <tr><th scope="row">OR008421</th><td>2026-11-29</td><td>500.00</td><td><span class="status">Active</span></td><td>CREATED · Admin · Nov 29</td></tr>
+            <tr class="inactive"><th scope="row">OR008116</th><td>2026-11-24</td><td>100.00</td><td><span class="status off">Inactive</span></td><td>DELETED · Admin · Nov 26</td></tr>
+          </tbody></table></div>
+          <p class="annotation"><strong>Data treatment:</strong> balance excludes inactive receipts. Status and Stamp are visible only to managers; the history is read-only in this task.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" aria-labelledby="states-title">
+      <header class="screen-head"><div><h2 id="states-title">03 · Restricted and unavailable states</h2><p>Do not expose payment rows or controls to Users</p></div></header>
+      <div class="content">
+        <div class="denied"><h3 style="font-size:19px">Payments unavailable</h3><p class="muted">You do not have access to this page.</p><p class="field-note">User variant: no Payment navigation, receipt list, amount, or balance payload.</p></div>
+        <p class="annotation error"><strong>Inactive Sale:</strong> keep existing receipt history visible to Admin/Superadmin and hide Record Payment with the message “This Sale is inactive; new Payments cannot be recorded.”</p>
+        <p class="annotation error"><strong>Unpriced Sale:</strong> if a line has no eligible effective-date price, show “A Payment cannot be recorded while one or more Sale lines lack an eligible price.” Do not record against a missing total.</p>
+        <p class="annotation"><strong>Rights and validation:</strong> Payment creation and viewing are Admin/Superadmin only under the agreed contract. OR No. is required and unique; date and positive amount are required; the linked Transaction No. comes from the selected Sale.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
