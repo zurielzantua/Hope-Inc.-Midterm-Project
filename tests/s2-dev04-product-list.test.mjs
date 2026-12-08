@@ -366,7 +366,8 @@ test('Product page shows status tabs with counts to managers only and drops the 
     .replace("from '@/lib/product-list'", `from '${uri('export const loadProductList = async () => globalThis.__productPageResult;')}'`)
     .replace("from './product-status-action'", `from '${uri('export const ProductStatusAction = () => null;')}'`)
     .replace("from '../../erp-shell'", `from '${uri('export const ErpShell = () => null;')}'`)
-    .replace("from '../../status-tabs'", `from '${uri('export const StatusTabs = () => null;')}'`);
+    .replace("from '../../status-tabs'", `from '${uri('export const StatusTabs = () => null;')}'`)
+    .replace("from '../../live-search'", `from '${uri('export const LiveSearch = () => null;')}'`);
   const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx; export const Fragment = Symbol.for("react.fragment");');
   const pageModule = await import(uri(compile(pageSource, true).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
 
@@ -389,8 +390,20 @@ test('Product page shows status tabs with counts to managers only and drops the 
   assert.equal(tabs[0].props.search, 'wid');
   assert.equal(tabs[0].props.basePath, '/erp/modules/product');
   assert.equal(findElements(managerPage, (node) => node.type === 'select').length, 0);
-  const hidden = findElements(managerPage, (node) => node.type === 'input' && node.props?.name === 'status');
-  assert.deepEqual(hidden.map((node) => node.props.value), ['all']);
+  // Search as you type (guide Fig. 9, callout 2): no Search/Clear buttons; the status tab is kept.
+  const search = findElements(managerPage, (node) => node.type?.name === 'LiveSearch');
+  assert.equal(search.length, 1);
+  assert.equal(search[0].props.initialValue, 'wid');
+  assert.equal(search[0].props.action, '/erp/modules/product');
+  assert.deepEqual(search[0].props.hiddenFields, { status: 'all' });
+  assert.equal(findElements(managerPage, (node) => node.type === 'button').length, 0);
+  assert.deepEqual(findElements(userPage, (node) => node.type?.name === 'LiveSearch')[0].props.hiddenFields, {});
+});
+
+test('Product list headers use the guide wording (Fig. 11)', async () => {
+  const page = await readFile(new URL('../app/erp/modules/product/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, />Product Code<\/th>/);
+  assert.match(page, />Current Price<\/th>/);
 });
 
 test('Status tabs component links Active / Inactive / All with counts and keeps the search', async () => {
