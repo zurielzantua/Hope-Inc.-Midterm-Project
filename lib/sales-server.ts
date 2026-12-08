@@ -225,6 +225,18 @@ export function salesDependencies() {
         employeeNo: nullableString(row.empno),
       };
     },
+    async getEarliestActivePayment(transactionNo: string) {
+      await requireSalesAccess('edit_sale');
+      // Ascending order puts NULL payment dates last, so the first row is the earliest dated active Payment.
+      const { data, error } = await adminClient().from('payment').select('orno,paydate')
+        .eq('transno', transactionNo).eq('is_deleted', false)
+        .order('paydate', { ascending: true }).order('orno', { ascending: true }).limit(1).maybeSingle();
+      if (error) throw error;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      const row = data as Record<string, unknown>;
+      if (typeof row.orno !== 'string' || typeof row.paydate !== 'string') return null;
+      return { receiptNo: row.orno, paymentDate: row.paydate };
+    },
     async isCustomerActive(customerNo: string, requiredRight = 'add_sale') {
       await requireSalesAccess(requiredRight);
       const { data, error } = await adminClient().from('customer_active').select('custno').eq('custno', customerNo).maybeSingle();
