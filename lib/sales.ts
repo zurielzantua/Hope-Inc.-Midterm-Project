@@ -43,6 +43,7 @@ type Dependencies = {
   /** True when the active (not deleted) Employee is employed on salesDate (see isEmployedOn). */
   isEmployeeEligible: (employeeNo: string, salesDate: string, requiredRight?: string) => Promise<boolean>;
   createSale: (input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<string>;
+  updateSaleStatus: (transactionNo: string, isDeleted: boolean) => Promise<boolean>;
   updateSale: (transactionNo: string, input: { salesDate: string; customerNo: string; employeeNo: string }) => Promise<boolean>;
   /** S4-DEV-03: earliest active Payment of the Sale; a header edit may not move the Sales Date past it. */
   getEarliestActivePayment?: (transactionNo: string) => Promise<SalePaymentLimit | null>;
@@ -60,6 +61,7 @@ export function salesDateAfterPaymentMessage(payment: SalePaymentLimit, showRece
 
 const CUSTOMER_NO = /^[A-Z0-9-]{1,5}$/;
 const EMPLOYEE_NO = /^[A-Z0-9-]{1,5}$/;
+const TRANSACTION_NO = /^TR\d{6}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const roles = new Set<SalesRole>(['user', 'admin', 'superadmin']);
 const statuses = new Set<SalesStatusFilter>(['active', 'inactive', 'all']);
@@ -305,6 +307,50 @@ export async function handleCreateSaleRequest(request: Request, deps: Dependenci
       return json(409, { error: 'The selected Employee is no longer eligible for a new Sale.' });
     }
     return json(503, { error: 'Sale could not be created. Try again or contact an administrator.' });
+  }
+}
+
+export async function handleSaleStatusRequest(request: Request, transactionNoValue: unknown, deps: Dependencies) {
+  if (!checkRequestOrigin(request, deps.appOrigin).ok || !isJsonRequest(request)) {
+    return json(403, { error: 'Request not allowed.' });
+  }
+  let actor: SalesActor | null;
+  try { actor = await deps.getActor(); }
+  catch { return json(503, { error: 'Sales is temporarily unavailable.' }); }
+  if (!actor) return json(401, { error: 'Sign in to continue.' });
+  if (actor.unavailable) return json(503, { error: 'Sales is temporarily unavailable.' });
+  if (!validRole(actor.role) || !actor.modules.some(({ code }) => code === 'sales')) {
+    return json(403, { error: 'You do not have access to Sales.' });
+  }
+  const transactionNo = normalizedCode(transactionNoValue, TRANSACTION_NO);
+  if (!transactionNo) return json(404, { error: 'Sale not found.' });
+  const body = await readBody(request);
+  if (!isRecord(body) || Object.keys(body).length !== 1 || typeof body.isDeleted !== 'boolean') {
+    return json(400, { error: 'Choose a valid Sale status action.' });
+  }
+  if (body.isDeleted && !actor.rights.includes('delete_sale')) {
+    return json(403, { error: 'You do not have permission to delete a Sale.' });
+  }
+  if (!body.isDeleted && actor.role === 'user') {
+    return json(403, { error: 'Only Admins and Superadmins can restore Sales.' });
+  }
+  try {
+    if (!await deps.updateSaleStatus(transactionNo, body.isDeleted)) {
+      return json(404, { error: 'Sale not found or its status has changed. Refresh the list.' });
+    }
+    return json(200, { saved: true });
+  } catch (error) {
+    if (isRecord(error) && error.code === 'P0001' && typeof error.message === 'string' &&
+        /^Cannot delete sales row: \d+ active related record\(s\) still exist\.$/.test(error.message)) {
+      return json(409, {
+        code: 'ACTIVE_DEPENDENTS',
+        message: 'This Sale has active Detail lines or Payments and cannot be deactivated.',
+      });
+    }
+    if (isRecord(error) && error.code === '23514' && error.message === 'active_parent_required') {
+      return json(409, { error: 'Restore the active Customer before restoring this Sale.' });
+    }
+    return json(503, { error: 'Sale status could not be changed. Try again or contact an administrator.' });
   }
 }
 

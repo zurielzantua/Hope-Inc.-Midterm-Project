@@ -7,6 +7,7 @@ import { PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { loadSalesList } from '@/lib/sales';
 import { formatSalesAmount } from '@/lib/sales-format';
 import { salesDependencies } from '@/lib/sales-server';
+import { SaleStatusAction } from './sale-status-action';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,12 +32,15 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const canAddDetails = rights.includes('add_sale_detail');
   const canOpenDetails = canViewDetails || canAddDetails;
   const canManagePayments = isManager;
+  const canDeleteSale = rights.includes('delete_sale');
+  const canChangeSaleStatus = canDeleteSale || isManager;
   const canEditSale = rights.includes('edit_sale');
-  // Fig. 23: one trailing Actions column (Details / Payments / Edit) instead of a column per action.
-  const hasRowActions = canOpenDetails || canManagePayments || canEditSale;
-  const notice = params.notice === 'created'
-    ? 'Sale created. Its transaction number is shown in the list.'
-    : params.notice === 'updated' ? 'Sale updated successfully.' : null;
+  // Fig. 23: one trailing Actions column (Details / Payments / Edit / Delete or Restore).
+  const hasRowActions = canOpenDetails || canManagePayments || canEditSale || canChangeSaleStatus;
+  const notice = params.notice === 'created' ? 'Sale created. Its transaction number is shown in the list.'
+    : params.notice === 'updated' ? 'Sale updated successfully.'
+    : params.notice === 'deleted' ? 'Sale moved to Inactive.'
+    : params.notice === 'restored' ? 'Sale restored.' : null;
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/sales">
@@ -110,7 +114,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
                         {hasRowActions && <td className="whitespace-nowrap px-4 py-3">
-                          <div className="flex flex-wrap gap-3">
+                          <div className="flex flex-wrap items-start gap-3">
                             {canOpenDetails && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
                               className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
                               {canViewDetails ? 'Details' : 'Add Details'}
@@ -124,6 +128,8 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                               className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
                               Edit
                             </Link>}
+                            {canChangeSaleStatus && <SaleStatusAction transactionNo={sale.transactionNo} isDeleted={sale.recordStatus === 'inactive'}
+                              canDelete={canDeleteSale} canRestore={isManager} />}
                           </div>
                         </td>}
                       </tr>
