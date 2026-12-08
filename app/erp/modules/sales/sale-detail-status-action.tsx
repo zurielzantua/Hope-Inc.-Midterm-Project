@@ -13,7 +13,7 @@ export function SaleDetailStatusAction({ transactionNo, productCode, isDeleted }
   const [error, setError] = useState('');
 
   async function changeStatus() {
-    const verb = isDeleted ? 'restore' : 'soft-delete';
+    const verb = isDeleted ? 'restore' : 'delete';
     if (busy || !window.confirm(`Are you sure you want to ${verb} this Sale Detail line?`)) return;
     setBusy(true);
     setError('');

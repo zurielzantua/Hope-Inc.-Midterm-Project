@@ -307,3 +307,62 @@ test('Sales list provides a role-checked path to Sale Detail', async () => {
   assert.match(detailsPage, /sale\.totalAmount/);
   assert.match(detailsPage, /detail\.lineTotal/);
 });
+
+test('Sale Details header resolves customer and employee names from role-appropriate tables', async () => {
+  const { state, dependencies } = await mockSalesDetailServer();
+  state.rows.customer_active = [{ custname: 'Acme Trading' }];
+  state.rows.employee_active = [{ firstname: 'Maria', lastname: 'Santos' }];
+  state.rows.customer = [{ custname: 'Acme (all)' }];
+  state.rows.employee = [{ firstname: 'Juan', lastname: 'Reyes' }];
+  const userSale = await dependencies.getSale('TR000001', 'user');
+  assert.equal(userSale.customerName, 'Acme Trading');
+  assert.equal(userSale.employeeName, 'Maria Santos');
+  assert.ok(state.calls.some((call) => call.table === 'customer_active' && call.filters.some(([c, v]) => c === 'custno' && v === 'C0001')));
+  assert.equal(state.calls.some((call) => call.table === 'customer' || call.table === 'employee'), false, 'Users never read full tables');
+  state.access = actor('admin', ['view_sale_detail']);
+  const adminSale = await dependencies.getSale('TR000001', 'admin');
+  assert.equal(adminSale.customerName, 'Acme (all)');
+  assert.equal(adminSale.employeeName, 'Juan Reyes');
+});
+
+test('Sale Details status tabs: managers get counts and a filter, Users stay on active lines', async () => {
+  const lines = [
+    { productCode: 'PR0001', description: 'A', quantity: '1', unitPrice: '1.00', lineTotal: '1.00', recordStatus: 'active' },
+    { productCode: 'PR0002', description: 'B', quantity: '1', unitPrice: '1.00', lineTotal: '1.00', recordStatus: 'inactive' },
+    { productCode: 'PR0003', description: 'C', quantity: '1', unitPrice: '1.00', lineTotal: '1.00', recordStatus: 'active' },
+  ];
+  const admin = (status) => loadSalesDetailPage('TR000001', deps({
+    getActor: async () => actor('admin', ['view_sale_detail']), listDetails: async () => lines,
+  }), { status });
+  const all = await admin(undefined);
+  assert.equal(all.data.status, 'all');
+  assert.deepEqual(all.data.counts, { active: 2, inactive: 1, all: 3 });
+  assert.equal(all.data.details.length, 3);
+  assert.deepEqual((await admin('inactive')).data.details.map((d) => d.productCode), ['PR0002']);
+  assert.deepEqual((await admin('active')).data.details.map((d) => d.productCode), ['PR0001', 'PR0003']);
+  assert.equal((await admin('bogus')).data.status, 'all');
+  const user = await loadSalesDetailPage('TR000001', deps({ listDetails: async () => lines }), { status: 'inactive' });
+  assert.equal(user.data.status, 'active');
+  assert.equal(user.data.counts, undefined);
+  assert.equal(user.data.details.some((d) => d.recordStatus === 'inactive'), false);
+
+  const page = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/details/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /canView && manager && counts && \(\s*<RecordStatusTabs basePath=\{basePath\} current=\{status\} counts=\{counts\}/);
+  assert.match(page, /loadSalesDetailPage\(transactionNo, salesDetailDependencies\(\), \{ status: query\.status \}\)/);
+  assert.match(page, /sale\.customerName/);
+  assert.match(page, /sale\.employeeName/);
+  assert.match(page, /money\(detail\.lineTotal\)/);
+  const action = await readFile(new URL('../app/erp/modules/sales/sale-detail-status-action.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(action, /[Ss]oft[ -]delete/);
+  assert.match(action, /'Restore' : 'Delete'/);
+});
+
+test('Sales list keeps one trailing Actions column holding Details and Edit', async () => {
+  const page = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
+  const headers = [...page.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(headers.slice(-3), ['Status', 'Stamp', 'Actions']);
+  assert.doesNotMatch(page, />Sale Detail<\/th>|>Edit<\/th>/);
+  const actions = page.slice(page.indexOf('{hasRowActions && <td'));
+  assert.match(actions, /'Details' : 'Add Details'/);
+  assert.match(actions, /canEditSale && sale\.recordStatus !== 'inactive'/);
+});

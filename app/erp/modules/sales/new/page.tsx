@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../erp-shell';
 import { loadNewSalePage } from '@/lib/sales';
+import { salesDateToday } from '@/lib/sales-format';
 import { salesDependencies } from '@/lib/sales-server';
 import { SaleHeaderForm } from '../sale-header-form';
 
@@ -18,7 +19,7 @@ export default async function NewSalePage() {
 
   return (
     <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/modules/sales">
-      <SaleHeaderForm customers={result.customers} employees={result.employees} />
+      <SaleHeaderForm customers={result.customers} employees={result.employees} defaultSalesDate={salesDateToday()} />
     </ErpShell>
   );
 }
