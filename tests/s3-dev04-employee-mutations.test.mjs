@@ -135,6 +135,45 @@ test('Employee update rejects invalid paths and stale rows without reporting suc
   assert.equal(writes, 0);
 });
 
+test('Employee edits of inactive rows are refused for every role; active edits still save', async () => {
+  for (const role of ['user', 'admin', 'superadmin']) {
+    const body = role === 'user' ? details : { ...details, birthDate: '1990-01-01' };
+    const rows = new Map([['E-004', { firstName: 'Jose', isDeleted: false, stamp: 'EDIT admin' }], ['E-009', { firstName: 'Ana', isDeleted: true, stamp: 'DELETE admin' }]]);
+    const deps = dependencies({
+      getActor: async () => actor(role, ['edit_employee']),
+      updateEmployee: async (employeeNo, input) => {
+        const row = rows.get(employeeNo);
+        if (!row || row.isDeleted) return false;
+        Object.assign(row, { firstName: input.firstName, stamp: 'EDIT actor' });
+        return true;
+      },
+    });
+    const refused = await handleUpdateEmployeeRequest(request('/api/employee/E-009', { ...body, firstName: 'Changed' }), 'E-009', deps);
+    assert.equal(refused.status, 404, role);
+    assert.match((await refused.json()).error, /Restore it before editing/);
+    assert.deepEqual(rows.get('E-009'), { firstName: 'Ana', isDeleted: true, stamp: 'DELETE admin' });
+
+    const saved = await handleUpdateEmployeeRequest(request('/api/employee/E-004', { ...body, firstName: 'Josefa' }), 'E-004', deps);
+    assert.equal(saved.status, 200, role);
+    assert.equal(rows.get('E-004').firstName, 'Josefa');
+  }
+});
+
+test('Employee adapter applies the active-only edit filter for managers too', async () => {
+  for (const role of ['admin', 'superadmin']) {
+    const manager = await mockEmployeeServer({ role, rights: ['edit_employee'] });
+    await manager.deps.updateEmployee('E-004', { ...details, separationDate: null, birthDate: '1990-01-01' }, role);
+    assert.deepEqual(manager.state.calls[0].filters, [['empno', 'E-004'], ['is_deleted', false]]);
+  }
+});
+
+test('Employee list hides Edit on inactive rows and the edit page refuses inactive employees', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/employees/page.tsx', import.meta.url), 'utf8');
+  const edit = await readFile(new URL('../app/erp/modules/human-resources/employees/[empNo]/edit/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /employee\.recordStatus !== 'inactive' && <Link/);
+  assert.match(edit, /if \(!employee \|\| employee\.recordStatus === 'inactive'\) notFound\(\);/);
+});
+
 async function mockEmployeeServer({ role = 'user', rights = ['add_employee', 'edit_employee'], result = { data: { empno: 'E-004' }, error: null } } = {}) {
   process.env.SUPABASE_SECRET_KEY = 'test-only-secret';
   const state = { access: { ...actor(role, rights), unavailable: false }, calls: [], result };

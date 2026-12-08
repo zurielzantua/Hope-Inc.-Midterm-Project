@@ -152,9 +152,9 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         )}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
-                        {canEditEmployee && <td className="px-4 py-3"><Link
+                        {canEditEmployee && <td className="px-4 py-3">{employee.recordStatus !== 'inactive' && <Link
                           href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
-                          className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link></td>}
+                          className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}</td>}
                       </tr>
                     ))}
                   </tbody>

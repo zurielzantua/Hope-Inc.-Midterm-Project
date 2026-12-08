@@ -125,8 +125,9 @@ export async function handleUpdateEmployeeRequest(request: Request, employeeNo: 
   const input = parseEmployee(await readBody(request), false, canManageBirthDate);
   if (!input) return json(400, { error: 'Enter valid employee details and dates.' });
   try {
+    // Inactive employees are read-only for every role: restore them first.
     if (!await deps.updateEmployee(normalizedNo, input as EmployeeEditInput, access.actor.role)) {
-      return json(404, { error: 'Employee not found.' });
+      return json(404, { error: 'Employee not found or inactive. Restore it before editing.' });
     }
     return json(200, { saved: true });
   } catch (error) {

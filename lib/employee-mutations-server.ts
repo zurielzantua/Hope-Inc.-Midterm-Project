@@ -80,8 +80,10 @@ export function employeeMutationDependencies() {
       if ((role === 'admin' || role === 'superadmin') && Object.hasOwn(input, 'birthDate')) {
         values.birthdate = input.birthDate ?? null;
       }
-      let query = adminClient().from('employee').update(values).eq('empno', employeeNo);
-      if (role === 'user') query = query.eq('is_deleted', false);
+      // Inactive rows are never edited, so their DELETE stamp is preserved until a Restore.
+      const query = adminClient().from('employee').update(values)
+        .eq('empno', employeeNo)
+        .eq('is_deleted', false);
       const { data, error } = await query.select('empno').maybeSingle();
       if (error) throw error;
       return Boolean(data);
