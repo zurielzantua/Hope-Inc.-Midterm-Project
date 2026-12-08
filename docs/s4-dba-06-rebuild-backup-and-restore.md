@@ -12,19 +12,19 @@ The database was rebuilt from scratch on a local Supabase stack (Supabase CLI 3.
 | Check | Result |
 |---|---|
 | `supabase db reset`: 43 migrations + `supabase/seed.sql` | Applied cleanly |
-| SQL regression tests (listed below) | **35/35 pass** |
-| `hope_user_permission_management.sql` and `s2_dba_03_validation_constraints.sql`, each in its own empty isolated database | Pass (counted in the 35) |
-| Concurrency scripts (`supabase/tests/*.sh`, 4 files) | **4/4 pass** |
+| SQL regression tests (listed below) | **34/34 pass** |
+| `hope_user_permission_management.sql` and `s2_dba_03_validation_constraints.sql`, each in its own empty isolated database | Pass (included above) |
+| Concurrency scripts (`supabase/tests/*.sh`) | **5/5 pass** |
 | `scripts/backup-restore-test.sh` (custom-format dump, restore into a new database, core-table row counts compared) | **Pass** |
 | Node unit tests (`node --test tests/*.test.mjs`) | 517/517 pass |
 | TypeScript check (`tsc --noEmit`) | Pass |
 | Production build (`next build`) | Pass |
-| Final end-to-end browser test | _Final end-to-end browser test: <result to be filled>_ |
+| Final browser follow-up | Authenticated dashboard, User Management, Product search, HR, Sales and Reports screens rechecked locally. Full-course sign-off remains with the team. |
 
-The 35 SQL tests and 4 concurrency scripts are:
+The 34 SQL tests and 5 concurrency scripts are:
 
-- SQL (34 `supabase/tests/*.sql` files plus the S1-DEV-06 two-session driver `hope_last_superadmin_guard_concurrency.sh`): `hope_audit_user`, `hope_first_password_claim`, `hope_first_password_rls`, `hope_last_superadmin_guard`, `hope_last_superadmin_guard_concurrency`, `hope_product_price_as_of`, `hope_superadmin_actor_attribution`, `hope_user_permission_management`, `s1_dba_03_user_module_access`, `s1_dba_06_audit_actor_header`, `s1_dba_06_guide_stamp_format`, `s1_dev_07_module_access_rpcs`, `s1_dev_07_rights_user_targets_only`, `s2_dba_01_customer_product_active_views`, `s2_dba_03_validation_constraints`, `s2_dba_04_child_record_delete_rules`, `s2_dba_05_seed_fixtures`, `s2_dba_06_product_prices_as_of`, `s3_dba_01_employee_current_job`, `s3_dba_02_employee_sepdate`, `s3_dba_02_job_history_unique_date`, `s3_dba_03_app_user_employee_link`, `s3_dba_04_hr_parent_rules`, `s3_dba_05_hr_demo_seed`, `s3_dba_06_hr_indexes`, `s3_dev08_hr_salary_access`, `s4_dba_01_sales_totals`, `s4_dba_02_payment_balances`, `s4_dba_03_report_queries`, `s4_dba_04_audit_log_view`, `s4_dba_05_deleted_sale_demo_seed`, `s4_dba_05_sales_child_lifecycle`, `s4_dev_01_sales_header_edit`, `s4_dev01_transaction_number`.
-- Concurrency: `s2_dba_04_child_parent_concurrency.sh`, `s3_dba_04_hr_parent_concurrency.sh`, `s4_dba_05_migration_lock_gate.sh`, `s4_dba_05_sales_concurrency.sh`.
+- SQL: `hope_audit_user`, `hope_first_password_claim`, `hope_first_password_rls`, `hope_last_superadmin_guard`, `hope_last_superadmin_guard_concurrency`, `hope_product_price_as_of`, `hope_superadmin_actor_attribution`, `hope_user_permission_management`, `s1_dba_03_user_module_access`, `s1_dba_06_audit_actor_header`, `s1_dba_06_guide_stamp_format`, `s1_dev_07_module_access_rpcs`, `s1_dev_07_rights_user_targets_only`, `s2_dba_01_customer_product_active_views`, `s2_dba_03_validation_constraints`, `s2_dba_04_child_record_delete_rules`, `s2_dba_05_seed_fixtures`, `s2_dba_06_product_prices_as_of`, `s3_dba_01_employee_current_job`, `s3_dba_02_employee_sepdate`, `s3_dba_02_job_history_unique_date`, `s3_dba_03_app_user_employee_link`, `s3_dba_04_hr_parent_rules`, `s3_dba_05_hr_demo_seed`, `s3_dba_06_hr_indexes`, `s3_dev08_hr_salary_access`, `s4_dba_01_sales_totals`, `s4_dba_02_payment_balances`, `s4_dba_03_report_queries`, `s4_dba_04_audit_log_view`, `s4_dba_05_deleted_sale_demo_seed`, `s4_dba_05_sales_child_lifecycle`, `s4_dev_01_sales_header_edit`, `s4_dev01_transaction_number`.
+- Concurrency: `hope_last_superadmin_guard_concurrency.sh`, `s2_dba_04_child_parent_concurrency.sh`, `s3_dba_04_hr_parent_concurrency.sh`, `s4_dba_05_migration_lock_gate.sh`, `s4_dba_05_sales_concurrency.sh`.
 
 Each SQL test creates its own fixtures and rolls them back. The concurrency scripts run against a `*_test` copy of the database with `HOPE_NON_PRODUCTION=YES`.
 
