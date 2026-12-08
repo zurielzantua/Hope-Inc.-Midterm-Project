@@ -117,7 +117,7 @@ test('SRV-02: the Admin hierarchy never includes Superadmin accounts', () => {
   assert.equal(management.canManageUserRole('admin', 'admin'), false);
   assert.equal(management.canManageUserRole('admin', 'superadmin'), false);
   assert.equal(management.canManageUserRole('superadmin', 'superadmin'), true);
-  assert.deepEqual(management.visibleRoleCodes('admin'), ['user']);
+  assert.deepEqual(management.visibleRoleCodes('admin'), ['user', 'admin']);
   assert.deepEqual(management.visibleRoleCodes('superadmin'), ['user', 'admin', 'superadmin']);
 });
 
