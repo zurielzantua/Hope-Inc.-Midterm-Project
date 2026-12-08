@@ -33,9 +33,9 @@ Local rebuild of all Sprint 1–4 work on 2026-12-08 (Supabase CLI 3.0.0 on Dock
 
 - 43 migrations and the seed applied cleanly.
 - Unit tests 517/517 pass; TypeScript check passes; production build succeeds.
-- SQL tests 35/35 pass, including all Sprint 3 tests (`s3_dba_01` … `s3_dba_06`, `s3_dev08_hr_salary_access`). Concurrency scripts 4/4 pass, including the HR parent/child race test. The backup/restore script passes.
+- SQL tests 34/34 pass, including all Sprint 3 tests (`s3_dba_01` … `s3_dba_06`, `s3_dev08_hr_salary_access`). Concurrency scripts 5/5 pass, including the HR parent/child race test. The backup/restore script passes.
 
-Final end-to-end browser test: <result to be filled>
+Final local follow-up: the authenticated Employees screen rendered at desktop and phone widths. Full release sign-off remains pending.
 
 These are engineering checks. They are not the Tester's acceptance tests, which have not started.
 
