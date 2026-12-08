@@ -48,7 +48,7 @@ export function DepartmentStatusAction({ departmentCode, isDeleted, canDelete, c
     <span className="inline-flex flex-col items-start gap-1">
       <button type="button" onClick={changeStatus} disabled={saving} aria-busy={saving}
         className="text-sm font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60">
-        {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Soft delete'}
+        {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Delete'}
       </button>
       {error && <span role="alert" className="max-w-56 text-xs text-error">{error}</span>}
     </span>

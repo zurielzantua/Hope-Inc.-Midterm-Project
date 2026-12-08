@@ -359,3 +359,36 @@ test('Department page shows Active/Inactive/All tabs with counts instead of a st
   assert.match(tabs, /\{tab\.label\} \(\{counts\[tab\.value\]\}\)/);
   assert.match(tabs, /'Active'[\s\S]*'Inactive'[\s\S]*'All'/);
 });
+
+test('List search builds the next URL from the typed value and keeps the other filters', async () => {
+  const { listSearchHref, LIST_SEARCH_DELAY_MS, LIST_SEARCH_MAX_LENGTH } = await import(uri(compile(
+    await readFile(new URL('../lib/list-search.ts', import.meta.url), 'utf8'))));
+  assert.equal(listSearchHref('/erp/modules/human-resources', '?status=inactive', 'q', ' hr '),
+    '/erp/modules/human-resources?status=inactive&q=hr');
+  assert.equal(listSearchHref('/erp/modules/human-resources', '?status=all&q=hr&notice=created', 'q', ''),
+    '/erp/modules/human-resources?status=all');
+  assert.equal(listSearchHref('/erp/modules/human-resources', '?q=old', 'q', '   '), '/erp/modules/human-resources');
+  assert.equal(listSearchHref('/x', '', 'q', 'a&b=c'), '/x?q=a%26b%3Dc');
+  assert.ok(LIST_SEARCH_DELAY_MS >= 150 && LIST_SEARCH_DELAY_MS <= 500);
+  assert.equal(LIST_SEARCH_MAX_LENGTH, 100);
+});
+
+test('Department search filters as you type through the URL without a Search/Clear submit', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const search = await readFile(new URL('../app/erp/list-search.tsx', import.meta.url), 'utf8');
+  assert.match(page, /<ListSearch param="q"/);
+  assert.match(page, /defaultValue=\{result\.filters\.search\}/);
+  assert.doesNotMatch(page, /type="submit"/);
+  assert.doesNotMatch(page, />\s*Clear\s*</);
+  assert.match(page, /loadDepartmentList\(\{ search: params\.q, status: params\.status \}/);
+  assert.match(search, /^'use client';/);
+  assert.match(search, /setTimeout\(\(\) => navigate\(next\), LIST_SEARCH_DELAY_MS\)/);
+  assert.match(search, /router\.replace\(href, \{ scroll: false \}\)/);
+  assert.match(search, /aria-label=\{`Clear \$\{label\.toLowerCase\(\)\}`\}/);
+});
+
+test('Department row action says Delete (guide Fig. 9 callout 6), not Soft delete', async () => {
+  const action = await readFile(new URL('../app/erp/modules/human-resources/department-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete'/);
+});
