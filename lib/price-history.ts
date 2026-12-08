@@ -94,6 +94,31 @@ function priceDateFromRecords(records: readonly PriceHistoryRow[], asOfDate: str
     .at(-1)?.effectiveDate ?? null;
 }
 
+export type PriceStatusTab = 'active' | 'inactive' | 'all';
+export type PriceHistoryStatusView = {
+  status: PriceStatusTab;
+  records: PriceHistoryRow[];
+  counts: { active: number; inactive: number; all: number } | null;
+};
+
+/**
+ * Active / Inactive / All tabs with counts for Admins and Superadmins, as on
+ * the Customer and Product lists (guide Fig. 9, callout 1; prototype Price
+ * History dialog). Users only ever receive active rows from the server, so
+ * they get no tabs and no counts. An unknown tab value falls back to All.
+ */
+export function priceHistoryStatusView(records: readonly PriceHistoryRow[], role: PriceHistoryRole, statusParam: unknown): PriceHistoryStatusView {
+  if (role === 'user') return { status: 'active', records: records.filter((row) => row.status !== 'inactive'), counts: null };
+  const status: PriceStatusTab = statusParam === 'active' || statusParam === 'inactive' || statusParam === 'all' ? statusParam : 'all';
+  const inactive = records.filter((row) => row.status === 'inactive');
+  const active = records.filter((row) => row.status !== 'inactive');
+  return {
+    status,
+    records: status === 'active' ? active : status === 'inactive' ? inactive : [...records],
+    counts: { active: active.length, inactive: inactive.length, all: records.length },
+  };
+}
+
 export type PriceHistoryPageResult =
   | { kind: 'ok'; data: PriceHistoryData }
   | { kind: 'unauthenticated' }

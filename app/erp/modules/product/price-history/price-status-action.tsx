@@ -11,7 +11,7 @@ export function PriceStatusAction({ productCode, effectiveDate, isDeleted }: { p
 
   async function changeStatus() {
     if (saving) return;
-    if (nextIsDeleted && !window.confirm('Soft-delete this price record? It will remain in history but will no longer affect current-price calculations.')) return;
+    if (nextIsDeleted && !window.confirm('Mark this price entry as inactive? It stays in the history but no longer sets the current price.')) return;
     setSaving(true);
     setError('');
     const failure = nextIsDeleted ? 'Price could not be deactivated.' : 'Price could not be restored.';
@@ -41,7 +41,7 @@ export function PriceStatusAction({ productCode, effectiveDate, isDeleted }: { p
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <button type="button" onClick={changeStatus} disabled={saving} aria-busy={saving} className="text-sm font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60">
-        {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Soft delete'}
+        {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Delete'}
       </button>
       {error && <span role="alert" className="max-w-56 text-xs text-error">{error}</span>}
     </span>
