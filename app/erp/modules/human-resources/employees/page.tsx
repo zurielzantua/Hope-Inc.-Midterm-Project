@@ -160,7 +160,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
                         {showEmployeeActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
-                          {canEditEmployee && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
+                          {canEditEmployee && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
                             className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                           <EmployeeStatusAction employeeNo={employee.employeeNo}
                             isDeleted={employee.recordStatus === 'inactive'}

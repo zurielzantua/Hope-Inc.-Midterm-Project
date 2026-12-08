@@ -9,7 +9,7 @@ type Dependencies = {
   appOrigin?: string;
   getActor: () => Promise<DepartmentMutationActor | null>;
   createDepartment: (input: DepartmentInput) => Promise<void>;
-  updateDepartment: (departmentCode: string, input: DepartmentEditInput, role: string) => Promise<boolean>;
+  updateDepartment: (departmentCode: string, input: DepartmentEditInput) => Promise<boolean>;
   updateDepartmentStatus: (departmentCode: string, isDeleted: boolean) => Promise<boolean>;
 };
 
@@ -98,8 +98,9 @@ export async function handleUpdateDepartmentRequest(request: Request, department
   const input = parseDepartment(await readBody(request), false);
   if (!input) return json(400, { error: 'Enter a valid department name.' });
   try {
-    if (!await deps.updateDepartment(normalizedCode, input as DepartmentEditInput, access.actor.role)) {
-      return json(404, { error: 'Department not found.' });
+    // Inactive departments are read-only for every role: restore them first.
+    if (!await deps.updateDepartment(normalizedCode, input as DepartmentEditInput)) {
+      return json(404, { error: 'Department not found or inactive. Restore it before editing.' });
     }
     return json(200, { saved: true });
   } catch (error) {

@@ -2,6 +2,7 @@ import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
 import { customerSearchFilter, type CustomerListRow, type CustomerListRole, type CustomerStatusFilter } from '@/lib/customer-list';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
+import { statusCountsFrom } from '@/lib/status-tabs';
 
 function nullableString(value: unknown) {
   if (value === null || typeof value === 'string') return value;
@@ -26,6 +27,13 @@ function mapCustomer(value: unknown, role: CustomerListRole): CustomerListRow {
   return customer;
 }
 
+function adminClient() {
+  const { url, key } = getSupabaseConfig();
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!secret) throw new Error('Server authentication configuration missing');
+  return createSupabaseAdminClient(url, secret, key);
+}
+
 export function customerListDependencies() {
   return {
     async getAccess() {
@@ -36,10 +44,7 @@ export function customerListDependencies() {
       status: CustomerStatusFilter;
       search: string;
     }) {
-      const { url, key } = getSupabaseConfig();
-      const secret = process.env.SUPABASE_SECRET_KEY;
-      if (!secret) throw new Error('Server authentication configuration missing');
-      const admin = createSupabaseAdminClient(url, secret, key);
+      const admin = adminClient();
       const table = role === 'user' ? 'customer_active' : 'customer';
       const columns = role === 'user'
         ? 'custno,custname,address,payterm'
@@ -51,6 +56,13 @@ export function customerListDependencies() {
       const { data, error } = await query.order('custno', { ascending: true });
       if (error || !Array.isArray(data)) throw error ?? new Error('Invalid customer query result');
       return data.map((row: unknown) => mapCustomer(row, role));
+    },
+    async countCustomers() {
+      const admin = adminClient();
+      const [active, inactive] = await Promise.all([false, true].map((isDeleted) =>
+        admin.from('customer').select('custno', { count: 'exact', head: true }).eq('is_deleted', isDeleted)));
+      if (active.error || inactive.error) throw active.error ?? inactive.error;
+      return statusCountsFrom(active.count, inactive.count);
     },
   };
 }
