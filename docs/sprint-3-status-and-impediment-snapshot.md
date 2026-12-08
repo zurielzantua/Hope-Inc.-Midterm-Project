@@ -41,7 +41,7 @@ Mid-sprint follow-ups recorded for the Developer tasks:
 
 - All Sprint 3 Developer, DB Admin, UI/UX and Scrum Master task branches are on GitHub. None is merged into `setup/initial-project-structure`.
 - PRs opened earlier for these branches were closed unmerged and archived because they were opened too early. Each member now opens new PRs for their own branches, reviewed by a teammate. DB migrations merge first (`s2/dba-04`, `s1/dba-03`, `s1/dba-06`, then Sprint 3 and Sprint 4 DBA), then the Sprint 1–2 follow-ups, then the Developer stack from `s3/dev-01` to `s3/dev-08` and on into Sprint 4.
-- Local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0): 43 migrations and the seed applied; unit tests 517/517, TypeScript and production build pass; 35/35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass.
+- Local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0): 43 migrations and the seed applied; unit tests 517/517, TypeScript and production build pass; 34/34 SQL tests, 5/5 concurrency scripts and the backup/restore script pass.
 - The S3-DBA-06 migration (`20261129165339`) sorts after S4-DBA-01 and S4-DEV-01 and before S4-DBA-02…05. The rebuild applies them in that order without problems.
 - S3 Tester tasks (S3-TST-01…06) have not started.
-- Final end-to-end browser test: <result to be filled>
+- Final local follow-up: the authenticated Employees screen rendered at desktop and phone widths. Full release sign-off remains pending.
