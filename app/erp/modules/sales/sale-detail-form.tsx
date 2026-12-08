@@ -42,7 +42,13 @@ export function SaleDetailForm({ transactionNo, products, mode, oldProductCode, 
           ? result.error : 'Sale Detail could not be saved. Try again.');
         return;
       }
+      if (mode === 'add') {
+        // The add form stays mounted on the details page: clear it for the next line.
+        setProductCode('');
+        setQuantity('1');
+      }
       router.replace(`/erp/modules/sales/${encodeURIComponent(transactionNo)}/details`);
+      router.refresh();
     } catch {
       setError('Sale Detail could not be saved. Check your connection and try again.');
     } finally {

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { SalesCustomerOption, SalesEditRecord, SalesEmployeeOption } from '@/lib/sales';
+import { isEmployedOn, type SalesCustomerOption, type SalesEditRecord, type SalesEmployeeOption } from '@/lib/sales';
 
 /** Shown in the read-only Transaction No. field of a new Sale: the database allocates the number on save. */
 export const NEW_SALE_TRANSACTION_NO = 'Auto-assigned on save (TR######)';
@@ -18,8 +18,16 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [salesDate, setSalesDate] = useState(sale?.salesDate ?? defaultSalesDate);
+  const [employeeNo, setEmployeeNo] = useState(sale?.employeeNo ?? '');
+  // Offer only Employees employed on the selected Sales Date; the server applies the same rule.
+  const employedOnDate = employees.filter((employee) => isEmployedOn(employee, salesDate));
+  // An edited Sale keeps its current salesperson while its date is unchanged.
+  const keepsCurrentAssignment = Boolean(sale?.employeeNo) && salesDate === sale?.salesDate;
+  const selectedIsOffered = employedOnDate.some((employee) => employee.employeeNo === employeeNo) ||
+    (keepsCurrentAssignment && employeeNo === sale?.employeeNo);
   const hasCustomerChoices = customers.length > 0 || Boolean(sale);
-  const hasEmployeeChoices = employees.length > 0 || Boolean(sale);
+  const hasEmployeeChoices = employedOnDate.length > 0 || keepsCurrentAssignment;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,7 +88,8 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
         </div>
         <div>
           <label htmlFor="sales-date" className="mb-1 block text-sm font-medium text-ink">Sales Date *</label>
-          <input id="sales-date" name="salesDate" type="date" required defaultValue={sale?.salesDate ?? defaultSalesDate} className="form-input" />
+          <input id="sales-date" name="salesDate" type="date" required value={salesDate}
+            onChange={(event) => setSalesDate(event.target.value)} className="form-input" />
         </div>
         <div>
           <label htmlFor="sales-customer" className="mb-1 block text-sm font-medium text-ink">Customer *</label>
@@ -96,15 +105,18 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
         </div>
         <div>
           <label htmlFor="sales-employee" className="mb-1 block text-sm font-medium text-ink">Employee (Salesperson) *</label>
-          <select id="sales-employee" name="employeeNo" required defaultValue={sale?.employeeNo ?? ''} className="form-input">
+          <select id="sales-employee" name="employeeNo" required value={selectedIsOffered ? employeeNo : ''}
+            onChange={(event) => setEmployeeNo(event.target.value)} aria-describedby="sales-employee-hint" className="form-input">
             <option value="" disabled>Select an eligible Employee</option>
-            {sale?.employeeNo && !employees.some(({ employeeNo }) => employeeNo === sale.employeeNo) &&
+            {keepsCurrentAssignment && sale?.employeeNo && !employedOnDate.some(({ employeeNo: code }) => code === sale.employeeNo) &&
               <option value={sale.employeeNo}>{sale.employeeNo} · Current Assignment</option>}
-            {employees.map((employee) => <option key={employee.employeeNo} value={employee.employeeNo}>
+            {employedOnDate.map((employee) => <option key={employee.employeeNo} value={employee.employeeNo}>
               {employee.employeeNo}{[employee.firstName, employee.lastName].filter(Boolean).join(' ') ? ` · ${[employee.firstName, employee.lastName].filter(Boolean).join(' ')}` : ''}
             </option>)}
           </select>
-          {employees.length === 0 && <p className="mt-1 text-xs text-muted">No employed active Employees are available.</p>}
+          <p id="sales-employee-hint" className="mt-1 text-xs text-muted">
+            {employedOnDate.length === 0 ? 'No active Employees were employed on this Sales Date.' : 'Only Employees employed on the Sales Date are listed.'}
+          </p>
         </div>
       </div>
 

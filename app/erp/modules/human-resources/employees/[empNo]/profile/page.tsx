@@ -7,6 +7,7 @@ import { parseJobHistoryStatus } from '@/lib/job-history-view';
 import { ErpShell } from '../../../../../erp-shell';
 import { HrSectionNavigation } from '../../../hr-section-navigation';
 import { EmployeeHistoryTimeline } from '../../../employee-history-timeline';
+import { EmployeeStatusAction } from '../../../employee-status-action';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +40,9 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
   const isActiveRecord = employee.recordStatus !== 'inactive';
   const canViewHistory = access.rights.includes('view_job_history');
   const canAddHistory = access.rights.includes('add_job_history') && isActiveRecord;
-  const canEditEmployee = access.rights.includes('edit_employee');
+  // Deleted records cannot be edited (the edit page returns 404); managers restore them instead, as on the list.
+  const canEditEmployee = access.rights.includes('edit_employee') && isActiveRecord;
+  const canRestoreEmployee = isManager && !isActiveRecord;
 
   let history: Awaited<ReturnType<typeof loadJobHistoryPage>> | null = null;
   if (canViewHistory) history = await loadJobHistoryPage(empNo, jobHistoryDependencies());
@@ -62,6 +65,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
           </div>
           <div className="flex flex-wrap gap-3">
             {canEditEmployee && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`} className="button-secondary">Edit Employee</Link>}
+            {canRestoreEmployee && <EmployeeStatusAction employeeNo={employee.employeeNo} isDeleted canDelete={false} canRestore />}
             {canAddHistory && !canViewHistory && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/history/new`} className="button-primary">Add History</Link>}
           </div>
         </div>
