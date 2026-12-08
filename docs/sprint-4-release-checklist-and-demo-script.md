@@ -12,10 +12,11 @@
 - [x] `npx supabase db reset` (Supabase CLI 3.0.0 on Docker): 43 migrations and `supabase/seed.sql` applied cleanly.
 - [x] Unit tests `node --test tests/*.test.mjs`: 517/517 pass.
 - [x] TypeScript check passes; production build succeeds.
-- [x] SQL tests: 35/35 pass, including `hope_user_permission_management` and `s2_dba_03_validation_constraints` in empty isolated databases.
-- [x] Concurrency scripts: 4/4 pass.
+- [x] SQL tests: 34/34 pass, including `hope_user_permission_management` and `s2_dba_03_validation_constraints` in empty isolated databases.
+- [x] Concurrency scripts: 5/5 pass.
 - [x] `scripts/backup-restore-test.sh`: pass.
-- [ ] Final end-to-end browser test: <result to be filled>
+- [x] Final local smoke checks: role-specific module access, read-only Product access and live search, mobile HR/Sales/Reports, and all seven report endpoints.
+- [ ] Full release walkthrough and team sign-off.
 
 Details: `docs/s4-dba-06-rebuild-backup-and-restore.md`.
 
