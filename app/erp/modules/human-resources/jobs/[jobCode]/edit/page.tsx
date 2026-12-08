@@ -26,7 +26,8 @@ export default async function EditJobPage({ params }: EditJobPageProps) {
   let job;
   try { job = await deps.getJobForEdit(jobCode.toUpperCase(), access.role); }
   catch { return <Unavailable />; }
-  if (!job) notFound();
+  // Inactive jobs must be restored before they can be edited.
+  if (!job || job.status === 'inactive') notFound();
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/human-resources">

@@ -50,9 +50,11 @@ export function departmentMutationDependencies() {
       });
       if (error) throw error;
     },
-    async updateDepartment(departmentCode: string, input: DepartmentEditInput, role: string) {
-      let query = adminClient().from('department').update({ deptname: input.name }).eq('deptcode', departmentCode);
-      if (role === 'user') query = query.eq('is_deleted', false);
+    async updateDepartment(departmentCode: string, input: DepartmentEditInput) {
+      // Inactive rows are never edited, so their DELETE stamp is preserved until a Restore.
+      const query = adminClient().from('department').update({ deptname: input.name })
+        .eq('deptcode', departmentCode)
+        .eq('is_deleted', false);
       const { data, error } = await query.select('deptcode').maybeSingle();
       if (error) throw error;
       return Boolean(data);

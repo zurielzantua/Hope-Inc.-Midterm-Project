@@ -9,7 +9,7 @@ type Dependencies = {
   appOrigin?: string;
   getActor: () => Promise<JobMutationActor | null>;
   createJob: (input: JobInput) => Promise<void>;
-  updateJob: (jobCode: string, input: JobEditInput, role: string) => Promise<boolean>;
+  updateJob: (jobCode: string, input: JobEditInput) => Promise<boolean>;
   updateJobStatus: (jobCode: string, isDeleted: boolean) => Promise<boolean>;
 };
 
@@ -97,8 +97,9 @@ export async function handleUpdateJobRequest(request: Request, jobCode: string, 
   const input = parseJob(await readBody(request), false);
   if (!input) return json(400, { error: 'Enter a valid job description.' });
   try {
-    if (!await deps.updateJob(normalizedCode, input as JobEditInput, access.actor.role)) {
-      return json(404, { error: 'Job not found.' });
+    // Inactive jobs are read-only for every role: restore them first.
+    if (!await deps.updateJob(normalizedCode, input as JobEditInput)) {
+      return json(404, { error: 'Job not found or inactive. Restore it before editing.' });
     }
     return json(200, { saved: true });
   } catch (error) {
