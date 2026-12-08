@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { handleGoogleCallback, isGoogleAuthEnabled } from '@/lib/auth/google-oauth';
+import { googleCallbackRedirect, handleGoogleCallback, isGoogleAuthEnabled } from '@/lib/auth/google-oauth';
 import { googleCallbackDependencies } from '@/lib/auth/google-oauth-server';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     );
     redirectTo = result.redirectTo;
   } catch { /* fall through to the generic failure notice */ }
-  const response = NextResponse.redirect(new URL(redirectTo, url.origin), 303);
+  const response = NextResponse.redirect(googleCallbackRedirect(redirectTo, request.url, process.env.HOPE_APP_URL), 303);
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }

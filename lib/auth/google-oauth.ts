@@ -87,13 +87,35 @@ export function readGoogleIdentity(user: unknown): GoogleIdentity | null {
   const email = typeof authUser.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authUser.email.trim())
     ? authUser.email.trim().toLowerCase() : null;
   const fullName = clean(metadata.full_name) || clean(metadata.name);
-  const [firstFromFull = '', ...restFromFull] = fullName.split(/\s+/).filter(Boolean);
+  // Google can send only a display name. "Last, First" (common for school accounts) is split at
+  // the comma; otherwise the first word is the first name and the rest is the last name.
+  const commaAt = fullName.indexOf(',');
+  const [firstFromFull, lastFromFull] = commaAt > 0
+    ? [fullName.slice(commaAt + 1), fullName.slice(0, commaAt)]
+    : [fullName.split(/\s+/)[0] ?? '', fullName.split(/\s+/).slice(1).join(' ')];
   const firstName = clean(metadata.given_name) || clean(firstFromFull) || clean(email?.split('@')[0]);
-  const lastName = clean(metadata.family_name) || clean(restFromFull.join(' ')) || 'Google';
+  const lastName = clean(metadata.family_name) || clean(lastFromFull) || 'Google';
   return { userId: authUser.id, email, firstName, lastName, createdByGoogle: appMetadata.provider === 'google' };
 }
 
 const notice = (outcome: GoogleAuthNotice): GoogleCallbackResult => ({ outcome, redirectTo: `/?auth=${outcome}` });
+
+/**
+ * Absolute URL the Google callback redirects to. The session cookie is set on the host Google
+ * returned to, which is the configured app URL (HOPE_APP_URL builds the callback address), so the
+ * redirect must stay on that origin. The request URL is only a fallback: behind `next start` or a
+ * proxy it can name a different host (e.g. localhost instead of 127.0.0.1) that has no session.
+ */
+export function googleCallbackRedirect(path: string, requestUrl: string, configuredAppUrl: string | undefined) {
+  let base = new URL(requestUrl).origin;
+  if (configuredAppUrl) {
+    try {
+      const configured = new URL(configuredAppUrl);
+      if (configured.protocol === 'https:' || configured.protocol === 'http:') base = configured.origin;
+    } catch { /* keep the request origin */ }
+  }
+  return new URL(path, base);
+}
 
 /**
  * Starts the OAuth redirect. The form POST must come from this site (blocks

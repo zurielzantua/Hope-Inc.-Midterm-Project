@@ -12,6 +12,7 @@ const source = (await readFile(new URL('../lib/auth/google-oauth.ts', import.met
   .replace("from '@/lib/auth/request-origin'", `from '${originUrl}'`);
 const {
   handleGoogleCallback, startGoogleSignIn, readGoogleIdentity, readGoogleAuthNotice, isGoogleAuthEnabled, googleAuthMessages,
+  googleCallbackRedirect,
 } = await import(uri(compile(source)));
 
 const approved = { account_state: 'approved', is_blocked: false, is_deleted: false, role_code: 'user', role_is_deleted: false, setup_complete: true };
@@ -166,4 +167,24 @@ test('start refuses cross-site posts, disabled config and odd provider URLs', as
   assert.equal(called, false);
   assert.equal(await startGoogleSignIn(post('http://127.0.0.1:3000'), { enabled: true, appUrl: undefined, signInWithOAuth: async () => 'javascript:alert(1)' }), '/?auth=google-failed');
   assert.equal(await startGoogleSignIn(post('http://127.0.0.1:3000'), { enabled: true, appUrl: undefined, signInWithOAuth: async () => { throw Error('secret'); } }), '/?auth=google-failed');
+});
+
+test('a "Last, First" Google display name is split at the comma', () => {
+  const identity = readGoogleIdentity({ id: 'g5', email: 'zuriel@example.test', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'ZANTUA, ZURIEL', name: 'ZANTUA, ZURIEL' } });
+  assert.equal(identity.firstName, 'ZURIEL');
+  assert.equal(identity.lastName, 'ZANTUA');
+  const spaced = readGoogleIdentity({ id: 'g6', email: 'ana@example.test', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'Dela Cruz, Ana Marie' } });
+  assert.deepEqual([spaced.firstName, spaced.lastName], ['Ana Marie', 'Dela Cruz']);
+  const given = readGoogleIdentity({ id: 'g7', email: 'b@example.test', app_metadata: { provider: 'google' }, user_metadata: { given_name: 'Bea', family_name: 'Santos', full_name: 'Santos, Bea' } });
+  assert.deepEqual([given.firstName, given.lastName], ['Bea', 'Santos']);
+});
+
+test('the Google callback redirects on the configured app origin, where the session cookie was set', () => {
+  // next start can report the request as localhost while Google returned to 127.0.0.1.
+  assert.equal(googleCallbackRedirect('/erp', 'http://localhost:3000/auth/callback?code=x', 'http://127.0.0.1:3000').toString(), 'http://127.0.0.1:3000/erp');
+  assert.equal(googleCallbackRedirect('/?auth=pending', 'http://localhost:3000/auth/callback', 'https://hope-erp.example/').toString(), 'https://hope-erp.example/?auth=pending');
+  // Without (or with an unusable) configuration the request origin is kept.
+  assert.equal(googleCallbackRedirect('/erp', 'https://hope-erp.example/auth/callback', undefined).toString(), 'https://hope-erp.example/erp');
+  assert.equal(googleCallbackRedirect('/erp', 'https://hope-erp.example/auth/callback', 'not a url').toString(), 'https://hope-erp.example/erp');
+  assert.equal(googleCallbackRedirect('/erp', 'https://hope-erp.example/auth/callback', 'javascript:alert(1)').toString(), 'https://hope-erp.example/erp');
 });
