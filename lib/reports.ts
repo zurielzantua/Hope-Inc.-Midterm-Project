@@ -85,15 +85,29 @@ function reportSelection(access: ReportAccess, code: unknown): ReportSelection |
   return { access, definition };
 }
 
-function employeeColumns(manager: boolean, includeSeparation: boolean): ReportColumn[] {
+/**
+ * Birth Date is personal data (guide section 3.5). Reports follow the HR Employees list rule
+ * (lib/employee-list.ts canViewBirthDate): only Admin and Superadmin see it.
+ */
+export function canViewReportBirthDate(role: ReportAccess['role']) {
+  return role === 'admin' || role === 'superadmin';
+}
+
+/**
+ * Guide section 3.7, Figs. 31/32: Emp No, Last Name, First Name, Gender, Birth Date, Hire Date;
+ * All Employees adds Sep Date and an employment Status (Active / Separated from sepDate).
+ * Birth Date is omitted entirely for callers who may not see it in HR.
+ * Record Status/Stamp are not report columns: reports read active (not soft-deleted) rows only.
+ */
+function employeeColumns(includeSeparation: boolean, includeBirthDate: boolean): ReportColumn[] {
   return [
     { key: 'employeeNo', label: 'Employee No.' },
-    { key: 'firstName', label: 'First Name' },
     { key: 'lastName', label: 'Last Name' },
+    { key: 'firstName', label: 'First Name' },
     { key: 'gender', label: 'Gender' },
+    ...(includeBirthDate ? [{ key: 'birthDate', label: 'Birth Date' }] : []),
     { key: 'hireDate', label: 'Hire Date' },
-    ...(includeSeparation ? [{ key: 'separationDate', label: 'Separation Date' }] : []),
-    ...(manager ? [{ key: 'recordStatus', label: 'Status' }, { key: 'stamp', label: 'Stamp' }] : []),
+    ...(includeSeparation ? [{ key: 'separationDate', label: 'Separation Date' }, { key: 'employmentStatus', label: 'Status' }] : []),
   ];
 }
 
@@ -118,6 +132,25 @@ export function reportQuantity(value: string | null) {
 
 function reportFilter(value: unknown) {
   return value === undefined ? '' : typeof value === 'string' ? value.trim() : null;
+}
+
+/** Employment status for the All Employees report: an employee with a separation date is Separated. */
+export function employmentStatus(separationDate: string | null | undefined) {
+  return separationDate ? 'Separated' : 'Active';
+}
+
+export function formatReportMoney(value: string | null | undefined) {
+  if (value === null || value === undefined || value === '') return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return value;
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+}
+
+/** Display text for one report cell; money columns get the $ format, empty cells show an em dash. */
+export function reportCellText(column: ReportColumn, row: ReportRow) {
+  const value = row[column.key];
+  if (column.format === 'money') return formatReportMoney(value) ?? '—';
+  return value || '—';
 }
 
 export async function loadReportIndex(deps: Dependencies): Promise<ReportIndexResult> {
@@ -184,27 +217,32 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
     if (definition.code === 'product-master-list') {
       return { kind: 'ok', access, report: {
         code: definition.code,
-        title: definition.title,
+        title: definition.heading,
         columns: [
           { key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Description' },
-          { key: 'unit', label: 'Unit' }, { key: 'currentPrice', label: 'Current Price' },
+          { key: 'unit', label: 'Unit' }, { key: 'currentPrice', label: 'Current Price', format: 'money' },
         ],
         rows: await deps.listProducts(),
       } };
     }
 
     if (definition.code === 'active-employees' || definition.code === 'all-employees') {
+      const includeBirthDate = canViewReportBirthDate(access.role);
       return { kind: 'ok', access, report: {
         code: definition.code,
-        title: definition.title,
-        columns: employeeColumns(access.role !== 'user', definition.code === 'all-employees'),
-        rows: await deps.listEmployees(definition.code),
+        title: definition.heading,
+        columns: employeeColumns(definition.code === 'all-employees', includeBirthDate),
+        rows: (await deps.listEmployees(definition.code)).map(({ birthDate, ...row }) => ({
+          ...row,
+          ...(includeBirthDate ? { birthDate: birthDate ?? null } : {}),
+          ...(definition.code === 'all-employees' ? { employmentStatus: employmentStatus(row.separationDate) } : {}),
+        })),
       } };
     }
 
     const employeeNoValue = params.employee;
     if (employeeNoValue === undefined || employeeNoValue === '') {
-      return { kind: 'select_employee', access, title: definition.title, employees: await deps.listHistoryEmployees() };
+      return { kind: 'select_employee', access, title: definition.heading, employees: await deps.listHistoryEmployees() };
     }
     if (typeof employeeNoValue !== 'string' || !/^[A-Za-z0-9-]{1,5}$/.test(employeeNoValue.trim())) {
       return { kind: 'invalid', message: 'Choose a valid Employee.' };
@@ -215,7 +253,7 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
     const manager = access.role !== 'user';
     return { kind: 'ok', access, report: {
       code: definition.code,
-      title: definition.title,
+      title: definition.heading,
       subtitle: history.includesSalary
         ? `${history.employeeNo} · ${history.employeeName}`
         : `${history.employeeNo} · ${history.employeeName} · Salary hidden: the View Job History right is not assigned.`,
@@ -225,7 +263,7 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
         { key: 'jobDescription', label: 'Job' },
         { key: 'departmentCode', label: 'Department Code' },
         { key: 'departmentName', label: 'Department' },
-        ...(history.includesSalary ? [{ key: 'salary', label: 'Salary' }] : []),
+        ...(history.includesSalary ? [{ key: 'salary', label: 'Salary', format: 'money' as const }] : []),
         ...(manager ? [{ key: 'recordStatus', label: 'Status' }, { key: 'stamp', label: 'Stamp' }] : []),
       ],
       rows: [...history.records]
@@ -237,7 +275,7 @@ export async function loadReportPage(reportCode: unknown, params: ReportQuery, d
           departmentCode: record.departmentCode,
           departmentName: record.departmentName,
           ...(history.includesSalary ? { salary: record.salary ?? null } : {}),
-          ...(manager ? { recordStatus: record.recordStatus ?? 'active', stamp: record.stamp ?? null } : {}),
+          ...(manager ? { recordStatus: record.recordStatus === 'inactive' ? 'Inactive' : 'Active', stamp: record.stamp ?? null } : {}),
         })),
     } };
   } catch {

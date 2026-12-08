@@ -53,16 +53,88 @@ test('Report index lists exactly the reports whose own report right is granted',
 });
 
 test('Active Employees excludes separated staff; All Employees retains separated records', async () => {
-  const active = await loadReportPage('active-employees', {}, deps());
+  const admin = deps({ getActor: async () => actor('admin', ['reports'], ['active_employees', 'all_employees']) });
+  const active = await loadReportPage('active-employees', {}, admin);
   assert.equal(active.kind, 'ok');
   assert.equal(active.report.rows.length, 1);
   assert.equal(active.report.rows[0].employeeNo, '00001');
-  assert.ok(!active.report.columns.some(({ key }) => key === 'birthDate'));
+  assert.equal(active.report.title, 'Active Employees (Not Separated)');
+  assert.deepEqual(active.report.columns.map(({ label }) => label),
+    ['Employee No.', 'Last Name', 'First Name', 'Gender', 'Birth Date', 'Hire Date']);
 
-  const all = await loadReportPage('all-employees', {}, deps());
+  const all = await loadReportPage('all-employees', {}, admin);
   assert.equal(all.kind, 'ok');
+  assert.equal(all.report.title, 'All Employees (Including Separated)');
   assert.equal(all.report.rows.length, 2);
   assert.equal(all.report.rows[1].separationDate, '2025-01-01');
+  assert.deepEqual(all.report.columns.map(({ label }) => label),
+    ['Employee No.', 'Last Name', 'First Name', 'Gender', 'Birth Date', 'Hire Date', 'Separation Date', 'Status']);
+  assert.deepEqual(all.report.rows.map((row) => row.employmentStatus), ['Active', 'Separated'],
+    'Status is the employment status from sepDate, not the record status');
+});
+
+test('Employee reports show Birth Date only to Admin/Superadmin, matching the HR Employees list', async () => {
+  const withBirthDate = employees.map((employee, index) => ({ ...employee, birthDate: index ? '1988-11-03' : '1990-05-12' }));
+  for (const code of ['active-employees', 'all-employees']) {
+    for (const role of ['admin', 'superadmin']) {
+      const shown = await loadReportPage(code, {}, deps({
+        getActor: async () => actor(role, ['reports'], ['active_employees', 'all_employees']),
+        listEmployees: async () => withBirthDate,
+      }));
+      assert.ok(shown.report.columns.some(({ key }) => key === 'birthDate'), `${role} sees Birth Date`);
+      assert.equal(shown.report.rows[0].birthDate, '1990-05-12');
+    }
+    for (const rights of [['active_employees', 'all_employees'], ['active_employees', 'all_employees', 'view_job_history']]) {
+      const hidden = await loadReportPage(code, {}, deps({
+        getActor: async () => actor('user', ['reports', 'human_resources'], rights),
+        listEmployees: async () => withBirthDate,
+      }));
+      assert.equal(hidden.kind, 'ok');
+      assert.equal(hidden.report.columns.some(({ key }) => key === 'birthDate'), false, 'column omitted, not blank');
+      assert.ok(hidden.report.rows.every((row) => !('birthDate' in row)), 'Birth Date never reaches the page');
+    }
+    const response = await handleReportRequest(new Request(`https://hope.test/api/reports/${code}`), code, deps({
+      getActor: async () => actor('user', ['reports'], ['active_employees', 'all_employees', 'view_job_history']),
+      listEmployees: async () => withBirthDate,
+    }));
+    assert.equal(response.status, 200);
+    assert.doesNotMatch(await response.text(), /birthDate|1990-05-12|Birth Date/);
+  }
+});
+
+test('Employee reports show the same guide columns to managers: no record Status/Stamp', async () => {
+  for (const code of ['active-employees', 'all-employees']) {
+    const result = await loadReportPage(code, {}, deps({
+      getActor: async () => actor('admin', ['reports'], ['active_employees', 'all_employees']),
+    }));
+    assert.equal(result.kind, 'ok');
+    assert.equal(result.report.columns.some(({ key }) => key === 'recordStatus' || key === 'stamp'), false);
+  }
+});
+
+test('Report money columns render as $ amounts; Job History record status is capitalised', async () => {
+  const { formatReportMoney, reportCellText, employmentStatus } = reportsModule;
+  assert.equal(formatReportMoney('48000.00'), '$48,000.00');
+  assert.equal(formatReportMoney('13.75'), '$13.75');
+  assert.equal(formatReportMoney(null), null);
+  assert.equal(reportCellText({ key: 'p', label: 'P', format: 'money' }, { p: null }), '—');
+  assert.equal(reportCellText({ key: 'p', label: 'P' }, { p: '13.75' }), '13.75');
+  assert.equal(employmentStatus(null), 'Active');
+  assert.equal(employmentStatus('2025-12-31'), 'Separated');
+
+  const products = await loadReportPage('product-master-list', {}, deps());
+  assert.equal(products.report.title, 'Product Master List (Current Price)');
+  assert.equal(products.report.columns.find(({ key }) => key === 'currentPrice').format, 'money');
+
+  const admin = await loadReportPage('employee-job-history', { employee: '00001' }, deps({
+    getActor: async () => actor('admin', ['reports'], ['employee_job_history', 'view_job_history']),
+    getEmployeeHistory: async () => ({ ...history, records: [...history.records, { ...history.records[0], effectiveDate: '2021-01-01', recordStatus: 'inactive' }] }),
+  }));
+  assert.equal(admin.report.columns.find(({ key }) => key === 'salary').format, 'money');
+  assert.deepEqual([...new Set(admin.report.rows.map((row) => row.recordStatus))].sort(), ['Active', 'Inactive']);
+
+  const page = await readFile(new URL('../app/erp/modules/reports/[reportCode]/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /reportCellText\(column, row\)/);
 });
 
 test('Job History needs only its report right; salary is shown only with View Job History', async () => {
@@ -207,8 +279,8 @@ async function mockReportServer() {
     calls: [],
     rows: {
       product_active: [{ prodcode: 'PR0001', description: 'Printer', unit: 'ea' }, { prodcode: 'PR0002', description: 'Paper', unit: 'pkg' }],
-      employee_active: [{ empno: '00001', firstname: 'Ana', lastname: 'Santos', gender: 'F', hiredate: '2020-01-01', sepdate: null, is_deleted: false, stamp: 'ADD system' },
-        { empno: '00003', firstname: 'Jose', lastname: 'Cruz', gender: 'M', hiredate: '2020-02-01', sepdate: '2025-01-01', is_deleted: false, stamp: 'EDIT system' }],
+      employee_active: [{ empno: '00001', firstname: 'Ana', lastname: 'Santos', gender: 'F', birthdate: '1990-05-12', hiredate: '2020-01-01', sepdate: null, is_deleted: false, stamp: 'ADD system' },
+        { empno: '00003', firstname: 'Jose', lastname: 'Cruz', gender: 'M', birthdate: '1988-11-03', hiredate: '2020-02-01', sepdate: '2025-01-01', is_deleted: false, stamp: 'EDIT system' }],
       employee: [{ empno: '00001', firstname: 'Ana', lastname: 'Santos', gender: 'F', hiredate: '2020-01-01', sepdate: null, is_deleted: false, stamp: 'ADD system' },
         { empno: '00003', firstname: 'Jose', lastname: 'Cruz', gender: 'M', hiredate: '2020-02-01', sepdate: '2025-01-01', is_deleted: false, stamp: 'EDIT system' },
         { empno: '00005', firstname: 'Mia', lastname: 'Deleted', gender: 'F', hiredate: '2020-03-01', sepdate: null, is_deleted: true, stamp: 'DELETE system' }],
@@ -261,13 +333,14 @@ async function mockReportServer() {
     .replace("from '@/lib/price-history'", `from '${priceModule}'`)
     .replace("from '@/lib/price-history-server'", `from '${todayModule}'`)
     .replace("from '@/lib/supabase/server'", `from '${adminModule}'`)
-    .replace("from '@/lib/supabase/config'", `from '${configModule}'`);
+    .replace("from '@/lib/supabase/config'", `from '${configModule}'`)
+    .replace("from '@/lib/reports'", `from '${reportsModuleUri}'`);
   globalThis.__s4ReportServer = { ...state, historyCalls: [] };
   const { reportDependencies } = await import(uri(compile(source)));
   return { state: globalThis.__s4ReportServer, dependencies: reportDependencies() };
 }
 
-test('Report adapters use current-price RPC, active views, and exclude birth dates', async () => {
+test('Report adapters use current-price RPC and active views; Birth Date is read only for Admin/Superadmin', async () => {
   const { state, dependencies } = await mockReportServer();
   const products = await dependencies.listProducts();
   assert.deepEqual(products.map((row) => row.currentPrice), ['14.50', null]);
@@ -276,23 +349,30 @@ test('Report adapters use current-price RPC, active views, and exclude birth dat
   const all = await dependencies.listEmployees('all-employees');
   assert.equal(all.length, 2);
   assert.ok(state.calls.filter((call) => typeof call.table === 'string' && call.table.startsWith('employee'))
-    .every((call) => !call.columns.includes('birthdate')));
+    .every((call) => call.table === 'employee_active' && !call.columns.includes('birthdate') && !call.columns.includes('is_deleted')));
+  assert.equal('birthDate' in active[0], false, 'a User never receives Birth Date');
   assert.ok(state.calls.some((call) => call.rpc === 'product_prices_as_of' && call.args.p_as_of === '2026-11-29'));
+
+  state.access = actor('user', ['reports', 'human_resources'], ['active_employees', 'view_job_history']);
+  const callsBeforeHistoryRight = state.calls.length;
+  const historyRight = await dependencies.listEmployees('active-employees');
+  assert.equal('birthDate' in historyRight[0], false);
+  assert.doesNotMatch(state.calls.slice(callsBeforeHistoryRight).find((call) => call.table === 'employee_active').columns, /birthdate/);
 
   state.access = actor('admin', ['reports'], ['active_employees', 'all_employees']);
   const callsBeforeManagerActive = state.calls.length;
   const managerActive = await dependencies.listEmployees('active-employees');
   assert.deepEqual(managerActive.map((row) => row.employeeNo), ['00001']);
-  assert.equal(managerActive[0].recordStatus, 'Active');
+  assert.equal('recordStatus' in managerActive[0], false);
+  assert.equal(managerActive[0].birthDate, '1990-05-12');
   const managerActiveCall = state.calls.slice(callsBeforeManagerActive).find((call) => call.table === 'employee_active');
   assert.ok(managerActiveCall);
-  assert.ok(managerActiveCall.columns.includes('is_deleted'));
+  assert.match(managerActiveCall.columns, /birthdate/);
 
   const callsBeforeManagerAll = state.calls.length;
   const managerAll = await dependencies.listEmployees('all-employees');
-  assert.equal(managerAll.length, 3);
-  assert.equal(managerAll.find((row) => row.employeeNo === '00005').recordStatus, 'Inactive');
-  assert.ok(state.calls.slice(callsBeforeManagerAll).some((call) => call.table === 'employee'));
+  assert.deepEqual(managerAll.map((row) => row.employeeNo), ['00001', '00003'], 'soft-deleted employees stay out of reports');
+  assert.equal(state.calls.slice(callsBeforeManagerAll).some((call) => call.table === 'employee'), false);
 
   state.access = actor('user', ['reports', 'human_resources'], ['employee_job_history', 'view_job_history']);
   const options = await dependencies.listHistoryEmployees();

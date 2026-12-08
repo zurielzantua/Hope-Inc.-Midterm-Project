@@ -3,7 +3,7 @@ import { jobHistoryDependencies } from '@/lib/job-history-server';
 import type { JobHistoryRole } from '@/lib/job-history';
 import { normalizeUnitPrice } from '@/lib/price-history';
 import { todayInManila } from '@/lib/price-history-server';
-import type { ReportCode, ReportEmployeeOption, ReportRow } from '@/lib/reports';
+import { canViewReportBirthDate, type ReportCode, type ReportEmployeeOption, type ReportRow } from '@/lib/reports';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
@@ -103,23 +103,18 @@ function nullable(value: unknown) {
   throw new Error('Invalid report field');
 }
 
-function mapEmployee(value: unknown, manager: boolean): ReportRow {
+function mapEmployee(value: unknown, includeBirthDate: boolean): ReportRow {
   const row = record(value);
   if (typeof row.empno !== 'string') throw new Error('Invalid Employee report row');
-  const result: ReportRow = {
+  return {
     employeeNo: row.empno,
-    firstName: nullable(row.firstname),
     lastName: nullable(row.lastname),
+    firstName: nullable(row.firstname),
     gender: nullable(row.gender),
+    ...(includeBirthDate ? { birthDate: nullable(row.birthdate) } : {}),
     hireDate: nullable(row.hiredate),
     separationDate: nullable(row.sepdate),
   };
-  if (manager) {
-    if (typeof row.is_deleted !== 'boolean') throw new Error('Invalid Employee report row');
-    result.recordStatus = row.is_deleted ? 'Inactive' : 'Active';
-    result.stamp = nullable(row.stamp);
-  }
-  return result;
 }
 
 function mapHistoryEmployee(value: unknown): ReportEmployeeOption {
@@ -166,22 +161,17 @@ export function reportDependencies() {
       return products.map((product) => ({ ...product, currentPrice: prices.get(product.productCode) ?? null }));
     },
     async listEmployees(report: 'active-employees' | 'all-employees'): Promise<ReportRow[]> {
+      // Guide section 3.7 / Figs. 31-32: every role reads the same active (not soft-deleted) rows.
+      // Birth Date follows the HR Employees list rule: it is read only for Admin and Superadmin,
+      // so it never leaves the database for other report users.
       const access = await requireReportAccess(report);
-      const activeOnly = report === 'active-employees';
-      const manager = access.role !== 'user';
-      if (!manager) {
-        let query = adminClient().from('employee_active').select('empno,firstname,lastname,gender,hiredate,sepdate');
-        if (activeOnly) query = query.is('sepdate', null);
-        const { data, error } = await query.order('empno', { ascending: true });
-        if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
-        return data.map((value: unknown) => mapEmployee(value, false));
-      }
-      const table = activeOnly ? 'employee_active' : 'employee';
-      let query = adminClient().from(table).select('empno,firstname,lastname,gender,hiredate,sepdate,is_deleted,stamp');
-      if (activeOnly) query = query.is('sepdate', null);
+      const includeBirthDate = canViewReportBirthDate(access.role as 'user' | 'admin' | 'superadmin');
+      const columns = `empno,lastname,firstname,gender,${includeBirthDate ? 'birthdate,' : ''}hiredate,sepdate`;
+      let query = adminClient().from('employee_active').select(columns);
+      if (report === 'active-employees') query = query.is('sepdate', null);
       const { data, error } = await query.order('empno', { ascending: true });
       if (error || !Array.isArray(data)) throw error ?? new Error('Employee report is unavailable');
-      return data.map((value: unknown) => mapEmployee(value, true));
+      return data.map((row: unknown) => mapEmployee(row, includeBirthDate));
     },
     async listHistoryEmployees(): Promise<ReportEmployeeOption[]> {
       const access = await requireReportAccess('employee-job-history');
