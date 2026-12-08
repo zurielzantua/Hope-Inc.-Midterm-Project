@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
-import { authorizeSession, readSetupCompletion, readSetupJwtIdentity } from '@/lib/auth/core';
+import { authorizeSession, readSetupCompletion, verifyLiveSessionIdentity } from '@/lib/auth/core';
 
 export async function createSessionClient(requireWritableCookies = false) {
   const { url, key } = getSupabaseConfig();
@@ -42,13 +42,9 @@ export async function lookupAccount(userId: string) {
 export async function authorizeRequest() {
   try {
     const client = await createSessionClient();
-    const { data, error } = await client.auth.getClaims();
-    if (error) return { allowed: false as const };
-    const userId = readSetupJwtIdentity(data?.claims);
-    if (!userId) return { allowed: false as const };
-    return authorizeSession(async () => {
-      return userId;
-    }, lookupAccount);
+    // One Auth server round trip per request: a signed-out or revoked session is
+    // refused even while its access token is still within its expiry time.
+    return authorizeSession(() => verifyLiveSessionIdentity(() => client.auth.getUser()), lookupAccount);
   } catch {
     return { allowed: false as const };
   }
