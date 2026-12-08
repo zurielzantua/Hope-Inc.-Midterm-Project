@@ -127,7 +127,7 @@ export default async function HumanResourcesPage({ searchParams }: DepartmentPag
                         {(canEdit || canChangeStatus) && (
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-3">
-                              {canEdit && <Link href={`/erp/modules/human-resources/departments/${encodeURIComponent(department.departmentCode)}/edit`}
+                              {canEdit && department.status !== 'inactive' && <Link href={`/erp/modules/human-resources/departments/${encodeURIComponent(department.departmentCode)}/edit`}
                                 className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                               {(department.status === 'inactive' ? canRestore : canDelete) && (
                                 <DepartmentStatusAction departmentCode={department.departmentCode}

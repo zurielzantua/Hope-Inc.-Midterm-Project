@@ -149,7 +149,7 @@ test('Department edit preserves the code in the route and rejects client-supplie
   const response = await handleUpdateDepartmentRequest(request('/api/department/it', { name: 'Technology' }), 'it',
     mutationDependencies({ updateDepartment: async (...args) => { update = args; return true; } }));
   assert.equal(response.status, 200);
-  assert.deepEqual(update, ['IT', { name: 'Technology' }, 'admin']);
+  assert.deepEqual(update, ['IT', { name: 'Technology' }]);
 
   let writes = 0;
   const forged = await handleUpdateDepartmentRequest(request('/api/department/IT', {
@@ -157,6 +157,36 @@ test('Department edit preserves the code in the route and rejects client-supplie
   }), 'IT', mutationDependencies({ updateDepartment: async () => { writes += 1; return true; } }));
   assert.equal(forged.status, 400);
   assert.equal(writes, 0);
+});
+
+test('Department edits of inactive rows are refused for every role; active edits still save', async () => {
+  for (const role of ['user', 'admin', 'superadmin']) {
+    const rows = new Map([['IT', { name: 'Technology', isDeleted: false, stamp: 'EDIT admin' }], ['OLD', { name: 'Legacy', isDeleted: true, stamp: 'DELETE admin' }]]);
+    const deps = mutationDependencies({
+      getActor: async () => actor(role, ['edit_department']),
+      updateDepartment: async (code, input) => {
+        const row = rows.get(code);
+        if (!row || row.isDeleted) return false;
+        Object.assign(row, input, { stamp: 'EDIT actor' });
+        return true;
+      },
+    });
+    const refused = await handleUpdateDepartmentRequest(request('/api/department/OLD', { name: 'Renamed' }), 'OLD', deps);
+    assert.equal(refused.status, 404, role);
+    assert.match((await refused.json()).error, /Restore it before editing/);
+    assert.deepEqual(rows.get('OLD'), { name: 'Legacy', isDeleted: true, stamp: 'DELETE admin' });
+
+    const saved = await handleUpdateDepartmentRequest(request('/api/department/IT', { name: 'Tech' }), 'IT', deps);
+    assert.equal(saved.status, 200, role);
+    assert.equal(rows.get('IT').name, 'Tech');
+  }
+});
+
+test('Department list hides Edit on inactive rows and the edit page refuses inactive departments', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const edit = await readFile(new URL('../app/erp/modules/human-resources/departments/[deptCode]/edit/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /canEdit && department\.status !== 'inactive' && <Link/);
+  assert.match(edit, /if \(!department \|\| department\.status === 'inactive'\) notFound\(\);/);
 });
 
 test('Soft delete needs delete_department; restore is manager-only; active children return conflict', async () => {
@@ -261,9 +291,17 @@ test('Department data adapter writes only allowed fields and uses compare-and-se
   await deps.createDepartment({ departmentCode: 'HRD', name: 'Human Resources' });
   assert.deepEqual(calls[0].insert, { deptcode: 'HRD', deptname: 'Human Resources' });
 
-  await deps.updateDepartment('HRD', { name: 'People' }, 'user');
+  await deps.updateDepartment('HRD', { name: 'People' });
   assert.deepEqual(calls[1].update, { deptname: 'People' });
   assert.deepEqual(calls[1].filters, [['deptcode', 'HRD'], ['is_deleted', false]]);
+
+  // Managers get the same active-only filter: an inactive row keeps its DELETE stamp.
+  for (const role of ['admin', 'superadmin']) {
+    globalThis.__departmentServer.access = { ...actor(role, ['edit_department']), unavailable: false };
+    await deps.updateDepartment('HRD', { name: 'People' });
+    assert.deepEqual(calls.at(-1).filters, [['deptcode', 'HRD'], ['is_deleted', false]]);
+  }
+  calls.splice(2);
 
   await deps.updateDepartmentStatus('HRD', true);
   assert.deepEqual(calls[2].update, { is_deleted: true });
