@@ -38,4 +38,4 @@ These follow the agreed PR order: DB migrations first (`s2/dba-04`, `s1/dba-03`,
 - Carryover blocks closing Sprint 2 and the final project sign-off, not Sprint 3 development.
 - The hosted Supabase project still ends at the Sprint 2 migration `20261122134849` (read-only check, 2026-11-30). Applying the later migrations is Marco's step after the PRs merge and a backup is taken.
 
-Final end-to-end browser test: <result to be filled>
+Final local follow-up: the authenticated Employees screen rendered at desktop and phone widths. Full release sign-off remains pending.
