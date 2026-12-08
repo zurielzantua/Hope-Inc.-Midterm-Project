@@ -17,7 +17,7 @@ export function Table({ label, caption, minWidth = '42rem', children, className 
 }) {
   return (
     <div role="region" aria-label={label} tabIndex={0}
-      className={`table-scroll overflow-x-auto rounded-panel border border-line shadow-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}>
+      className={`table-scroll relative overflow-x-auto rounded-panel border border-line shadow-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}>
       <table className="w-full border-collapse text-left text-table" style={{ minWidth }}>
         <caption className="sr-only">{caption ?? label}</caption>
         {children}

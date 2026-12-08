@@ -7,6 +7,7 @@ import { ListSearch } from '../../../list-search';
 import { RecordStatusTabs } from '../../../record-status-tabs';
 import { HrSectionNavigation } from '../hr-section-navigation';
 import { JobStatusAction } from '../job-status-action';
+import { RecordStatusBadge } from '../hr-badges';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,18 +49,14 @@ export default async function JobPage({ searchParams }: JobPageProps) {
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/human-resources" moduleLinksUnavailable={result.kind === 'unavailable'}>
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · HUMAN RESOURCES</p>
-      </header>
 
       <HrSectionNavigation current="jobs" />
 
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
+      <section className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Jobs</h1>
+            <h1 className="text-title text-ink">Jobs</h1>
             <p className="mt-2 text-sm text-muted">Search and manage job codes and descriptions.</p>
           </div>
           {canAdd && <Link href="/erp/modules/human-resources/jobs/new" className="button-primary">Add Job</Link>}
@@ -90,7 +87,7 @@ export default async function JobPage({ searchParams }: JobPageProps) {
                 {result.filters.search ? 'No jobs match this search.' : 'No jobs to display.'}
               </p>
             ) : (
-              <div className="mt-5 overflow-x-auto rounded-md border border-line">
+              <div role="region" aria-label="Job records" tabIndex={0} className="table-scroll mt-5 overflow-x-auto rounded-panel border border-line">
                 <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
                   <caption className="sr-only">Job records</caption>
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
@@ -107,7 +104,7 @@ export default async function JobPage({ searchParams }: JobPageProps) {
                       <tr key={job.jobCode} className={`border-t border-line ${job.status === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
                         <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{job.jobCode}</th>
                         <td className="px-4 py-3">{job.description || '—'}</td>
-                        {isManager && <td className="whitespace-nowrap px-4 py-3">{job.status === 'inactive' ? 'Inactive' : 'Active'}</td>}
+                        {isManager && <td className="whitespace-nowrap px-4 py-3"><RecordStatusBadge inactive={job.status === 'inactive'} /></td>}
                         {isManager && <td className="px-4 py-3">{job.stamp || '—'}</td>}
                         {(canEdit || canChangeStatus) && (
                           <td className="px-4 py-3">

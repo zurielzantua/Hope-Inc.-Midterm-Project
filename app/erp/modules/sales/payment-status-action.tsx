@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from '@/app/ui';
 
 export function PaymentStatusAction({
   transactionNo,
@@ -15,10 +16,12 @@ export function PaymentStatusAction({
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const verb = isDeleted ? 'restore' : 'delete';
+  const label = isDeleted ? 'Restore' : 'Delete';
 
   async function changeStatus() {
-    const verb = isDeleted ? 'restore' : 'delete';
-    if (saving || !window.confirm(`Are you sure you want to ${verb} this Payment?`)) return;
+    if (saving) return;
     setSaving(true);
     setError('');
     try {
@@ -47,10 +50,12 @@ export function PaymentStatusAction({
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <button type="button" onClick={changeStatus} disabled={saving}
-        className="font-medium text-teal underline disabled:cursor-not-allowed disabled:opacity-60">
-        {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Delete'}
+      <button type="button" onClick={() => setConfirming(true)} disabled={saving} className="button-link">
+        {saving ? 'Saving…' : label}
       </button>
+      {confirming && <ConfirmDialog open title={`${label} Payment?`} message={`Are you sure you want to ${verb} this Payment? The sale balance will be updated.`}
+        confirmLabel={label} tone={isDeleted ? 'primary' : 'danger'}
+        onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); void changeStatus(); }} />}
       {error && <span role="alert" className="max-w-48 whitespace-normal text-xs text-error">{error}</span>}
     </div>
   );

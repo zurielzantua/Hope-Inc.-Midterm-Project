@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { FormActions, Notice, PageHeader } from '@/app/ui';
 import { useRouter } from 'next/navigation';
 import type { DepartmentFormRecord } from '@/lib/department-mutations-server';
 
@@ -16,6 +16,7 @@ export function DepartmentForm({ mode, role, department }: DepartmentFormProps) 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError('');
     const form = new FormData(event.currentTarget);
@@ -49,19 +50,13 @@ export function DepartmentForm({ mode, role, department }: DepartmentFormProps) 
 
   return (
     <>
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources / Departments</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">
-          {isEdit ? 'Edit Department' : 'Add Department'}
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          {isEdit ? 'Update the department name. The department code identifies this record.' : 'Enter a department code and name.'}
-        </p>
-      </header>
+      <PageHeader title={isEdit ? 'Edit Department' : 'Add Department'}
+        description={isEdit ? 'Update the department name.' : 'Enter a department code and name.'}
+        breadcrumbs={[{ label: 'Departments', href: '/erp/modules/human-resources/departments' }, { label: isEdit ? 'Edit Department' : 'Add Department' }]} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_23rem]">
-        <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-          <h2 className="border-b border-line pb-3 text-lg font-bold text-navy">Department information</h2>
+        <form onSubmit={submit} aria-busy={saving} className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
+          <h2 className="text-section">Department information</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="departmentCode" className="mb-1 block text-sm font-medium text-ink">Department Code *</label>
@@ -100,14 +95,8 @@ export function DepartmentForm({ mode, role, department }: DepartmentFormProps) 
             </section>
           )}
 
-          {error && <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
-
-          <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-            <Link href="/erp/modules/human-resources/departments" className="button-secondary">Cancel</Link>
-            <button type="submit" disabled={saving} className="button-primary disabled:cursor-wait disabled:opacity-60">
-              {saving ? 'Saving…' : isEdit ? 'Save Department' : 'Add Department'}
-            </button>
-          </div>
+          {error && <Notice tone="error" className="mt-4">{error}</Notice>}
+          <FormActions cancelHref="/erp/modules/human-resources/departments" submitLabel={isEdit ? 'Save Department' : 'Add Department'} pending={saving} />
         </form>
 
         <aside className="h-fit rounded-md border border-teal/20 bg-teal/5 p-5">

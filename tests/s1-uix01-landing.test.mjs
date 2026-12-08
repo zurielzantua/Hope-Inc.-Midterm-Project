@@ -17,15 +17,16 @@ test('landing has no dead buttons: every button submits a form or has a click ha
   for (const label of ['Book Demo', 'Start free trial', 'Watch overview', 'Explore module']) assert.doesNotMatch(page, new RegExp(label));
 });
 
-test('hero and header calls to action open Sign In and Register like the prototype', () => {
+test('landing calls to action open Sign In and Register like the prototype', () => {
   const ctas = [...page.matchAll(/<a href="#access-panel" onClick=\{\(\) => openAuthPanel\("(login|register)"\)\}[^>]*>\s*([^<]+?)\s*<\/a>/g)]
     .map((match) => [match[1], match[2]]);
-  assert.deepEqual(ctas, [['login', 'Sign In'], ['register', 'Register'], ['login', 'Sign In to Dashboard'], ['register', 'Register']]);
+  assert.deepEqual(ctas, [['login', 'Sign In'], ['register', 'Register']]);
   assert.match(page, /function openAuthPanel\(view: AuthView\) \{\n\s*setActiveTab\(view\);/);
   assert.match(page, /id="access-panel"/);
 });
 
 test('the auth tab strip has one column per tab', () => {
   assert.match(page, /\{ id: "login", label: "Login" \},\n\s*\{ id: "register", label: "Register" \},\n\s*\];/);
-  assert.match(page, /grid grid-cols-2 gap-1 rounded-sm/);
+  assert.match(page, /grid grid-cols-2 gap-1 rounded-control/);
+  assert.match(page, /aria-pressed=\{activeTab === tab\.id\}/);
 });

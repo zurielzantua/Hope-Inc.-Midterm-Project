@@ -7,6 +7,7 @@ import { ListSearch } from '../../../list-search';
 import { RecordStatusTabs } from '../../../record-status-tabs';
 import { HrSectionNavigation } from '../hr-section-navigation';
 import { DepartmentStatusAction } from '../department-status-action';
+import { RecordStatusBadge } from '../hr-badges';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,18 +51,14 @@ export default async function HumanResourcesPage({ searchParams }: DepartmentPag
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/human-resources" moduleLinksUnavailable={result.kind === 'unavailable'}>
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · HUMAN RESOURCES</p>
-      </header>
 
       <HrSectionNavigation current="departments" />
 
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
+      <section className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Departments</h1>
+            <h1 className="text-title text-ink">Departments</h1>
             <p className="mt-2 text-sm text-muted">Search and manage department codes and names.</p>
           </div>
           {canAdd && <Link href="/erp/modules/human-resources/departments/new" className="button-primary">Add Department</Link>}
@@ -92,7 +89,7 @@ export default async function HumanResourcesPage({ searchParams }: DepartmentPag
                 {result.filters.search ? 'No departments match this search.' : 'No departments to display.'}
               </p>
             ) : (
-              <div className="mt-5 overflow-x-auto rounded-md border border-line">
+              <div role="region" aria-label="Department records" tabIndex={0} className="table-scroll mt-5 overflow-x-auto rounded-panel border border-line">
                 <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
                   <caption className="sr-only">Department records</caption>
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
@@ -110,7 +107,7 @@ export default async function HumanResourcesPage({ searchParams }: DepartmentPag
                         className={`border-t border-line ${department.status === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
                         <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{department.departmentCode}</th>
                         <td className="px-4 py-3">{department.name || '—'}</td>
-                        {isManager && <td className="whitespace-nowrap px-4 py-3">{department.status === 'inactive' ? 'Inactive' : 'Active'}</td>}
+                        {isManager && <td className="whitespace-nowrap px-4 py-3"><RecordStatusBadge inactive={department.status === 'inactive'} /></td>}
                         {isManager && <td className="px-4 py-3">{department.stamp || '—'}</td>}
                         {(canEdit || canChangeStatus) && (
                           <td className="px-4 py-3">

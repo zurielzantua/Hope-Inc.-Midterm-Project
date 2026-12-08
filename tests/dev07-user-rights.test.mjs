@@ -256,10 +256,11 @@ test('Escape closes the Rights dialog from anywhere unless a save is running', a
   assert.equal(closesRightsDialog('Escape', true), false);
   assert.equal(closesRightsDialog('Enter', false), false);
   const dialog = await readFile(new URL('../app/erp/users/rights-dialog.tsx', import.meta.url), 'utf8');
-  assert.match(dialog, /document\.addEventListener\('keydown', onKeyDown\)/);
-  assert.match(dialog, /document\.removeEventListener\('keydown', onKeyDown\)/);
-  assert.match(dialog, /closesRightsDialog\(event\.key, savingRef\.current\)/);
-  assert.match(dialog, /dialogRef\.current\?\.focus\(\)/);
+  assert.match(dialog, /<dialog[\s\S]*onCancel=/);
+  assert.match(dialog, /dialog\?\.showModal\(\)/);
+  assert.match(dialog, /if \(closesRightsDialog\('Escape', saving\)\) onClose\(\)/);
+  assert.match(dialog, /headingRef\.current\?\.focus\(\)/);
+  assert.match(dialog, /if \(trigger instanceof HTMLElement\) trigger\.focus\(\)/);
 });
 
 test('Rights is offered only on active User rows (guide 3.8)', async () => {
@@ -268,7 +269,7 @@ test('Rights is offered only on active User rows (guide 3.8)', async () => {
   assert.equal(showsRightsAction({ roleCode: 'superadmin', isDeleted: false }), false);
   assert.equal(showsRightsAction({ roleCode: 'user', isDeleted: true }), false);
   const client = await readFile(new URL('../app/erp/users/user-management-client.tsx', import.meta.url), 'utf8');
-  assert.match(client, /\{showsRightsAction\(user\) && <button[^>]*onClick=\{\(\) => openRights\(user\)\}>Rights<\/button>\}/);
+  assert.match(client, /\{showsRightsAction\(user\) && <Button[^>]*onClick=\{\(\) => openRights\(user\)\}>Rights<\/Button>\}/);
 });
 
 test('Rights read and save refuse Admin and Superadmin targets for every caller (guide §3.8)', async () => {

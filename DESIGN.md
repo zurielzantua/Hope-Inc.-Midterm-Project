@@ -146,8 +146,10 @@ Height 40px (`min-h-10`) for standard buttons; row-action links are ≥24px tall
 | Active, Paid, Approved, Restored | success |
 | Pending, Overpaid, Partially paid, Draft | warning |
 | Blocked, Deleted, Failed, Overdue | danger |
-| Inactive, Separated, Closed | neutral |
+| Inactive, Closed | neutral |
 | Admin / role labels, informational | info (primary-tint) |
+
+HR uses a distinct, square employment marker for Employed or Separated. Separation is an employment fact; it does not alter the record lifecycle. Reports keep the guide's order while labelling each report by business purpose.
 
 ## 12. Interaction states
 

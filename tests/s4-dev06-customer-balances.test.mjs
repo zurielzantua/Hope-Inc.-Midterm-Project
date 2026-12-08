@@ -111,7 +111,7 @@ test('Customer Balances shows $ amounts like the rest of Sales and flags overpai
   assert.match(page, /\{formatSalesAmount\(row\.paymentsTotal\) \?\? '—'\}/);
   assert.match(page, /\{formatSalesAmount\(row\.balance\) \?\? 'Unavailable'\}/);
   assert.doesNotMatch(page, />\{row\.(salesTotal|paymentsTotal|balance)( \?\?[^}]*)?\}</);
-  assert.match(page, /\{isOverpaid\(row\.balance\) && <span[^>]*>Overpaid<\/span>\}/);
+  assert.match(page, /\{isOverpaid\(row\.balance\) && <span[^>]*><StatusBadge status="Overpaid"/);
   const { formatSalesAmount } = await import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(
     await readFile(new URL('../lib/sales-format.ts', import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },

@@ -37,6 +37,7 @@ function pageContext(currentPath: string, modules: readonly ErpModule[]) {
   if (currentPath === '/erp') return 'Overview';
   if (currentPath === '/erp/users') return 'User Management';
   if (currentPath === '/erp/settings') return 'System Settings';
+  if (currentPath === '/erp/settings/audit-log') return 'Audit Log';
   const module = modules.find(({ href }) => href === currentPath);
   return module ? (MODULE_NAV[module.code]?.label ?? module.name) : 'HOPE ERP';
 }

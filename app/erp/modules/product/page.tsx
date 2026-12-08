@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { Plus } from '@phosphor-icons/react/dist/ssr';
 import { loadProductList } from '@/lib/product-list';
 import { productListDependencies } from '@/lib/product-list-server';
+import { EmptyState, LinkButton, Notice, PageHeader, RowActions, RowHeader, StatusBadge, Table, Td, Th, THead, Toolbar, formatMoney, rowClass } from '@/app/ui';
 import { ErpShell } from '../../erp-shell';
 import { LiveSearch } from '../../live-search';
 import { StatusTabs } from '../../status-tabs';
@@ -9,22 +11,20 @@ import { ProductStatusAction } from './product-status-action';
 
 export const dynamic = 'force-dynamic';
 
+const LIST_PATH = '/erp/modules/product';
+
 type ProductPageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 function ErrorPage({ message }: { message: string }) {
   return (
-    <main className="min-h-screen bg-cloud px-4 py-5 text-ink sm:px-6 lg:px-8">
-      <section role="alert" className="mx-auto max-w-3xl rounded-md border border-error/30 bg-surface p-5 shadow-soft">
-        <h1 className="font-display text-xl font-bold text-navy">Product Management is unavailable</h1>
+    <main className="min-h-screen bg-canvas px-4 py-10 text-ink">
+      <section role="alert" className="mx-auto max-w-xl rounded-panel border border-danger/30 bg-surface p-6 shadow-panel">
+        <h1 className="text-title text-ink">Product Management is unavailable</h1>
         <p className="mt-2 text-sm text-muted">{message}</p>
-        <Link href="/" className="mt-4 inline-flex font-semibold text-teal underline">Return to sign in</Link>
+        <Link href="/" className="button-link mt-4">Return to sign in</Link>
       </section>
     </main>
   );
-}
-
-function formatPrice(value: string | null) {
-  return value === null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value));
 }
 
 export default async function ProductPage({ searchParams }: ProductPageProps) {
@@ -44,78 +44,94 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
   const status = result.kind === 'ok' ? result.filters.status : typeof params.status === 'string' && ['active', 'inactive', 'all'].includes(params.status) ? params.status : 'all';
   const notice = params.notice === 'created' ? 'Product added.' : params.notice === 'updated' ? 'Product updated.'
     : params.notice === 'deleted' ? 'Product moved to Inactive.' : params.notice === 'restored' ? 'Product restored.' : null;
+  // "Clear search" keeps the manager's current status tab.
+  const clearSearchHref = isManager ? `${LIST_PATH}?status=${status}` : LIST_PATH;
+  const addProduct = canAdd && <LinkButton href="/erp/modules/product/new" icon={<Plus size={16} aria-hidden="true" />}>Add Product</LinkButton>;
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/product" moduleLinksUnavailable={result.kind === 'unavailable'}>
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · PRODUCT MANAGEMENT</p>
-      </header>
+      <PageHeader
+        title="Product Management"
+        description="Search by product code, description, or unit. Prices opens a product's effective-dated price history."
+        actions={addProduct}
+      >
+        {notice && <Notice tone="success">{notice}</Notice>}
+      </PageHeader>
 
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Product module</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Product Management</h1>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <p className="mt-2 text-sm text-muted">Search by product code, description, or unit.</p>
-          {canAdd && <Link href="/erp/modules/product/new" className="button-primary">Add Product</Link>}
-        </div>
-
-        {notice && <p role="status" className="mt-4 rounded-md border border-teal/30 bg-teal/10 px-4 py-3 text-sm text-ink">{notice}</p>}
-
-        <LiveSearch
-          id="product-search"
-          label="Search products"
-          placeholder="Product code, description or unit"
-          initialValue={search}
-          action="/erp/modules/product"
-          hiddenFields={isManager ? { status } : {}}
-        />
-        {!isManager && <p className="mt-2 text-sm text-muted">Only active products are shown.</p>}
-
-        {isManager && result.kind === 'ok' && result.counts && (
-          <StatusTabs
-            basePath="/erp/modules/product"
-            label="Product status"
-            current={result.filters.status}
-            counts={result.counts}
-            search={result.filters.search}
+      <section aria-label="Product list" className="space-y-4">
+        <Toolbar>
+          <LiveSearch
+            id="product-search"
+            label="Search products"
+            placeholder="Product code, description or unit"
+            initialValue={search}
+            action="/erp/modules/product"
+            hiddenFields={isManager ? { status } : {}}
           />
-        )}
+          {isManager && result.kind === 'ok' && result.counts && (
+            <StatusTabs
+              basePath="/erp/modules/product"
+              label="Product status"
+              current={result.filters.status}
+              counts={result.counts}
+              search={result.filters.search}
+            />
+          )}
+        </Toolbar>
+        {!isManager && <p className="text-meta text-muted">Only active products are shown.</p>}
 
         {result.kind === 'unavailable' ? (
-          <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">Product records could not be loaded. Refresh the page or contact an administrator.</p>
+          <Notice tone="error" title="Product records could not be loaded">Refresh the page or contact an administrator.</Notice>
         ) : result.kind === 'invalid' ? (
-          <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{result.message}</p>
+          <Notice tone="error">{result.message}</Notice>
         ) : result.products.length === 0 ? (
-          <p className="mt-5 rounded-md border border-line bg-surface px-4 py-5 text-sm text-muted">{result.filters.search ? 'No products match this search.' : 'No products to display.'}</p>
+          result.filters.search ? (
+            <EmptyState
+              kind="no-results"
+              title={`No products match "${result.filters.search}"`}
+              description="Check the spelling, or search by product code, description or unit (pc, ea, mtr, pkg, ltr)."
+              action={<LinkButton href={clearSearchHref} variant="secondary">Clear search</LinkButton>}
+            />
+          ) : isManager && result.filters.status === 'inactive' ? (
+            <EmptyState title="No inactive products" description="Deleted products appear here and can be restored." />
+          ) : (
+            <EmptyState
+              title="No products to display"
+              description={canAdd ? 'Add the first product, then give it a price from its Prices page.' : 'Products added by your team will appear here.'}
+              action={addProduct}
+            />
+          )
         ) : (
-          <div className="mt-5 overflow-x-auto rounded-md border border-line">
-            <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
-              <caption className="sr-only">Product records</caption>
-              <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
-                <tr>
-                  <th scope="col" className="px-4 py-3">Product Code</th>
-                  <th scope="col" className="px-4 py-3">Description</th>
-                  <th scope="col" className="px-4 py-3">Unit</th>
-                  <th scope="col" className="px-4 py-3">Current Price</th>
-                  {isManager && <th scope="col" className="px-4 py-3">Status</th>}
-                  {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                  <th scope="col" className="px-4 py-3">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.products.map((product) => (
-                  <tr key={product.productCode} className={`border-t border-line ${product.status === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
-                    <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{product.productCode}</th>
-                    <td className="px-4 py-3">{product.description || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{product.unit || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{formatPrice(product.currentPrice)}</td>
-                    {isManager && <td className="whitespace-nowrap px-4 py-3">{product.status === 'inactive' ? 'Inactive' : 'Active'}</td>}
-                    {isManager && <td className="px-4 py-3">{product.stamp || '—'}</td>}
-                    <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+          <Table label="Product records" minWidth={isManager ? '60rem' : '40rem'}>
+            <THead>
+              <tr>
+                <Th>Product Code</Th>
+                <Th>Description</Th>
+                <Th>Unit</Th>
+                <Th numeric>Current Price</Th>
+                {isManager && <Th>Status</Th>}
+                {isManager && <Th>Stamp</Th>}
+                <Th>Actions</Th>
+              </tr>
+            </THead>
+            <tbody>
+              {result.products.map((product) => (
+                <tr key={product.productCode} className={rowClass(product.status === 'inactive')}>
+                  <RowHeader>{product.productCode}</RowHeader>
+                  <Td className="min-w-[12rem]">{product.description || '—'}</Td>
+                  <Td className="whitespace-nowrap">{product.unit || '—'}</Td>
+                  <Td numeric>
+                    {product.currentPrice === null
+                      ? <span className="text-muted" title="No price is in effect today">—<span className="sr-only">No current price</span></span>
+                      : formatMoney(product.currentPrice)}
+                  </Td>
+                  {isManager && <Td><StatusBadge status={product.status === 'inactive' ? 'Inactive' : 'Active'} /></Td>}
+                  {isManager && <Td muted className="min-w-[11rem]">{product.stamp || '—'}</Td>}
+                  <Td className="whitespace-nowrap">
+                    <RowActions>
                       {/* Guide 3.4 / Fig. 11: the Prices button opens the product's price history. */}
-                      <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Prices</Link>
-                      {canEdit && product.status !== 'inactive' && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                      <LinkButton variant="link" href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} aria-label={`Prices for product ${product.productCode}`}>Prices</LinkButton>
+                      {canEdit && product.status !== 'inactive' && <LinkButton variant="link" href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/edit`} aria-label={`Edit product ${product.productCode}`}>Edit</LinkButton>}
                       {(product.status === 'inactive' ? canRestore : canDelete) && (
                         <ProductStatusAction
                           productCode={product.productCode}
@@ -124,12 +140,12 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
                           canRestore={canRestore}
                         />
                       )}
-                    </div></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </RowActions>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         )}
       </section>
     </ErpShell>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ConfirmDialog, Notice } from '@/app/ui';
 import {
   groupRights,
   closesRightsDialog,
@@ -39,6 +40,8 @@ function getError(status: number) {
 export function RightsDialog({ user, onClose, onSaved }: Props) {
   const [rights, setRights] = useState<UserRight[]>([]);
   const [selection, setSelection] = useState<AccessSelection>({ moduleIds: [], rightIds: [] });
+  const [original, setOriginal] = useState<AccessSelection>(selection);
+  const [reviewing, setReviewing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -47,24 +50,28 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
   const modules = useMemo(() => groupRights(rights), [rights]);
   const selected = useMemo(() => new Set(selection.rightIds), [selection.rightIds]);
   const enabledModules = useMemo(() => new Set(selection.moduleIds), [selection.moduleIds]);
-  const dialogRef = useRef<HTMLElement>(null);
-  const savingRef = useRef(saving);
-  const onCloseRef = useRef(onClose);
-  savingRef.current = saving;
-  onCloseRef.current = onClose;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const permissions = modules.flatMap((module) => [
+    { label: `${module.moduleName} module access`,
+      before: original.moduleIds.includes(module.moduleId), after: enabledModules.has(module.moduleId) },
+    ...module.rights.map((right) => ({
+      label: right.rightName, before: original.rightIds.includes(right.rightId), after: selected.has(right.rightId),
+    })),
+  ]);
+  const granted = permissions.filter(({ before, after }) => !before && after).map(({ label }) => label);
+  const removed = permissions.filter(({ before, after }) => before && !after).map(({ label }) => label);
+  const dirty = granted.length > 0 || removed.length > 0;
 
-  // Escape closes the dialog wherever focus is (it used to work only after
-  // focus had moved inside it). Focus moves into the dialog when it opens.
   useEffect(() => {
-    dialogRef.current?.focus();
-    function onKeyDown(event: KeyboardEvent) {
-      if (closesRightsDialog(event.key, savingRef.current)) {
-        event.preventDefault();
-        onCloseRef.current();
-      }
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    const dialog = dialogRef.current;
+    const trigger = document.activeElement;
+    dialog?.showModal();
+    headingRef.current?.focus();
+    return () => {
+      dialog?.close();
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
   }, []);
 
   useEffect(() => {
@@ -84,7 +91,9 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
         if (!active) return;
         const loadedRights = body.rights as UserRight[];
         setRights(loadedRights);
-        setSelection(initialAccessSelection(body.modules as ModuleAccess[], loadedRights));
+        const initial = initialAccessSelection(body.modules as ModuleAccess[], loadedRights);
+        setOriginal(initial);
+        setSelection(initial);
       } catch (reason) {
         if (!active) return;
         const status = reason instanceof Error && /^\d+$/.test(reason.message) ? Number(reason.message) : 503;
@@ -134,24 +143,22 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-3 sm:p-5"
-      onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}
-    >
-      <section
-        role="dialog"
+      <dialog
         aria-modal="true"
         aria-labelledby="rights-dialog-title"
         aria-busy={loading || saving}
         ref={dialogRef}
-        tabIndex={-1}
-        className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+        onCancel={(event) => {
+          if (event.target !== event.currentTarget) return;
+          event.preventDefault();
+          if (closesRightsDialog('Escape', saving)) onClose();
+        }}
+        className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-4xl overflow-hidden rounded-panel border border-line bg-surface text-ink shadow-overlay backdrop:bg-nav/50"
       >
-        <header className="bg-navy px-5 py-4 text-white sm:px-7">
-          <p className="text-sm font-bold">HOPE, INC. / ERP SYSTEM</p>
-          <p className="text-xs text-white/75">ERP · PERMISSIONS</p>
-          <h2 id="rights-dialog-title" className="mt-3 font-display text-xl font-bold">Manage access rights</h2>
-          <p className="mt-1 text-sm text-white/75">{user.firstName} {user.lastName} · {user.roleName}</p>
+        <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col">
+        <header className="border-b border-line px-4 py-3 sm:px-6">
+          <h2 id="rights-dialog-title" ref={headingRef} tabIndex={-1} className="text-section">Manage access rights</h2>
+          <p className="mt-1 text-sm text-muted">{user.firstName} {user.lastName} · {user.roleName}</p>
         </header>
 
         <div className="overflow-y-auto p-4 sm:p-6">
@@ -172,6 +179,7 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
             <div className="space-y-3">
               {modules.map((module) => {
                 const moduleOn = enabledModules.has(module.moduleId);
+                const selectedCount = module.rights.filter((right) => selected.has(right.rightId)).length;
                 return (
                   <section key={module.moduleCode} aria-labelledby={`rights-module-${module.moduleCode}`} className="rounded-md bg-cloud p-3 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -187,14 +195,14 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
                         <span id={`rights-module-${module.moduleCode}`}>{module.moduleName}</span>
                       </label>
                       <div className="flex items-center gap-2 text-sm font-semibold text-navy">
-                        <button type="button" className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal" onClick={() => selectAllInModule(module.moduleId, module.rights, true)} disabled={saving}>All</button>
-                        <span aria-hidden="true">/</span>
-                        <button type="button" className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal" onClick={() => selectAllInModule(module.moduleId, module.rights, false)} disabled={saving}>None</button>
+                        <button type="button" className="button-link" aria-label={`Enable ${module.moduleName} and select all actions`} onClick={() => selectAllInModule(module.moduleId, module.rights, true)} disabled={saving}>All</button>
+                        <button type="button" className="button-link" aria-label={`Disable ${module.moduleName} and clear all actions`} onClick={() => selectAllInModule(module.moduleId, module.rights, false)} disabled={saving}>None</button>
                       </div>
                     </div>
+                    <p className="text-meta text-muted">{moduleOn ? 'Module access enabled' : 'Module access disabled'} · {selectedCount} of {module.rights.length} actions</p>
                     <div className="mt-2 grid gap-x-4 gap-y-2 border-t border-line pt-3 sm:grid-cols-2 lg:grid-cols-3">
                       {module.rights.map((right) => (
-                        <label key={right.rightId} className={`flex min-h-9 items-start gap-2 text-sm text-ink ${moduleOn ? '' : 'opacity-50'}`}>
+                        <label key={right.rightId} className={`flex min-h-9 items-start gap-2 text-sm ${moduleOn ? 'text-ink' : 'text-muted'}`}>
                           <input
                             type="checkbox"
                             checked={selected.has(right.rightId)}
@@ -212,16 +220,24 @@ export function RightsDialog({ user, onClose, onSaved }: Props) {
             </div>
           )}
 
-          {saveError && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-sm text-ink">{saveError}</p>}
+          {saveError && <Notice tone="error" className="mt-4">{saveError}</Notice>}
         </div>
 
         <footer className="flex flex-wrap justify-end gap-3 border-t border-line bg-surface px-4 py-3 sm:px-6">
+          <p role="status" className="mr-auto self-center text-meta text-muted">{dirty ? 'Unsaved changes' : ''}</p>
           <button type="button" className="button-secondary" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="button" className="button-primary" onClick={() => void saveRights()} disabled={loading || saving || Boolean(loadError)}>
+          <button type="button" className="button-primary" onClick={() => setReviewing(true)} disabled={loading || saving || Boolean(loadError) || !dirty}>
             {saving ? 'Saving…' : 'Save rights'}
           </button>
         </footer>
-      </section>
-    </div>
+        </div>
+        {reviewing && <ConfirmDialog open title="Save access changes?" tone="primary" confirmLabel="Save rights"
+          message={['This updates who can use records and actions in the workspace.',
+            granted.length > 0 ? `${granted.length} granted: ${granted.join(', ')}.` : '',
+            removed.length > 0 ? `${removed.length} removed: ${removed.join(', ')}.` : '',
+          ].filter(Boolean).join('\n\n')}
+          onCancel={() => setReviewing(false)}
+          onConfirm={() => { setReviewing(false); void saveRights(); }} />}
+      </dialog>
   );
 }

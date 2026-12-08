@@ -1,7 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from '@/app/ui/confirm-dialog';
+
+const DELETE_MESSAGE = 'Move this job to Inactive? It can be restored later.';
+const RESTORE_MESSAGE = 'Restore this job? It will appear in the Active list again.';
 
 export function JobStatusAction({ jobCode, isDeleted, canDelete, canRestore }: {
   jobCode: string;
@@ -11,13 +15,16 @@ export function JobStatusAction({ jobCode, isDeleted, canDelete, canRestore }: {
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const nextIsDeleted = !isDeleted;
+  const cancel = useCallback(() => setConfirming(false), []);
   if (isDeleted ? !canRestore : !canDelete) return null;
 
+  // Nothing is sent until the person confirms in the dialog.
   async function changeStatus() {
+    setConfirming(false);
     if (saving) return;
-    if (nextIsDeleted && !window.confirm('Move this job to Inactive? It can be restored later.')) return;
     setSaving(true);
     setError('');
     try {
@@ -44,13 +51,26 @@ export function JobStatusAction({ jobCode, isDeleted, canDelete, canRestore }: {
     }
   }
 
+  const actionLabel = isDeleted ? 'Restore' : 'Delete';
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <button type="button" onClick={changeStatus} disabled={saving} aria-busy={saving}
-        className="text-sm font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60">
+      <button type="button" onClick={() => { if (!saving) setConfirming(true); }} disabled={saving} aria-busy={saving}
+        aria-label={`${actionLabel} job ${jobCode}`}
+        className={`button-link ${isDeleted ? '' : 'text-danger decoration-danger/40 hover:decoration-danger focus-visible:ring-danger'}`}>
         {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Delete'}
       </button>
-      {error && <span role="alert" className="max-w-56 text-xs text-error">{error}</span>}
+      {error && <span role="alert" className="max-w-56 whitespace-normal text-meta text-danger">{error}</span>}
+      {confirming && (
+        <ConfirmDialog
+          open={confirming}
+          title={isDeleted ? `Restore job ${jobCode}?` : `Delete job ${jobCode}?`}
+          message={nextIsDeleted ? DELETE_MESSAGE : RESTORE_MESSAGE}
+          confirmLabel={actionLabel}
+          tone={isDeleted ? 'primary' : 'danger'}
+          onConfirm={changeStatus}
+          onCancel={cancel}
+        />
+      )}
     </span>
   );
 }

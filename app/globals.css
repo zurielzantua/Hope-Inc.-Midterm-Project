@@ -89,12 +89,6 @@ button:disabled {
   outline-offset: 2px;
 }
 
-/* Landing and authentication pages: one solid navy surface, no glows or grids. */
-.app-shell {
-  background-color: rgb(var(--color-nav));
-  color: #fff;
-}
-
 @layer components {
   /* Buttons: one primary action per view; see DESIGN.md "Buttons". */
   .button-primary {
@@ -132,31 +126,6 @@ button:disabled {
   .tabular {
     font-variant-numeric: tabular-nums;
   }
-}
-
-.app-shell .text-muted,
-.app-shell .field-label {
-  color: rgb(255 255 255 / 0.72);
-}
-
-.app-shell .form-input {
-  border-color: rgb(255 255 255 / 0.32);
-  background-color: rgb(10 22 38 / 0.72);
-  color: #fff;
-}
-
-.app-shell .form-input::placeholder {
-  color: rgb(255 255 255 / 0.55);
-}
-
-.app-shell .form-input:focus {
-  border-color: rgb(var(--color-nav-focus));
-  box-shadow: 0 0 0 2px rgb(var(--color-nav-focus) / 0.35);
-}
-
-.app-shell .form-input:disabled,
-.app-shell .form-input:read-only {
-  background-color: rgb(255 255 255 / 0.06);
 }
 
 /* Scroll affordance for table regions: a soft edge shadow appears only while more content is off-screen. */
@@ -213,6 +182,13 @@ button:disabled {
 
   .print-report tr {
     break-inside: avoid;
+  }
+
+  .print-report :is(th, td) {
+    min-width: 0;
+    padding: 4pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .print-report th {

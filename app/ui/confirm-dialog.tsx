@@ -48,12 +48,12 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
 
   return (
     <dialog ref={ref} role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={messageId}
-      className="w-[min(28rem,calc(100vw-2rem))] overflow-hidden whitespace-normal rounded-panel border border-line bg-surface p-0 text-left text-sm font-normal text-ink shadow-overlay backdrop:bg-nav/50">
+      className="max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto whitespace-normal rounded-panel border border-line bg-surface p-0 text-left text-sm font-normal text-ink shadow-overlay backdrop:bg-nav/50">
       <div className="p-5">
         <h2 id={titleId} className="text-section text-ink">{title}</h2>
-        <p id={messageId} className="mt-2 text-sm text-muted">{message}</p>
+        <p id={messageId} className="mt-2 whitespace-pre-line text-sm text-muted">{message}</p>
       </div>
-      <div className="flex flex-col-reverse gap-2 border-t border-line bg-subtle px-5 py-3 sm:flex-row sm:justify-end">
+      <div className="flex flex-col gap-2 border-t border-line bg-subtle px-5 py-3 sm:flex-row sm:justify-end">
         <button ref={cancelRef} type="button" className="button-secondary" onClick={onCancel}>{cancelLabel}</button>
         <button type="button" className={tone === 'danger' ? 'button-danger' : 'button-primary'} onClick={onConfirm}>{confirmLabel}</button>
       </div>

@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { Plus } from '@phosphor-icons/react/dist/ssr';
+import { EmptyState, LinkButton, Notice, PageHeader, RowActions, RowHeader, StatusBadge, Table, Td, Th, THead, Toolbar, formatDate, rowClass } from '@/app/ui';
 import { ErpShell } from '../../erp-shell';
 import { ListSearch } from '../../list-search';
 import { RecordStatusTabs } from '../../record-status-tabs';
@@ -11,10 +13,32 @@ import { SaleStatusAction } from './sale-status-action';
 
 export const dynamic = 'force-dynamic';
 
+const LIST_PATH = '/erp/modules/sales';
+
 type SalesPageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 function Unavailable() {
-  return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">Sales is temporarily unavailable. Refresh or contact an administrator.</p></main>;
+  return (
+    <main className="min-h-screen bg-canvas px-4 py-10 text-ink">
+      <section role="alert" className="mx-auto max-w-xl rounded-panel border border-danger/30 bg-surface p-6 shadow-panel">
+        <h1 className="text-title text-ink">Sales is unavailable</h1>
+        <p className="mt-2 text-sm text-muted">Sales is temporarily unavailable. Refresh or contact an administrator.</p>
+        <Link href="/erp" className="button-link mt-4">Return to the overview</Link>
+      </section>
+    </main>
+  );
+}
+
+/** "C0001 · Acme" on one line: the code in muted tabular numerals, then the name. */
+function CodeName({ code, name }: { code: string | null; name: string | null }) {
+  if (!code && !name) return <>—</>;
+  return (
+    <span className="whitespace-nowrap">
+      {code && <span className="tabular-nums text-muted">{code}</span>}
+      {code && name && <span aria-hidden="true" className="text-muted"> · </span>}
+      {name && <span className="text-ink">{name}</span>}
+    </span>
+  );
 }
 
 export default async function SalesPage({ searchParams }: SalesPageProps) {
@@ -41,106 +65,114 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
     : params.notice === 'updated' ? 'Sale updated successfully.'
     : params.notice === 'deleted' ? 'Sale moved to Inactive.'
     : params.notice === 'restored' ? 'Sale restored.' : null;
+  // "Clear search" keeps the manager's current status tab.
+  const clearSearchHref = result.kind === 'ok' && isManager ? `${LIST_PATH}?status=${result.filters.status}` : LIST_PATH;
 
   return (
-    <ErpShell role={role} modules={modules} currentPath="/erp/modules/sales">
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · SALES</p>
-      </header>
-
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal">Sales Management</p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Sales</h1>
-            <p className="mt-2 text-sm text-muted">Search transactions and review totals from active sale lines.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {canManagePayments && <Link href="/erp/modules/sales/customer-balances" className="button-secondary">Customer Balances</Link>}
-            {canAddSale && <Link href="/erp/modules/sales/new" className="button-primary">New Sale</Link>}
-          </div>
-        </div>
-
+    <ErpShell role={role} modules={modules} currentPath={LIST_PATH}>
+      <PageHeader
+        title="Sales"
+        description="Search transactions by transaction no., customer or employee. Totals are the sum of each sale's active lines."
+        actions={<>
+          {canManagePayments && <LinkButton href="/erp/modules/sales/customer-balances" variant="secondary">Customer Balances</LinkButton>}
+          {canAddSale && <LinkButton href="/erp/modules/sales/new" icon={<Plus size={16} aria-hidden="true" />}>New Sale</LinkButton>}
+        </>}
+      >
+        {notice && <Notice tone="success">{notice}</Notice>}
         {!canManagePayments && (
-          <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
+          <p role="note" className="rounded-panel border border-line bg-surface px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
         )}
-        {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
+      </PageHeader>
 
-        {result.kind === 'invalid' ? (
-          <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{result.message}</p>
-        ) : (
-          <>
+      {result.kind === 'invalid' ? (
+        <Notice tone="error">{result.message}</Notice>
+      ) : (
+        <section aria-label="Sales list" className="space-y-4">
+          <Toolbar>
+            {/* Shared search-as-you-type box (guide Fig. 9, callout 2); ?status= is kept, filtering stays server-side. */}
+            <ListSearch param="q" id="sales-search" label="Search sales"
+              placeholder="Transaction no., customer or employee" defaultValue={result.filters.search} />
             {isManager && result.counts && (
               <RecordStatusTabs basePath="/erp/modules/sales" current={result.filters.status}
                 counts={result.counts} search={result.filters.search} label="Sales record status" />
             )}
-            {/* Shared search-as-you-type box (guide Fig. 9, callout 2); ?status= is kept, filtering stays server-side. */}
-            <div className="mt-5 flex flex-wrap items-end gap-3 rounded-md border border-line bg-cloud p-4 print:hidden">
-              <ListSearch param="q" id="sales-search" label="Search"
-                placeholder="Search sales by transaction no., customer or employee…" defaultValue={result.filters.search} />
-            </div>
+          </Toolbar>
+          {!isManager && <p className="text-meta text-muted">Only active sales are shown.</p>}
 
-            {result.sales.length === 0 ? (
-              <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">
-                {result.filters.search ? 'No Sales match this search.' : 'No Sales to display.'}
-              </p>
+          {result.sales.length === 0 ? (
+            result.filters.search ? (
+              <EmptyState
+                kind="no-results"
+                title={`No sales match "${result.filters.search}"`}
+                description="Check the spelling, or search by transaction no., customer or employee."
+                action={<LinkButton href={clearSearchHref} variant="secondary">Clear search</LinkButton>}
+              />
+            ) : isManager && result.filters.status === 'inactive' ? (
+              <EmptyState title="No inactive sales" description="Deleted sales appear here and can be restored." />
             ) : (
-              <div className="mt-5 overflow-x-auto rounded-md border border-line">
-                <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
-                  <caption className="sr-only">Sales transactions and calculated totals</caption>
-                  <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
-                    <tr>
-                      <th scope="col" className="px-4 py-3">Transaction No.</th>
-                      <th scope="col" className="px-4 py-3">Sales Date</th>
-                      <th scope="col" className="px-4 py-3">Customer</th>
-                      <th scope="col" className="px-4 py-3">Employee</th>
-                      <th scope="col" className="px-4 py-3">Total</th>
-                      {isManager && <th scope="col" className="px-4 py-3">Status</th>}
-                      {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                      {hasRowActions && <th scope="col" className="px-4 py-3">Actions</th>}
+              <EmptyState
+                title="No sales to display"
+                description={canAddSale ? 'Create a sale, then add its line items.' : 'Sales recorded by your team will appear here.'}
+                action={canAddSale && <LinkButton href="/erp/modules/sales/new" icon={<Plus size={16} aria-hidden="true" />}>New Sale</LinkButton>}
+              />
+            )
+          ) : (
+            <Table label="Sales transactions" caption="Sales transactions and calculated totals" minWidth={isManager ? '72rem' : '52rem'}>
+              <THead>
+                <tr>
+                  <Th>Transaction No.</Th>
+                  <Th>Sales Date</Th>
+                  <Th>Customer</Th>
+                  <Th>Employee</Th>
+                  <Th numeric>Total</Th>
+                  {isManager && <Th>Status</Th>}
+                  {isManager && <Th>Stamp</Th>}
+                  {hasRowActions && <Th>Actions</Th>}
+                </tr>
+              </THead>
+              <tbody>
+                {result.sales.map((sale) => {
+                  const inactive = sale.recordStatus === 'inactive';
+                  const encoded = encodeURIComponent(sale.transactionNo);
+                  return (
+                    <tr key={sale.transactionNo} className={rowClass(inactive)}>
+                      <RowHeader>{sale.transactionNo}</RowHeader>
+                      <Td className="whitespace-nowrap tabular-nums">{formatDate(sale.salesDate)}</Td>
+                      <Td><CodeName code={sale.customerNo} name={sale.customerName} /></Td>
+                      <Td><CodeName code={sale.employeeNo} name={sale.employeeName} /></Td>
+                      <Td numeric className="font-medium">
+                        {sale.totalAmount === null
+                          ? <span title="At least one active line has no eligible price" className="font-normal text-warning">Price unavailable</span>
+                          : formatSalesAmount(sale.totalAmount)}
+                      </Td>
+                      {isManager && <Td><StatusBadge status={inactive ? 'Inactive' : 'Active'} /></Td>}
+                      {isManager && <Td muted className="min-w-[11rem]">{sale.stamp || '—'}</Td>}
+                      {hasRowActions && <Td className="whitespace-nowrap">
+                        <RowActions>
+                          {canOpenDetails && <LinkButton variant="link" href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
+                            aria-label={`${canViewDetails ? 'Details' : 'Add Details'} for sale ${sale.transactionNo}`}>
+                            {canViewDetails ? 'Details' : 'Add Details'}
+                          </LinkButton>}
+                          {canManagePayments && <LinkButton variant="link" href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
+                            aria-label={`Payments for sale ${sale.transactionNo}`}>
+                            Payments
+                          </LinkButton>}
+                          {canEditSale && sale.recordStatus !== 'inactive' && <LinkButton variant="link" href={`/erp/modules/sales/${encoded}/edit`}
+                            aria-label={`Edit sale ${sale.transactionNo}`}>
+                            Edit
+                          </LinkButton>}
+                          {canChangeSaleStatus && <SaleStatusAction transactionNo={sale.transactionNo} isDeleted={inactive}
+                            canDelete={canDeleteSale} canRestore={isManager} />}
+                        </RowActions>
+                      </Td>}
                     </tr>
-                  </thead>
-                  <tbody>
-                    {result.sales.map((sale) => (
-                      <tr key={sale.transactionNo} className={`border-t border-line ${sale.recordStatus === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
-                        <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{sale.transactionNo}</th>
-                        <td className="whitespace-nowrap px-4 py-3">{sale.salesDate || '—'}</td>
-                        <td className="px-4 py-3">{sale.customerNo || '—'}{sale.customerName ? ` · ${sale.customerName}` : ''}</td>
-                        <td className="px-4 py-3">{sale.employeeNo || '—'}{sale.employeeName ? ` · ${sale.employeeName}` : ''}</td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          {sale.totalAmount === null ? <span title="At least one active line has no eligible price">Price unavailable</span> : formatSalesAmount(sale.totalAmount)}
-                        </td>
-                        {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
-                        {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
-                        {hasRowActions && <td className="whitespace-nowrap px-4 py-3">
-                          <div className="flex flex-wrap items-start gap-3">
-                            {canOpenDetails && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
-                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                              {canViewDetails ? 'Details' : 'Add Details'}
-                            </Link>}
-                            {canManagePayments && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
-                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                              Payments
-                            </Link>}
-                            {canEditSale && sale.recordStatus !== 'inactive' && <Link
-                              href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
-                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                              Edit
-                            </Link>}
-                            {canChangeSaleStatus && <SaleStatusAction transactionNo={sale.transactionNo} isDeleted={sale.recordStatus === 'inactive'}
-                              canDelete={canDeleteSale} canRestore={isManager} />}
-                          </div>
-                        </td>}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
+        </section>
+      )}
     </ErpShell>
   );
 }

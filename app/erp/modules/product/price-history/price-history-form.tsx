@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { PriceHistoryRow, PriceProduct } from '@/lib/price-history';
+import { FormActions, Notice, PageHeader } from '@/app/ui';
 
 type PriceHistoryFormProps = { mode: 'add' | 'edit'; product: PriceProduct; price?: PriceHistoryRow };
 
@@ -12,9 +12,11 @@ export function PriceHistoryForm({ mode, product, price }: PriceHistoryFormProps
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const isEdit = mode === 'edit';
+  const historyPath = `/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError('');
     const form = new FormData(event.currentTarget);
@@ -48,15 +50,13 @@ export function PriceHistoryForm({ mode, product, price }: PriceHistoryFormProps
 
   return (
     <>
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Price History</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{isEdit ? 'Edit Price' : 'Add Price'}</h1>
-        <p className="mt-2 text-sm text-muted">{isEdit ? 'Update the price amount for this Product and effective period.' : 'Create an effective-dated price for the selected Product.'}</p>
-      </header>
+      <PageHeader title={isEdit ? 'Edit Price' : 'Add Price'}
+        description={isEdit ? 'Update the price amount for this Product and effective period.' : 'Create an effective-dated price for the selected Product.'}
+        breadcrumbs={[{ label: 'Products', href: '/erp/modules/product' }, { label: 'Price History', href: historyPath }, { label: isEdit ? 'Edit' : 'Add' }]} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_23rem]">
-        <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-          <h2 className="border-b border-line pb-3 text-lg font-bold text-navy">Price details</h2>
+        <form onSubmit={submit} aria-busy={saving} className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
+          <h2 className="text-section">Price details</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <span className="mb-1 block text-xs font-semibold text-muted">PRODUCT</span>
@@ -72,12 +72,9 @@ export function PriceHistoryForm({ mode, product, price }: PriceHistoryFormProps
             </div>
           </div>
           <p className="mt-3 text-sm text-muted">Unit Price must be greater than 0. Product Code and Effective Date preserve the price-history identity; add a new record for another period.</p>
-          {error && <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
+          {error && <Notice tone="error" className="mt-4">{error}</Notice>}
 
-          <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-            <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="button-secondary">Cancel</Link>
-            <button type="submit" disabled={saving} className="button-primary disabled:cursor-wait disabled:opacity-60">{saving ? 'Saving…' : 'Save Price'}</button>
-          </div>
+          <FormActions cancelHref={historyPath} pending={saving} submitLabel="Save Price" />
         </form>
 
         <aside className="h-fit rounded-md border border-teal/20 bg-teal/5 p-5">

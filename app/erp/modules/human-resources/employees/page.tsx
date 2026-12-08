@@ -7,6 +7,8 @@ import { ListSearch } from '../../../list-search';
 import { RecordStatusTabs } from '../../../record-status-tabs';
 import { HrSectionNavigation } from '../hr-section-navigation';
 import { EmployeeStatusAction } from '../employee-status-action';
+import { rowClass } from '@/app/ui';
+import { RecordStatusBadge, SeparationDate } from '../hr-badges';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,18 +56,14 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/human-resources" moduleLinksUnavailable={result.kind === 'unavailable'}>
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · HUMAN RESOURCES</p>
-      </header>
 
       <HrSectionNavigation current="employees" />
 
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
+      <section className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources</p>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Employees</h1>
+            <h1 className="text-title text-ink">Employees</h1>
             <p className="mt-2 text-sm text-muted">Search employees by number or name.</p>
           </div>
           {canAddEmployee && <Link href="/erp/modules/human-resources/employees/new" className="button-primary">Add Employee</Link>}
@@ -99,7 +97,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                 {result.filters.search ? 'No employees match this search.' : 'No employees to display.'}
               </p>
             ) : (
-              <div className="mt-5 overflow-x-auto rounded-md border border-line">
+              <div role="region" aria-label="Employee records" tabIndex={0} className="table-scroll mt-5 overflow-x-auto rounded-panel border border-line">
                 <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
                   <caption className="sr-only">Employee records</caption>
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
@@ -119,7 +117,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                   <tbody>
                     {result.employees.map((employee) => (
                       <tr key={employee.employeeNo}
-                        className={`border-t border-line ${employee.recordStatus === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
+                        className={rowClass(employee.recordStatus === 'inactive')}>
                         <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">
                           <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/profile`}
                             aria-label={`Employee profile ${employee.employeeNo}`}
@@ -130,8 +128,8 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         <td className="px-4 py-3">{employee.gender || '—'}</td>
                         {canViewBirthDate && <td className="whitespace-nowrap px-4 py-3">{employee.birthDate || '—'}</td>}
                         <td className="whitespace-nowrap px-4 py-3">{employee.hireDate || '—'}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{employee.separationDate || '—'}</td>
-                        {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
+                        <td className="whitespace-nowrap px-4 py-3"><SeparationDate date={employee.separationDate} formatted={employee.separationDate ?? '—'} /></td>
+                        {isManager && <td className="whitespace-nowrap px-4 py-3"><RecordStatusBadge inactive={employee.recordStatus === 'inactive'} /></td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
                         <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
                           {/* Guide §3.5: "The History button on an employee opens JOBHISTORY". */}

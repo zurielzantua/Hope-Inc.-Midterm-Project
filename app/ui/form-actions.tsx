@@ -15,9 +15,9 @@ export function FormActions({ cancelHref, cancelLabel = 'Cancel', submitLabel, p
   children?: ReactNode;
 }) {
   return (
-    <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mt-6 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="text-meta text-muted">{children}</div>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2 sm:flex-row">
         {cancelHref && <LinkButton href={cancelHref} variant="secondary">{cancelLabel}</LinkButton>}
         <Button type="submit" pending={pending} pendingLabel={pendingLabel}>{submitLabel}</Button>
       </div>
