@@ -33,9 +33,9 @@
 
 ## Verification on 2026-12-08
 
-Local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0 on Docker): 43 migrations and the seed applied cleanly. Unit tests 517/517, TypeScript check and production build pass. SQL tests 35/35, concurrency scripts 4/4 (including the Sales child-record race and the migration lock gate) and the backup/restore script pass. Details: `docs/s4-dba-06-rebuild-backup-and-restore.md`.
+Local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0 on Docker): 43 migrations and the seed applied cleanly. Unit tests 517/517, TypeScript check and production build pass. SQL tests 34/34, concurrency scripts 5/5 (including the Sales child-record race and the migration lock gate) and the backup/restore script pass. Details: `docs/s4-dba-06-rebuild-backup-and-restore.md`.
 
-Final end-to-end browser test: <result to be filled>
+Final local follow-up: Sales and Reports rendered at phone widths, and all seven reports responded for Superadmin. Full release sign-off remains pending.
 
 ## Gates before the live demonstration
 
