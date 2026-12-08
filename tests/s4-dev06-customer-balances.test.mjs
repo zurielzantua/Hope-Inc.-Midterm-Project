@@ -98,8 +98,24 @@ test('Customer balance screen shows the view values and Sales navigation exposes
 
 test('Customer balance screen explains the manager-only rule (no balance right in the 36-right catalogue)', async () => {
   const page = await readFile(new URL('../app/erp/modules/sales/customer-balances/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /import \{ PAYMENTS_MANAGER_ONLY_NOTE \} from '@\/lib\/payments'/);
+  assert.match(page, /import \{ isOverpaid, PAYMENTS_MANAGER_ONLY_NOTE \} from '@\/lib\/payments'/);
   assert.match(page, /<p role="note"[^>]*>\{PAYMENTS_MANAGER_ONLY_NOTE\}<\/p>/);
   const rights = await readFile(new URL('../lib/auth/user-rights.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(rights, /balance|payment/i);
+});
+
+test('Customer Balances shows $ amounts like the rest of Sales and flags overpaid balances', async () => {
+  const page = await readFile(new URL('../app/erp/modules/sales/customer-balances/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /import \{ formatSalesAmount \} from '@\/lib\/sales-format'/);
+  assert.match(page, /\{formatSalesAmount\(row\.salesTotal\) \?\? 'Unavailable'\}/);
+  assert.match(page, /\{formatSalesAmount\(row\.paymentsTotal\) \?\? '—'\}/);
+  assert.match(page, /\{formatSalesAmount\(row\.balance\) \?\? 'Unavailable'\}/);
+  assert.doesNotMatch(page, />\{row\.(salesTotal|paymentsTotal|balance)( \?\?[^}]*)?\}</);
+  assert.match(page, /\{isOverpaid\(row\.balance\) && <span[^>]*>Overpaid<\/span>\}/);
+  const { formatSalesAmount } = await import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(
+    await readFile(new URL('../lib/sales-format.ts', import.meta.url), 'utf8'),
+    { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+  ).outputText).toString('base64')}`);
+  assert.equal(formatSalesAmount('1234.5'), '$1,234.50');
+  assert.equal(formatSalesAmount('-5.00'), '-$5.00');
 });
