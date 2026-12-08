@@ -193,6 +193,92 @@ h3 {
   color: rgb(255 255 255 / 0.55);
 }
 
+/* Checkboxes, radios and date pickers use the theme teal. */
+:root {
+  accent-color: rgb(var(--color-primary-fill));
+}
+
+/* Dropdowns: dark list colours everywhere; a fully themed panel where the browser supports it. */
+select option {
+  background-color: rgb(var(--color-surface));
+  color: rgb(var(--color-text));
+}
+
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+
+  /* Chevron drawn with borders so it matches the line icons; rotates when the list is open. */
+  select {
+    display: flex;
+    align-items: center;
+  }
+
+  select::picker-icon {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-start: auto;
+    padding-inline-start: 0;
+    flex-shrink: 0;
+    border-right: 1.5px solid rgb(var(--color-text-muted));
+    border-bottom: 1.5px solid rgb(var(--color-text-muted));
+    transform: translateY(-1px) rotate(45deg);
+    transition: rotate var(--duration-base), translate var(--duration-base);
+  }
+
+  select:open::picker-icon {
+    rotate: 180deg;
+    translate: 0 4px;
+  }
+
+  select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid rgb(var(--color-primary-fill) / 0.6);
+    border-radius: var(--radius-panel);
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-text));
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 0 18px rgb(11 110 117 / 0.15);
+  }
+
+  select option {
+    min-height: 36px;
+    padding: 8px 10px;
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background-color: rgb(var(--color-primary-tint));
+    outline: none;
+  }
+
+  select option:checked {
+    color: rgb(var(--color-primary));
+    font-weight: 600;
+  }
+
+  select option::checkmark {
+    color: rgb(var(--color-primary));
+  }
+
+  /* "Select a …" placeholders are prompts, not choices: keep them out of the open list. */
+  select option[value=""]:disabled {
+    display: none;
+  }
+
+  select option:disabled {
+    color: rgb(var(--color-text-muted));
+    cursor: default;
+  }
+}
+
 /* Scroll affordance for table regions: a soft edge shadow appears only while more content is off-screen. */
 .table-scroll {
   background:
