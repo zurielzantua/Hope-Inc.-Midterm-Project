@@ -61,7 +61,7 @@ BEGIN
     IF public.audit_user() IS DISTINCT FROM 's1dba06-alice@example.test' THEN
         RAISE EXCEPTION 'service_role header actor not resolved: %', public.audit_user();
     END IF;
-    IF public.audit_stamp('EDIT') NOT LIKE 'EDIT s1dba06-alice@example.test %' THEN
+    IF public.audit_stamp('EDIT') NOT LIKE 'EDITED s1dba06-alice@example.test %' THEN
         RAISE EXCEPTION 'stamp does not carry the header actor: %', public.audit_stamp('EDIT');
     END IF;
 
@@ -72,7 +72,7 @@ BEGIN
      WHERE table_name = 's1dba06_probe' AND record_key = '1'
      ORDER BY audit_id DESC LIMIT 1;
     IF v_action_by IS DISTINCT FROM 's1dba06-alice@example.test'
-       OR v_stamp NOT LIKE 'DELETE s1dba06-alice@example.test %' THEN
+       OR v_stamp NOT LIKE 'DELETED s1dba06-alice@example.test %' THEN
         RAISE EXCEPTION 'trigger attribution incorrect: %, %', v_action_by, v_stamp;
     END IF;
     IF length(v_stamp) > 60 THEN

@@ -18,8 +18,15 @@ In those requests `auth.uid()` is `NULL`, so every `stamp` and
   and `authenticated` callers cannot spoof another identity.
 - Readable identity is `app_user.email`. The schema has no username column.
   It is truncated to 50 characters to fit `audit_log.action_by VARCHAR(50)`.
-- `audit_stamp()` is unchanged: `<ACTION> <actor, max 36 chars> <YYYYMMDD HH24:MI>`
-  (Asia/Manila), within `VARCHAR(60)`.
+- `audit_stamp()` follows the guide §2.3 format since
+  `20261208110000_s1_dba_06_guide_stamp_format.sql`:
+  `<CREATED|EDITED|DELETED|RESTORED> <actor, max 31 chars> <YYYY-MM-DD H:MI AM|PM>`
+  (Asia/Manila), e.g. `EDITED user1@hope.test 2026-10-13 1:01 PM`. The 31-char
+  actor limit keeps the longest stamp within `VARCHAR(60)`; `audit_log.action_by`
+  keeps the full actor and `audit_log.action` keeps ADD/EDIT/DELETE/RESTORE.
+  The same migration rewrote existing stamps from both older formats
+  (`ADD system 2026-12-08 01:15 AM`, `ADD user@x 20261208 01:31`) without
+  writing audit_log rows; see the migration header.
 - `public.audit_actor_label(uuid)` (SECURITY DEFINER) resolves the email. It
   returns `NULL` unless the uuid is the caller's own verified `auth.uid()` or
   the session role is `service_role`, so it cannot be used to enumerate accounts.
@@ -27,6 +34,8 @@ In those requests `auth.uid()` is `NULL`, so every `stamp` and
 ## Files
 
 - Migration: `supabase/migrations/20261207090000_s1_dba_06_audit_actor_header.sql`
+- Stamp format: `supabase/migrations/20261208110000_s1_dba_06_guide_stamp_format.sql`,
+  test `supabase/tests/s1_dba_06_guide_stamp_format.sql`.
 - Test: `supabase/tests/s1_dba_06_audit_actor_header.sql`. It covers service_role
   with a valid header, invalid, unknown, decorated or missing header, malformed
   headers JSON, an anon and an authenticated spoof attempt, and a JWT user
