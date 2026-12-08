@@ -46,6 +46,9 @@ type Dependencies = {
   listActiveJobs: () => Promise<HistoryJobOption[]>;
   listActiveDepartments: () => Promise<HistoryDepartmentOption[]>;
   getHistoryForEdit: (employeeNo: string, jobCode: string, effectiveDate: string) => Promise<JobHistoryEditRecord | null>;
+  // Status-only lookup for Edit Job History without View Job History: tells
+  // whether the row exists and is active, without any history details or salary.
+  getHistoryEditStatus: (employeeNo: string, jobCode: string, effectiveDate: string) => Promise<'active' | 'inactive' | null>;
   isEmployeeActive: (employeeNo: string) => Promise<boolean>;
   isJobActive: (jobCode: string) => Promise<boolean>;
   isDepartmentActive: (departmentCode: string) => Promise<boolean>;
@@ -280,13 +283,18 @@ export async function loadJobHistoryEditPage(
   const canViewHistory = actor.rights.includes('view_job_history');
 
   try {
-    const [employee, history, jobs, departments] = await Promise.all([
+    const [employee, history, editStatus, jobs, departments] = await Promise.all([
       deps.getEmployee(employeeNo, actor.role),
       canViewHistory ? deps.getHistoryForEdit(employeeNo, jobCode, effectiveDateValue) : Promise.resolve(null),
+      canViewHistory ? Promise.resolve(null) : deps.getHistoryEditStatus(employeeNo, jobCode, effectiveDateValue),
       deps.listActiveJobs(),
       deps.listActiveDepartments(),
     ]);
-    if (!employee || (canViewHistory && !history) || history?.recordStatus === 'inactive') return { kind: 'not_found' as const };
+    if (!employee) return { kind: 'not_found' as const };
+    // Missing or soft-deleted rows cannot be edited by any role.
+    if (canViewHistory ? (!history || history.recordStatus === 'inactive') : editStatus !== 'active') {
+      return { kind: 'not_found' as const };
+    }
     return {
       kind: 'ok' as const,
       data: {

@@ -47,6 +47,7 @@ const dependencies = (overrides = {}) => ({
   listActiveJobs: async () => [],
   listActiveDepartments: async () => [],
   getHistoryForEdit: async () => null,
+  getHistoryEditStatus: async () => 'active',
   isEmployeeActive: async () => true,
   isJobActive: async () => true,
   isDepartmentActive: async () => true,
@@ -251,6 +252,46 @@ test('Edit-only page loads without history data while View alone cannot edit', a
   }));
   assert.equal(permitted.kind, 'ok');
   assert.equal(permitted.data.canViewSalary, true);
+});
+
+test('Edit-only users get 404 for deleted or missing history rows without reading history details', async () => {
+  for (const [status, kind] of [['inactive', 'not_found'], [null, 'not_found'], ['active', 'ok']]) {
+    let detailReads = 0;
+    const statusCalls = [];
+    const page = await loadJobHistoryEditPage('00001', 'PR1', '2026-01-01', dependencies({
+      getActor: async () => actor('user', ['edit_job_history']),
+      getHistoryForEdit: async () => { detailReads += 1; return null; },
+      getHistoryEditStatus: async (...args) => { statusCalls.push(args); return status; },
+    }));
+    assert.equal(page.kind, kind, String(status));
+    assert.equal(detailReads, 0);
+    assert.deepEqual(statusCalls, [['00001', 'PR1', '2026-01-01']]);
+    if (page.kind === 'ok') assert.equal('history' in page.data, false);
+  }
+  for (const role of ['admin', 'superadmin']) {
+    const page = await loadJobHistoryEditPage('00001', 'PR1', '2026-01-01', dependencies({
+      getActor: async () => actor(role, ['edit_job_history']),
+      getHistoryEditStatus: async () => 'inactive',
+    }));
+    assert.equal(page.kind, 'not_found', role);
+  }
+});
+
+test('Server status lookup reads only is_deleted and needs Edit Job History', async () => {
+  const denied = await mockJobHistoryServer({ role: 'user', rights: ['view_job_history'] });
+  await assert.rejects(denied.deps.getHistoryEditStatus('00001', 'PR1', '2026-01-01'), /Human Resources access is unavailable/);
+  assert.equal(denied.state.calls.length, 0);
+
+  const editor = await mockJobHistoryServer({ role: 'user', rights: ['edit_job_history'] });
+  editor.state.singleRows.jobhistory = { is_deleted: true };
+  assert.equal(await editor.deps.getHistoryEditStatus('00001', 'PR1', '2026-01-01'), 'inactive');
+  assert.equal(editor.state.calls[0].table, 'jobhistory');
+  assert.equal(editor.state.calls[0].columns, 'is_deleted');
+  assert.deepEqual(editor.state.calls[0].filters, [['empno', '00001'], ['jobcode', 'PR1'], ['effdate', '2026-01-01']]);
+  editor.state.singleRows.jobhistory = { is_deleted: false };
+  assert.equal(await editor.deps.getHistoryEditStatus('00001', 'PR1', '2026-01-01'), 'active');
+  editor.state.singleRows.jobhistory = null;
+  assert.equal(await editor.deps.getHistoryEditStatus('00001', 'PR1', '2026-01-01'), null);
 });
 
 test('Current position marker follows the effective-date view, including legacy null departments', async () => {
