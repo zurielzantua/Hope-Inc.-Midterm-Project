@@ -342,7 +342,11 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
         <RightsDialog
           user={rightsUser}
           onClose={() => setRightsUser(null)}
-          onSaved={() => setNotice(`Rights saved for ${rightsUser.firstName} ${rightsUser.lastName}.`)}
+          onSaved={() => {
+            setRightsUser(null);
+            setNotice(`Rights saved for ${rightsUser.firstName} ${rightsUser.lastName}.`);
+            void loadUsers(false);
+          }}
         />
       )}
     </section>

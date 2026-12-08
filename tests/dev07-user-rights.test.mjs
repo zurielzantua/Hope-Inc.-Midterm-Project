@@ -238,3 +238,15 @@ test('existing users keep modules in which they already hold rights', () => {
   const modules = moduleList.map((module) => ({ ...module, isEnabled: module.moduleCode === 'product' }));
   assert.deepEqual(initialAccessSelection(modules, rights), { moduleIds: [1, 2, 3], rightIds: [1, 41] });
 });
+
+test('Save rights closes the dialog, shows the success message and reloads the list', async () => {
+  const dialog = await readFile(new URL('../app/erp/users/rights-dialog.tsx', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../app/erp/users/user-management-client.tsx', import.meta.url), 'utf8');
+  assert.match(dialog, /moduleIds: selection\.moduleIds, rightIds: selection\.rightIds/);
+  assert.match(dialog, /disabled=\{saving \|\| !moduleOn\}/);
+  assert.doesNotMatch(dialog, /Rights saved\./);
+  const onSaved = client.slice(client.indexOf('onSaved={'), client.indexOf('/>', client.indexOf('onSaved={')));
+  assert.match(onSaved, /setRightsUser\(null\)/);
+  assert.match(onSaved, /setNotice\(`Rights saved for/);
+  assert.match(onSaved, /loadUsers\(false\)/);
+});
