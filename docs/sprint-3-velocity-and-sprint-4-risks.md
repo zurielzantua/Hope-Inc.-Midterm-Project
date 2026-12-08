@@ -19,7 +19,7 @@ Velocity is counted in tasks, because the plan has no story points. A task count
 
 **Merged velocity is 0.** PRs opened earlier for these branches were closed unmerged and archived because they were opened before review was ready. Each member now opens new PRs for their own branches, reviewed by a teammate, in the agreed order (DB migrations first, then the Sprint 1–2 follow-ups, then the Developer stack).
 
-All 23 completed tasks are included in the local rebuild of 2026-12-08: 43 migrations and the seed applied, unit tests 517/517, TypeScript and the production build pass, 35/35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass.
+The local rebuild of 2026-12-08 applied 43 migrations and the seed. Unit tests 517/517, TypeScript and the production build pass; 34/34 SQL tests, 5/5 concurrency scripts and the backup/restore script pass.
 
 ## Sprint 4 risk register
 
@@ -35,4 +35,4 @@ All 23 completed tasks are included in the local rebuild of 2026-12-08: 43 migra
 | P1 | Sales, Payments and Reports depend on HR, Customer and Product data. | Gabriel, Marco | All built and included in the rebuild. Top reports skip sales with no amount (S4-DBA-03); the NB0005 price gap is fixed (S4-DBA-01). |
 | P1 | UI/UX usability review of the built screens (S3-UIX-05, S4-UIX-05). | Elish | Handled separately. |
 
-Final end-to-end browser test: <result to be filled>
+Final local follow-up: the authenticated Employees screen rendered at desktop and phone widths. Full release sign-off remains pending.
