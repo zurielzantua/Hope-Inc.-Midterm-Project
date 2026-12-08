@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../erp-shell';
 import { loadNewSalePage } from '@/lib/sales';
-import { salesDateToday } from '@/lib/sales-search';
+import { salesDateToday } from '@/lib/sales-format';
 import { salesDependencies } from '@/lib/sales-server';
 import { SaleHeaderForm } from '../sale-header-form';
 

@@ -8,19 +8,21 @@ const compile = (source) => ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+const { formatSalesAmount, salesDateToday } = await import(uri(compile(await read('../lib/sales-format.ts'))));
 const {
-  salesListHref, formatSalesAmount, salesDateToday, SALES_SEARCH_DEBOUNCE_MS, SALES_SEARCH_MAX_LENGTH,
-} = await import(uri(compile(await read('../lib/sales-search.ts'))));
+  listSearchHref, LIST_SEARCH_DELAY_MS, LIST_SEARCH_MAX_LENGTH,
+} = await import(uri(compile(await read('../lib/list-search.ts'))));
 
 test('Sales search URL keeps q and the manager status in sync and drops empty searches', () => {
-  assert.equal(salesListHref(''), '/erp/modules/sales');
-  assert.equal(salesListHref('   '), '/erp/modules/sales');
-  assert.equal(salesListHref(' Reyes '), '/erp/modules/sales?q=Reyes');
-  assert.equal(salesListHref('TR0001', 'inactive'), '/erp/modules/sales?status=inactive&q=TR0001');
-  assert.equal(salesListHref('', 'all'), '/erp/modules/sales?status=all');
-  assert.equal(salesListHref('A&B Co', undefined), '/erp/modules/sales?q=A%26B+Co');
-  assert.ok(SALES_SEARCH_DEBOUNCE_MS >= 150 && SALES_SEARCH_DEBOUNCE_MS <= 500);
-  assert.equal(SALES_SEARCH_MAX_LENGTH, 100);
+  const path = '/erp/modules/sales';
+  assert.equal(listSearchHref(path, '', 'q', ''), '/erp/modules/sales');
+  assert.equal(listSearchHref(path, '?q=old', 'q', '   '), '/erp/modules/sales');
+  assert.equal(listSearchHref(path, '', 'q', ' Reyes '), '/erp/modules/sales?q=Reyes');
+  assert.equal(listSearchHref(path, '?status=inactive', 'q', 'TR0001'), '/erp/modules/sales?status=inactive&q=TR0001');
+  assert.equal(listSearchHref(path, '?status=all&q=TR0001', 'q', ''), '/erp/modules/sales?status=all');
+  assert.equal(listSearchHref(path, '?notice=created', 'q', 'A&B Co'), '/erp/modules/sales?q=A%26B+Co');
+  assert.ok(LIST_SEARCH_DELAY_MS >= 150 && LIST_SEARCH_DELAY_MS <= 500);
+  assert.equal(LIST_SEARCH_MAX_LENGTH, 100);
 });
 
 test('Sales totals use the prototype money format', () => {
@@ -37,17 +39,19 @@ test('New Sale default date is today in Manila', () => {
   assert.match(salesDateToday(), /^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('Sales live search debounces, replaces the URL and never filters in the browser', async () => {
-  const box = await read('../app/erp/modules/sales/sales-live-search.tsx');
+test('Sales list uses the shared ListSearch box: debounced, URL-driven, never filters in the browser', async () => {
+  const box = await read('../app/erp/list-search.tsx');
   assert.match(box, /^'use client';/);
-  assert.match(box, /setTimeout\(\(\) => navigate\(next\), SALES_SEARCH_DEBOUNCE_MS\)/);
-  assert.match(box, /clearTimeout\(timer\)/);
-  assert.match(box, /router\.replace\(salesListHref\(next, status\)/);
-  assert.match(box, /onChange=\{\(event\) => setValue\(event\.target\.value\)\}/);
-  assert.match(box, /action=\{SALES_SEARCH_PATH\} method="get"/, 'no-JS fallback still submits a GET search');
+  assert.match(box, /setTimeout\(\(\) => navigate\(next\), LIST_SEARCH_DELAY_MS\)/);
+  assert.match(box, /router\.replace\(href, \{ scroll: false \}\)/);
+  assert.match(box, /method="get"/, 'no-JS fallback still submits a GET search');
   assert.doesNotMatch(box, /\.filter\(/, 'rows are filtered server-side only');
   const page = await read('../app/erp/modules/sales/page.tsx');
-  assert.match(page, /<SalesLiveSearch initialSearch=\{result\.filters\.search\} status=\{isManager \? result\.filters\.status : undefined\} \/>/);
+  assert.match(page, /<ListSearch param="q" id="sales-search"/);
+  assert.match(page, /defaultValue=\{result\.filters\.search\}/);
+  assert.doesNotMatch(page, /SalesLiveSearch|sales-search'/);
+  await assert.rejects(read('../app/erp/modules/sales/sales-live-search.tsx'), { code: 'ENOENT' });
+  await assert.rejects(read('../lib/sales-search.ts'), { code: 'ENOENT' });
   assert.doesNotMatch(page, />Search<\/button>/);
   assert.match(page, /loadSalesList\(\{ search: params\.q, status: params\.status \}/);
 });

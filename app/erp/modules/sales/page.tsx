@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
+import { ListSearch } from '../../list-search';
 import { RecordStatusTabs } from '../../record-status-tabs';
 import { loadSalesList } from '@/lib/sales';
-import { formatSalesAmount } from '@/lib/sales-search';
+import { formatSalesAmount } from '@/lib/sales-format';
 import { salesDependencies } from '@/lib/sales-server';
-import { SalesLiveSearch } from './sales-live-search';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +58,11 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               <RecordStatusTabs basePath="/erp/modules/sales" current={result.filters.status}
                 counts={result.counts} search={result.filters.search} label="Sales record status" />
             )}
-            <SalesLiveSearch initialSearch={result.filters.search} status={isManager ? result.filters.status : undefined} />
+            {/* Shared search-as-you-type box (guide Fig. 9, callout 2); ?status= is kept, filtering stays server-side. */}
+            <div className="mt-5 flex flex-wrap items-end gap-3 rounded-md border border-line bg-cloud p-4 print:hidden">
+              <ListSearch param="q" id="sales-search" label="Search"
+                placeholder="Search sales by transaction no., customer or employee…" defaultValue={result.filters.search} />
+            </div>
 
             {result.sales.length === 0 ? (
               <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">
