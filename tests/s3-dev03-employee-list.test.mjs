@@ -202,11 +202,12 @@ test('Current-position view is never queried without View Job History', async ()
 test('Employee page reveals birth dates only for managers and history-derived fields only by right', async () => {
   const page = await readFile(new URL('../app/erp/modules/human-resources/employees/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /canViewBirthDate &&/);
-  assert.match(page, /canViewJobHistory &&/);
-  assert.match(page, /Employment/);
+  // Guide Fig. 15 / prototype: no Employment or Current Job columns on the list.
+  assert.doesNotMatch(page, />Employment</);
+  assert.doesNotMatch(page, /currentJobCode/);
   assert.match(page, /Separation Date/);
   assert.match(page, /employee\.separationDate/);
-  assert.match(page, /Record Status/);
+  assert.match(page, /isManager && <th scope="col" className="px-4 py-3">Status<\/th>/);
   assert.match(page, /Stamp/);
   const server = await readFile(new URL('../lib/employee-list-server.ts', import.meta.url), 'utf8');
   assert.match(server, /'empno,firstname,lastname,gender,hiredate,sepdate'/);
@@ -264,4 +265,27 @@ test('Employee page uses record-status tabs and HR opens on Employees with Emplo
   assert.ok(order.every((index) => index >= 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.match(nav, /href: '\/erp\/modules\/human-resources\/departments'/);
+});
+
+test('Employee list shows Last Name and First Name columns in guide Fig. 15 order', async () => {
+  const page = await readFile(new URL('../app/erp/modules/human-resources/employees/page.tsx', import.meta.url), 'utf8');
+  const headers = [...page.matchAll(/<th scope="col" className="px-4 py-3">([^<]+)<\/th>/g)].map((match) => match[1]);
+  // Later tasks append an Actions column; the data columns must keep this order.
+  assert.deepEqual(headers.slice(0, 9), ['Employee No.', 'Last Name', 'First Name', 'Gender', 'Birth Date', 'Hire Date', 'Separation Date', 'Status', 'Stamp']);
+  assert.ok(headers.slice(9).every((header) => header === 'Actions'));
+  assert.ok(page.indexOf('{employee.lastName || \'—\'}') < page.indexOf('{employee.firstName || \'—\'}'));
+  assert.doesNotMatch(page, /<select id="employee-employment-status"/);
+});
+
+test('Employee and Department searches filter as you type without a Search/Clear submit', async () => {
+  for (const [path, id] of [['employees/page.tsx', 'employee-search'], ['departments/page.tsx', 'department-search']]) {
+    const page = await readFile(new URL(`../app/erp/modules/human-resources/${path}`, import.meta.url), 'utf8');
+    assert.match(page, /import \{ ListSearch \} from '\.\.\/\.\.\/\.\.\/list-search';/);
+    assert.match(page, new RegExp(`<ListSearch param="q" id="${id}"`));
+    assert.match(page, /defaultValue=\{result\.filters\.search\}/);
+    assert.doesNotMatch(page, /type="submit"/);
+    assert.doesNotMatch(page, />\s*Clear\s*</);
+  }
+  const employees = await readFile(new URL('../app/erp/modules/human-resources/employees/page.tsx', import.meta.url), 'utf8');
+  assert.match(employees, /loadEmployeeList\(\{\s*search: params\.q,\s*recordStatus: params\.recordStatus,\s*\}/);
 });

@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { employeeListDependencies } from '@/lib/employee-list-server';
 import { loadEmployeeList } from '@/lib/employee-list';
 import { ErpShell } from '../../../erp-shell';
+import { ListSearch } from '../../../list-search';
 import { RecordStatusTabs } from '../../../record-status-tabs';
 import { HrSectionNavigation } from '../hr-section-navigation';
 import { EmployeeStatusAction } from '../employee-status-action';
@@ -29,10 +30,10 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
     : params.notice === 'updated' ? 'updated'
     : params.notice === 'deleted' ? 'moved to Inactive'
     : params.notice === 'restored' ? 'restored' : null;
+  // Guide Fig. 15: status tabs and search only; separation shows in the Sep Date column.
   const result = await loadEmployeeList({
     search: params.q,
     recordStatus: params.recordStatus,
-    employmentStatus: params.employmentStatus,
   }, employeeListDependencies());
   if (result.kind === 'unauthenticated') redirect('/');
   if (result.kind === 'forbidden') notFound();
@@ -62,7 +63,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Employees</h1>
-            <p className="mt-2 text-sm text-muted">Search employees and distinguish current employment from record status.</p>
+            <p className="mt-2 text-sm text-muted">Search employees by number or name.</p>
           </div>
           {canAddEmployee && <Link href="/erp/modules/human-resources/employees/new" className="button-primary">Add Employee</Link>}
         </div>
@@ -70,12 +71,6 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">
           Employee {notice} successfully.
         </p>}
-
-        {!canViewJobHistory && (
-          <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">
-            Current Job and Department are hidden because View Job History is not assigned.
-          </p>
-        )}
 
         {result.kind === 'unavailable' ? (
           <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">
@@ -88,33 +83,12 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
             {isManager && result.counts && (
               <RecordStatusTabs basePath="/erp/modules/human-resources/employees" current={result.filters.recordStatus}
                 counts={result.counts} search={result.filters.search} label="Employee record status"
-                statusParam="recordStatus" extraParams={{ employmentStatus: result.filters.employmentStatus === 'all' ? '' : result.filters.employmentStatus }} />
+                statusParam="recordStatus" />
             )}
-            <form action="/erp/modules/human-resources/employees" method="get"
-              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
-              <div>
-                <label htmlFor="employee-search" className="mb-1 block text-sm font-medium text-ink">Search employees</label>
-                <input id="employee-search" name="q" type="search" maxLength={100}
-                  defaultValue={result.filters.search} placeholder="Employee No., first name or last name" className="form-input" />
-              </div>
-              {isManager && <input type="hidden" name="recordStatus" value={result.filters.recordStatus} />}
-              <div>
-                <label htmlFor="employee-employment-status" className="mb-1 block text-sm font-medium text-ink">Employment</label>
-                <select id="employee-employment-status" name="employmentStatus" defaultValue={result.filters.employmentStatus} className="form-input">
-                  <option value="all">All</option>
-                  <option value="employed">Employed</option>
-                  <option value="separated">Separated</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-3">
-                <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">
-                  Search
-                </button>
-                <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                  Clear
-                </Link>
-              </div>
-            </form>
+            <div className="mt-5 flex flex-wrap items-end gap-3 rounded-md border border-line bg-cloud p-4">
+              <ListSearch param="q" id="employee-search" label="Search employees"
+                placeholder="Employee No., last name or first name" defaultValue={result.filters.search} />
+            </div>
 
             {result.employees.length === 0 ? (
               <p className="mt-5 rounded-md border border-line bg-surface px-4 py-5 text-sm text-muted">
@@ -127,14 +101,13 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                   <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                     <tr>
                       <th scope="col" className="px-4 py-3">Employee No.</th>
-                      <th scope="col" className="px-4 py-3">Name</th>
+                      <th scope="col" className="px-4 py-3">Last Name</th>
+                      <th scope="col" className="px-4 py-3">First Name</th>
                       <th scope="col" className="px-4 py-3">Gender</th>
                       {canViewBirthDate && <th scope="col" className="px-4 py-3">Birth Date</th>}
                       <th scope="col" className="px-4 py-3">Hire Date</th>
                       <th scope="col" className="px-4 py-3">Separation Date</th>
-                      <th scope="col" className="px-4 py-3">Employment</th>
-                      {canViewJobHistory && <th scope="col" className="px-4 py-3">Current Job / Department</th>}
-                      {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
+                      {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
                       {showEmployeeActions && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
@@ -144,19 +117,12 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                       <tr key={employee.employeeNo}
                         className={`border-t border-line ${employee.recordStatus === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
                         <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{employee.employeeNo}</th>
-                        <td className="px-4 py-3">{[employee.firstName, employee.lastName].filter(Boolean).join(' ') || '—'}</td>
+                        <td className="px-4 py-3">{employee.lastName || '—'}</td>
+                        <td className="px-4 py-3">{employee.firstName || '—'}</td>
                         <td className="px-4 py-3">{employee.gender || '—'}</td>
                         {canViewBirthDate && <td className="whitespace-nowrap px-4 py-3">{employee.birthDate || '—'}</td>}
                         <td className="whitespace-nowrap px-4 py-3">{employee.hireDate || '—'}</td>
                         <td className="whitespace-nowrap px-4 py-3">{employee.separationDate || '—'}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{employee.employmentStatus === 'separated' ? 'Separated' : 'Employed'}</td>
-                        {canViewJobHistory && (
-                          <td className="px-4 py-3">
-                            {employee.currentJobCode
-                              ? `${employee.currentJobCode}${employee.currentJobDescription ? ` · ${employee.currentJobDescription}` : ''}${employee.currentDepartmentName ? ` · ${employee.currentDepartmentName}` : ''}`
-                              : 'No current history'}
-                          </td>
-                        )}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
                         {showEmployeeActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
