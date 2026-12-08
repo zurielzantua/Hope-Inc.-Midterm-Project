@@ -2,90 +2,74 @@
 
 - **Issue:** [#134 — Sprint 2 review and retrospective report](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/134)
 - **Owner:** Scrum Master · Zuriel
-- **Snapshot:** 2026-11-30
-- **State:** Evidence-based draft; Sprint 2 is not accepted or closed.
+- **Last updated:** 2026-12-08
+- **State:** Sprint 2 delivery is complete for Developer, DB Admin and UI/UX. Sprint 2 is not closed: two Scrum Master reports and the six Tester tasks are still open.
 
-## Original 30-task reconciliation
+## Sprint 2 goal
 
-GitHub was checked on 2026-11-30. A task counts as integrated only when its PR targets `setup/initial-project-structure` and GitHub confirms the merge. There are 22 unique integrated tasks, eight open issues, and no open agent-managed Sprint 2 task PR. Six Tester PRs are open and awaiting review; their test reports are partial evidence, not merged acceptance.
+Customers and Products (with Price History and the price in force on a date), each with search, create/edit, soft delete and restore, Status and Stamp columns, and per-action rights checked on the server.
 
-| Task / issue | Actual evidence | State at this snapshot |
-|---|---|---|
-| S2-SM-01 [#163](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/163) | [PR #166](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/166), merged to integration | Integrated |
-| S2-UIX-01 [#161](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/161) | [PR #168](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/168), merged; correction [PR #170](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/170) is not another task | Integrated |
-| S2-UIX-02 [#158](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/158) | [PR #169](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/169), merged to integration | Integrated |
-| S2-DEV-01 [#160](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/160) | [PR #178](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/178) | Integrated |
-| S2-DEV-02 [#157](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/157) | [PR #179](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/179) | Integrated |
-| S2-DEV-03 [#154](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/154) | [PR #180](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/180) | Integrated |
-| S2-DEV-04 [#150](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/150) | [PR #181](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/181) | Integrated |
-| S2-DEV-05 [#147](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/147) | [PR #182](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/182) | Integrated |
-| S2-DEV-06 [#144](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/144) | [PR #183](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/183) | Integrated |
-| S2-DEV-07 [#141](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/141) | [PR #184](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/184) | Integrated |
-| S2-DEV-08 [#137](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/137) | [PR #185](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/185) | Integrated |
-| S2-DBA-01 [#162](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/162) | [PR #193](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/193) | Integrated |
-| S2-DBA-02 [#155](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/155) | [PR #186](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/186) | Integrated |
-| S2-DBA-03 [#152](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/152) | [PR #187](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/187) | Integrated |
-| S2-DBA-04 [#148](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/148) | [PR #188](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/188) | Integrated |
-| S2-DBA-05 [#146](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/146) | [PR #190](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/190) | Integrated |
-| S2-DBA-06 [#139](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/139) | [PR #191](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/191) | Integrated |
-| S2-UIX-03 [#151](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/151) | [PR #172](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/172) | Integrated |
-| S2-UIX-04 [#145](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/145) | [PR #173](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/173) | Integrated |
-| S2-UIX-05 [#138](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/138) | [PR #174](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/174); report was a synthetic prototype/source review, not authenticated production usability evidence | Integrated; hosted usability evidence limited |
-| S2-SM-02 [#159](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/159) | [PR #175](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/175) | Integrated |
-| S2-SM-03 [#153](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/153) | [PR #176](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/176) | Integrated |
-| S2-SM-04 [#142](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/142) | [PR #177](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/177) was merged into `s2/sm-03`, not integration; clean replacement [PR #205](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/205) is open to integration | Open; replacement PR awaiting review/merge |
-| S2-SM-05 [#134](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/134) | This report is a local draft; final evidence gates remain | Open |
-| S2-TST-01 [#156](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/156) | [PR #202](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/202): 22 cases, 16 pass, 5 partial, 1 blocked | Open; human review/acceptance pending |
-| S2-TST-02 [#149](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/149) | [PR #203](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/203): Product and Price History each report 11 pass, 2 partial, 1 blocked | Open; human review/acceptance pending |
-| S2-TST-03 [#143](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/143) | [PR #200](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/200): 18 cases, 12 pass, 4 partial, 2 blocked | Open; trigger execution was blocked in report |
-| S2-TST-04 [#140](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/140) | [PR #204](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/204): 20 authorized and 9 denied-path cases pass; RTS-30 not run, RTS-31 partial | Open; hosted RLS pending |
-| S2-TST-05 [#136](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/136) | [PR #201](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/201): 35 cases, 26 pass, 5 partial, 2 blocked, 2 not run | Open; email receipt/delivery blocked in report |
-| S2-TST-06 [#135](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/135) | [PR #199](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/199): 134 cases, 105 pass, 0 fail, 19 partial, 7 blocked, 3 not run; 0 verified fixes | Open; human review/acceptance pending |
+## Delivery against the 30 planned tasks
 
-PR #167 is synchronization-only and excluded. The six Tester PRs all currently require review; their Vercel checks are successful, which does not convert partial/blocked/unrun cases into passing acceptance.
+| Role | Tasks | Merged into `setup/initial-project-structure` | Notes |
+|---|---|---:|---|
+| Developer · Gabriel | S2-DEV-01…08 | 8/8 | PRs #178–#185. Follow-up fixes (status tabs on S2-DEV-01/04, S2-DEV-03 and S2-DEV-06 fixes, S2-DEV-07 follow-up) are on their task branches and not merged yet. |
+| DB Admin · Marco | S2-DBA-01…06 | 6/6 | PRs #193, #186, #187, #188, #190, #191. S2-DBA-04 has a follow-up on `s2/dba-04` (explicit `BEGIN;`/`COMMIT;` for Supabase CLI v3), to be merged first in the DBA order. |
+| UI/UX · Elish | S2-UIX-01…05 | 5/5 | PRs #168, #169 (+ correction #170), #172, #173, #174. |
+| Scrum Master · Zuriel | S2-SM-01…05 | 3/5 | SM-01 #166, SM-02 #175, SM-03 #176 merged. SM-04 (velocity/burndown) and SM-05 (this report) are on `s2/sm-04` and `s2/sm-05`, not merged. |
+| Tester · Laurence | S2-TST-01…06 | 0/6 | PRs #199–#204 are open and not yet reviewed. |
 
-## Integrated evidence and unresolved carryover
+**22 of 30 tasks merged.** Full merge times and the burndown are in `docs/sprint-2-velocity-and-burndown.md` (S2-SM-04).
 
-The prior local integration baseline `6f229eb` passed 237/237 Node tests, TypeScript, production build, and selected disposable PostgreSQL checks. Current GitHub integration contains 22 unique Sprint 2 task PRs; agent-managed task completion is Developer 8/8, DB Admin 6/6, UI/UX 5/5, Scrum Master 3/5, Tester 0/6. PR #170 is an additional UIX-01 correction, not another task. PR #177 is not integration delivery.
+### Correction to the Sprint 2 planning notes
 
-Open acceptance gates include integrating the clean S2-SM-04 document PR, reviewing the six Tester reports and resolving their partial/blocked/not-run cases, verifying hosted Auth/email and RLS with authorized accounts, and completing S2-SM-05 only after actual evidence. No Tester files or branches were changed for this report.
+`docs/sprint-2-planning-notes-and-board.md` (S2-SM-01) lists S2-SM-04 as "Not opened". That was true at planning time. S2-SM-04's report was later written: its first PR (#177) was merged into `s2/sm-03` by mistake, and the report is now on branch `s2/sm-04`, waiting for a new PR to `setup/initial-project-structure`.
 
-## Retrospective record
+## Test results reported by the Tester
 
-This is not a record of a meeting. No attendance, team feedback, or retrospective discussion was provided. Evidence-based observations are limited to: 22 of 30 task issues are integrated; a Sprint 2 PR was merged to the wrong base (#177); six Tester PRs are open with incomplete cases; and the local test preview cannot establish hosted email/RLS acceptance. Do not add individual feedback until it is actually submitted through the approved process.
+Copied from Laurence's open PR descriptions (2026-11-30). Partial, blocked and not-run cases are not passes, and none of these PRs has been reviewed yet.
 
-## 2026-12-05 publication update
+| Tester task | PR | Reported result |
+|---|---:|---|
+| S2-TST-01 Customer #156 | [#202](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/202) | 22 cases: 16 pass, 5 partial, 1 blocked |
+| S2-TST-02 Product / Price History #149 | [#203](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/203) | 14 cases each: 11 pass, 2 partial, 1 blocked |
+| S2-TST-03 Soft delete #143 | [#200](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/200) | 18 cases: 12 pass, 4 partial, 2 blocked |
+| S2-TST-04 Rights #140 | [#204](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/204) | 20 allowed-path and 9 denied-path cases pass; RTS-30 not run, RTS-31 partial |
+| S2-TST-05 Regression #136 | [#201](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/201) | 35 cases: 26 pass, 5 partial, 2 blocked, 2 not run |
+| S2-TST-06 Bug reports #135 | [#199](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/199) | 134 cases: 105 pass, 0 fail, 19 partial, 7 blocked, 3 not run |
 
-This dated update supersedes only the publication state; the 2026-11-30 reconciliation and retrospective record above are preserved as history.
+Two points in these reports need Laurence's attention when they are reviewed: the S2-TST-02 summary banner says 5 partial / 1 blocked while its case table says 4 partial / 2 blocked, and #199 attributes the five-task totals (19 partial, 7 blocked) to S2-TST-01–03 only.
 
-- S2-SM-04 clean replacement PR #205 is open to `setup/initial-project-structure` with a single documentation file. It is not merged.
-- The six Sprint 2 Tester PRs #199–#204 remain open and review-required. Their reported partial, blocked and not-run cases have not been converted into passes.
-- Sprint 2 integrated task count remains 22 of 30. Sprint 3 and Sprint 4 task branches have since been published, but that does not close Sprint 2.
-- No Sprint 2 Tester acceptance, hosted Auth/email/RLS verification, or final Sprint 2 closure is claimed.
+## Defects found after Sprint 2 and where they were fixed
 
-### Independent evidence check (2026-12-05)
+Later work found Sprint 2 behaviour that did not match the Student Guide. Each fix is on its owning task branch and is not merged yet:
 
-- On the clean integration baseline `6f229eb`, `node --test tests/*.test.mjs` passed 237/237; the focused Sprint 2 and authorization suites passed 93/93. These are local source-level results, not Tester acceptance or hosted verification.
-- The S2-DBA-04 rollback fixture and two-session parent/child concurrency test passed on disposable PostgreSQL. The fixture initially conflicted with the newer S4-DBA-01 price-snapshot trigger because it inserted a detail after retiring the only eligible price. DBA-owned PR #206 (`cf1bd0e`, author `marcoasegurado`) fixes the fixture order; the fixture now passes on both an S2-only replay and the full 33-migration replay. Laurence still owns whether to rerun/update the Tester cases in #200/#199.
-- The Tester handoff records two report corrections for owner review: the S2-TST-02 banner in #203 says 5 Partial/1 Blocked while its case table and consolidated table say 4 Partial/2 Blocked; and #199 attributes the all-five-task totals of 19 Partial/7 Blocked to S2-TST-01–03. The handoff also flags stale publication instructions and test-command/branch attribution. No Tester report or branch was changed.
-- The six Tester PRs remain open and unaccepted. Hosted Supabase Auth, email delivery, RLS, and production behavior remain unverified.
+- The base migration had dropped the `2011-02-01` NB0005 price row, so 26 NB0005 sale lines (TR000075–TR000124) had no price. Fixed by a new S4-DBA-01 migration.
+- Lists used a status drop-down instead of the Admin-only Active / Inactive / All tabs with counts (guide Fig. 9). Fixed on S2-DEV-01 and S2-DEV-04.
+- Stamps did not use the guide format. Fixed by S1-DBA-06: every stamp now reads `CREATED/EDITED/DELETED/RESTORED <actor> YYYY-MM-DD H:MI AM` and names the signed-in user.
+- Customer and Product lists now filter as you type (S2-DEV-01, S2-DEV-04); inactive rows cannot be edited and the row action is labelled "Delete" (S2-DEV-03, S2-DEV-06); Price History has status tabs and restore for inactive rows (S2-DEV-07).
 
-## Decision
+## Verification on 2026-12-08
 
-**Sprint 2 is not accepted or closed.** It is not ready for the Sprint 3 entry gate while #142 is not integrated, #134 is unfinished, Tester acceptance remains partial/pending, and hosted authentication/RLS checks remain unverified.
+A full local rebuild of all Sprint 1–4 work (Supabase CLI 3.0.0 on Docker) applied 43 migrations and the seed cleanly. Unit tests 517/517, the TypeScript check and the production build pass; all 35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass. Details: `docs/s4-dba-06-rebuild-backup-and-restore.md`.
 
-## 2026-12-07 correction
+Final end-to-end browser test: <result to be filled>
 
-Rechecked with GitHub on 2026-12-07. Two statements in the 2026-12-05 update are no longer accurate:
+## Retrospective
 
-- PR #205 (S2-SM-04 replacement) was **closed without merging** on 2026-12-05. The S2-SM-04 document is now published from `s2/sm-04` in [PR #264](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/pull/264), which targets `setup/initial-project-structure`. It is open and not merged.
-- PR #206 (S4-DBA-01 fixture-order fix) was also **closed without merging** on 2026-12-05. The fixture fix is not in the integration branch through #206.
+No Sprint 2 retrospective meeting is recorded, so no attendance or team conclusions are written here.
 
-Other current facts:
+> **To be filled by the team:** date, attendees, what went well, what to improve, agreed actions.
 
-- `setup/initial-project-structure` is still at `6f229eb`. The Sprint 2 integrated count remains 22 of 30.
-- The six Sprint 2 Tester PRs #199–#204 remain open and unreviewed.
-- S2-DEV-03 (#154) and S2-DEV-06 (#144) each have one follow-up fix commit on their task branches after their merged PRs (#180, #183). Those fixes are not yet integrated.
-- Finalization found a seed-data defect that also affects Sprint 2 price data: the base migration omits the `2011-02-01` NB0005 price row from the reference data. It is being fixed by a new forward-only migration on the S4-DBA-01 branch. Until that merges, 26 NB0005 sale lines have no unit price.
+Observations from the sprint record (Scrum Master, not meeting outcomes):
 
-The Decision below is unchanged: Sprint 2 is not accepted or closed. This correction records GitHub state only. It does not record a meeting, approval, merge or test run.
+- 22 of 30 tasks merged, mostly in one batch on 2026-11-23.
+- One PR (#177) was merged into the wrong base branch.
+- All six Tester PRs are still waiting for review, so Sprint 2 has no accepted test results yet.
+
+## Remaining to close Sprint 2
+
+1. Merge S2-SM-04 and this report through new PRs, each reviewed by a teammate.
+2. Review and merge Laurence's six Tester PRs, and resolve or carry forward their partial, blocked and not-run cases.
+3. Merge the Sprint 2 follow-up fixes listed above in the agreed order (DB migrations first, then the S1/S2 follow-ups).
+4. Record the retrospective once it has been held.
