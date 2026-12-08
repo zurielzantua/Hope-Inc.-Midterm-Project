@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { loadProductList } from '@/lib/product-list';
 import { productListDependencies } from '@/lib/product-list-server';
 import { ErpShell } from '../../erp-shell';
+import { StatusTabs } from '../../status-tabs';
 import { ProductStatusAction } from './product-status-action';
 
 export const dynamic = 'force-dynamic';
@@ -68,20 +69,23 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
             <input id="product-search" name="q" type="search" maxLength={100} defaultValue={search} placeholder="Product code, description or unit" className="form-input" />
           </div>
           {isManager ? (
-            <div>
-              <label htmlFor="product-status" className="mb-1 block text-sm font-medium text-ink">Status</label>
-              <select id="product-status" name="status" defaultValue={status} className="form-input">
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="all">All</option>
-              </select>
-            </div>
+            <input type="hidden" name="status" value={status} />
           ) : <p className="pb-3 text-sm text-muted">Only active products are shown.</p>}
           <div className="flex items-center gap-3">
             <button type="submit" className="button-primary">Search</button>
             <Link href="/erp/modules/product" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Clear</Link>
           </div>
         </form>
+
+        {isManager && result.kind === 'ok' && result.counts && (
+          <StatusTabs
+            basePath="/erp/modules/product"
+            label="Product status"
+            current={result.filters.status}
+            counts={result.counts}
+            search={result.filters.search}
+          />
+        )}
 
         {result.kind === 'unavailable' ? (
           <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">Product records could not be loaded. Refresh the page or contact an administrator.</p>
