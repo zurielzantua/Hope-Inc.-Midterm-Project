@@ -236,3 +236,10 @@ test('Customer list exposes Delete by right and Restore by manager role', async 
   assert.match(action, /\/status/);
   assert.match(action, /router\.replace/);
 });
+
+test('Customer row action reads Delete with the prototype confirmation (guide Fig. 9, callout 6)', async () => {
+  const action = await readFile(new URL('../app/erp/modules/customer/customer-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete/);
+  assert.match(action, /window\.confirm\('Mark\ this\ customer\ as\ inactive\?\ It\ can\ be\ restored\ later\ by\ an\ Admin\.'\)/);
+});
