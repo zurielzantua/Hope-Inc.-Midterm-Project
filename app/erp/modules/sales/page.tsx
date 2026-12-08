@@ -3,7 +3,9 @@ import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
 import { RecordStatusTabs } from '../../record-status-tabs';
 import { loadSalesList } from '@/lib/sales';
+import { formatSalesAmount } from '@/lib/sales-search';
 import { salesDependencies } from '@/lib/sales-server';
+import { SalesLiveSearch } from './sales-live-search';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,19 +58,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               <RecordStatusTabs basePath="/erp/modules/sales" current={result.filters.status}
                 counts={result.counts} search={result.filters.search} label="Sales record status" />
             )}
-            <form action="/erp/modules/sales" method="get"
-              className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-              <div>
-                <label htmlFor="sales-search" className="mb-1 block text-sm font-medium text-ink">Search Sales</label>
-                <input id="sales-search" name="q" type="search" maxLength={100}
-                  defaultValue={result.filters.search} placeholder="Transaction No., customer or salesperson (code or name)" className="form-input" />
-              </div>
-              {isManager && <input type="hidden" name="status" value={result.filters.status} />}
-              <div className="flex items-center gap-3">
-                <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">Search</button>
-                <Link href="/erp/modules/sales" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Clear</Link>
-              </div>
-            </form>
+            <SalesLiveSearch initialSearch={result.filters.search} status={isManager ? result.filters.status : undefined} />
 
             {result.sales.length === 0 ? (
               <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">
@@ -83,11 +73,11 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       <th scope="col" className="px-4 py-3">Transaction No.</th>
                       <th scope="col" className="px-4 py-3">Sales Date</th>
                       <th scope="col" className="px-4 py-3">Customer</th>
-                      <th scope="col" className="px-4 py-3">Salesperson</th>
+                      <th scope="col" className="px-4 py-3">Employee</th>
                       <th scope="col" className="px-4 py-3">Total</th>
-                      {canEditSale && <th scope="col" className="px-4 py-3">Actions</th>}
-                      {isManager && <th scope="col" className="px-4 py-3">Record Status</th>}
+                      {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
+                      {canEditSale && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -98,17 +88,19 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         <td className="px-4 py-3">{sale.customerNo || '—'}{sale.customerName ? ` · ${sale.customerName}` : ''}</td>
                         <td className="px-4 py-3">{sale.employeeNo || '—'}{sale.employeeName ? ` · ${sale.employeeName}` : ''}</td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          {sale.totalAmount === null ? <span title="At least one active line has no eligible price">Price unavailable</span> : sale.totalAmount}
+                          {sale.totalAmount === null ? <span title="At least one active line has no eligible price">Price unavailable</span> : formatSalesAmount(sale.totalAmount)}
                         </td>
-                        {canEditSale && <td className="whitespace-nowrap px-4 py-3">
-                          {sale.recordStatus !== 'inactive' && <Link
-                            href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
-                            className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                            Edit
-                          </Link>}
-                        </td>}
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
+                        {canEditSale && <td className="whitespace-nowrap px-4 py-3">
+                          <div className="flex flex-wrap gap-3">
+                            {sale.recordStatus !== 'inactive' && <Link
+                              href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              Edit
+                            </Link>}
+                          </div>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>
