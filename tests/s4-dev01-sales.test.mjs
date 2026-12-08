@@ -110,11 +110,11 @@ test('New Sale rejects forged identifiers, invalid dates, cross-origin and ineli
   const inactiveCustomer = await handleCreateSaleRequest(request(header), dependencies({
     isCustomerActive: async () => false, createSale: async () => { writes += 1; return 'TR000127'; },
   }));
-  assert.equal(inactiveCustomer.status, 404);
+  assert.equal(inactiveCustomer.status, 422);
   const separatedEmployee = await handleCreateSaleRequest(request(header), dependencies({
     isEmployeeEligible: async () => false, createSale: async () => { writes += 1; return 'TR000127'; },
   }));
-  assert.equal(separatedEmployee.status, 404);
+  assert.equal(separatedEmployee.status, 422);
   assert.equal(writes, 0);
 });
 
@@ -157,7 +157,7 @@ test('Edit Sale rejects malformed keys, invalid headers, inactive references and
   assert.equal((await handleUpdateSaleRequest(updateRequest({ ...header, employeeNo: '00006' }), 'TR000125', dependencies({
     getActor: async () => actor('admin', ['edit_sale']),
     isEmployeeEligible: async () => false,
-  }))).status, 404);
+  }))).status, 422);
   assert.equal((await handleUpdateSaleRequest(updateRequest(header), 'TR000125', dependencies({
     getActor: async () => actor('admin', ['edit_sale']),
     getSaleForEdit: async () => null,
@@ -399,14 +399,14 @@ test('New and Edit Sale check the salesperson against the submitted Sales Date',
     isEmployeeEligible: async (...args) => { seen.push(args); return eligible; },
   });
   const created = await handleCreateSaleRequest(request(header), deps(false));
-  assert.equal(created.status, 404);
+  assert.equal(created.status, 422);
   assert.match((await created.json()).error, /not employed on the Sales Date/);
   assert.deepEqual(seen.at(-1), ['00005', '2026-01-20']);
   assert.equal((await handleCreateSaleRequest(request(header), deps(true))).status, 201);
 
   // Same salesperson, new date: the rule is re-checked for the new date.
   const moved = await handleUpdateSaleRequest(updateRequest(header), 'TR000125', deps(false));
-  assert.equal(moved.status, 404);
+  assert.equal(moved.status, 422);
   assert.match((await moved.json()).error, /not employed on the Sales Date/);
   assert.deepEqual(seen.at(-1), ['00005', '2026-01-20', 'edit_sale']);
 });
