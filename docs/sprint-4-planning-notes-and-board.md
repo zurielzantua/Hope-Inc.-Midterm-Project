@@ -1,32 +1,13 @@
 # Sprint 4 Planning Notes and Board
 
-Issue: [#103 — Sprint 4 planning notes and board](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/103)
-Planning snapshot: 2026-12-02
-Sprint length: 10 working days; task day targets follow the revised Sprint Task Plan.
-
-**GitHub check (2026-12-02):** Issue #103 remains open; all 30 Sprint 4 issues remain open, and no S4 task PR was found. The Sprint 3 handoff issue #104 also remains open. Non-GitHub and test observations below retain their recorded dates and were not refreshed for this update.
-
-## 2026-12-05 publication update
-
-The Sprint 4 task branches have now been published for owner review. This dated update supersedes the 2026-12-02 "no S4 PR" state below; the earlier snapshot is preserved as history.
-
-| Role | Published S4 task PRs | Merged |
-|---|---|---:|
-| Developer · Gabriel | #228–#235 (8) | 0 |
-| DB Admin · Marco | #206, #236–#240 (6) | 0 |
-| UI/UX · Elish | #241–#244 (4) | 0 |
-| Scrum Master · Zuriel | #103, #96, #84 branches (3) | 0 |
-| Tester · Laurence | None created here | 0 |
-
-- S4-DEV-01 is stacked on `s3/dev-08`; S4-DEV-02/03/06/07, S4-DEV-04/05 and S4-DEV-08 use documented temporary bases until the S3 stack merges.
-- Validation: S4 task suites passed per branch (7, 14, 21, 13, 14, 24, 26, 4 tests); builds passed on the S4-DEV-01, DEV-05, DEV-07 and DEV-08 branches. DBA checks passed on a fresh 33-migration PostgreSQL 17.11 replay, including the S4-DBA-05 concurrency and migration-lock scripts.
-- Merged Sprint 4 velocity is still 0. Tester evidence, UIX-05, hosted Supabase/Auth/RLS and deployment confirmation remain external gates.
-
-> **Draft:** S3-SM-05 #104 is still open, and I have not verified the final Sprint 3 handoff. This board is prepared from the published S4 issues, task plan and current local implementation evidence; Zuriel must reconcile it with the S3 handoff before treating S4 planning as finalized.
+- **Issue:** [#103 — Sprint 4 planning notes and board](https://github.com/zurielzantua/Hope-Inc.-Midterm-Project/issues/103)
+- **Owner:** Scrum Master · Zuriel
+- **Planned:** 2026-12-02 · **Status updated:** 2026-12-08
+- **Sprint length:** 10 working days; day targets follow the revised Sprint Task Plan.
 
 ## Sprint goal
 
-Deliver a database-backed Sales flow with effective-date product prices, payment balances, seven read-only reports, and a restricted Superadmin audit viewer. Rebuild and validate the database from migrations, exercise role and data-integrity rules, and prepare a real demonstration. Sprint acceptance remains dependent on Laurence's independent tests and the actual integration branch.
+Deliver a database-backed Sales flow with effective-date product prices, payment balances, seven read-only reports, and a restricted Superadmin audit viewer. Rebuild and validate the database from migrations, exercise role and data-integrity rules, and prepare a real demonstration. Sprint acceptance depends on Laurence's tests and on the work being merged into `setup/initial-project-structure`.
 
 ## Definition of done
 
@@ -43,7 +24,7 @@ Deliver a database-backed Sales flow with effective-date product prices, payment
 3. **Payment contract:** DBA-02 supplies transaction and Customer balance views. DEV-03 consumes the transaction balance contract; DEV-06 consumes the Customer balance contract. UIX-02 follows UIX-01 and the Student Guide §4.2 payment requirement. Payment access is Admin/Superadmin only until Payment-specific rights are defined.
 4. **Reports:** DBA-03 provides the seven report query contracts using Customer, Product/Price History, Employee/Job History, Sales, SalesDetail and Payment data. DEV-04/05 consume those results. UIX-03 documents filters, result states and Print/Save as PDF behavior.
 5. **Audit and lifecycle:** DBA-04 supplies the restricted audit query contract before DEV-08 consumes it. DBA-05 validates Sales child/deletion rules with DEV-02, DEV-03 and DEV-07. DBA-06 replays and verifies the complete migration set after these contracts stabilize.
-6. **Quality and closure:** Tester issues remain Laurence's responsibility. UIX-05 requires built screens. SM-02 through SM-05 use actual issue, PR, review, test and release evidence; no planned event is evidence that it occurred.
+6. **Quality and closure:** Tester issues are Laurence's. UIX-05 requires built screens. SM-02 through SM-05 use actual issue, PR, review, test and release evidence; no planned event is evidence that it occurred.
 
 ## Official task board
 
@@ -80,45 +61,28 @@ Deliver a database-backed Sales flow with effective-date product prices, payment
 | 9 | S4-TST-06 | #75 | Tester · Laurence | Final test sign-off | Tester evidence and disposition of defects |
 | 10 | S4-SM-05 | #74 | Scrum Master · Zuriel | Final review, retrospective and project report | Actual PR merges, QA evidence and release state |
 
-## Current verified local preparation
+## Status on 2026-12-08
 
-- Developer S4 tasks #99, #93, #90, #89, #87, #86, #83 and #77 have local feature commits. They are not thereby published or integrated.
-- DBA-01 through DBA-05 have corrected local drafts and fresh disposable PostgreSQL evidence; DBA-06 has updated rebuild/backup/restore documentation. Marco review and owner publication remain pending.
-- UIX-01 #101, UIX-02 #100, UIX-03 #97 and UIX-04 #94 have PNG exports from their retained HTML sources. The PNGs are placed in the existing shared Figma file: UIX-01 on its own page, and UIX-02/03/04 as separately named image layers on a shared page to stay within the Starter three-page limit. The image layers were confirmed from a fresh Figma tab; Elish's editor invite is still pending acceptance. UIX-05 #78 remains a separate actual-screen review.
-- Scrum Master tasks and Tester deliverables remain owner-controlled. No Tester work has been created or modified by this board.
-- S3-SM-05 #104 is open. The Sprint 3 handoff must be verified before closing this planning task.
-
-## Release-blocking risks and owners
-
-| Risk | Accountable owner | Gate |
+| Role | Sprint 4 tasks | State |
 |---|---|---|
-| Professor-reported first-password and password-reset failures lack hosted end-to-end verification. | Developer · Gabriel, with DB Admin support | Do not sign off release until authorized test accounts complete invitation, setup, reset, expiry and blocked-account checks. |
-| S3/S4 migrations are not shown in the last read-only hosted Supabase snapshot (2026-11-29); the Vercel production Supabase ref is not matched, and the dashboard showed no backups. | DB Admin · Marco; deployment decision by Scrum Master | Do not claim hosted schema parity or apply production migrations without backup/recovery authorization. |
-| Sales/payment permission behavior must match the rights catalogue; there is no Payment-specific right. | Developer · Gabriel | Use the approved Admin/Superadmin-only payment contract; verify direct requests as well as navigation. |
-| Figma is at its three-page Starter limit; UIX-02/03/04 PNGs share one page. | UI/UX · Elish | Review the four PNG image layers in the shared file. Elish's editor invitation is pending acceptance; do not claim UIX-05 usability or Figma-editable source from the PNGs. |
-| Human test cases and sign-off are still owned by the independent Tester. | Tester · Laurence | Keep all six S4-TST issues open until Laurence publishes evidence and dispositions. |
+| Developer · Gabriel | S4-DEV-01…08 | Complete on `s4/dev-01` … `s4/dev-08`. Stacked on `s3/dev-08`: `s4/dev-01` → `s4/dev-02` → `s4/dev-03` → `s4/dev-06` / `s4/dev-07`; `s4/dev-01` → `s4/dev-04` → `s4/dev-05`; `s4/dev-08`. Not merged. |
+| DB Admin · Marco | S4-DBA-01…06 | Complete on `s4/dba-01` … `s4/dba-06`. Not merged. |
+| UI/UX · Elish | S4-UIX-01…05 | UIX-01…04 on their branches; UIX-05 (final pass on the built screens) handled separately. Not merged. |
+| Scrum Master · Zuriel | S4-SM-01…05 | Documents on `s4/sm-01` … `s4/sm-05`. S4-SM-04 peer evaluations not collected yet. Not merged. |
+| Tester · Laurence | S4-TST-01…06 | Not started; no branches. |
 
-## Human review and handoff gates
+- PRs opened earlier for these branches were closed unmerged and archived because they were opened too early. Each member now opens new PRs for their own branches, reviewed by a teammate. DB migrations merge first (`s2/dba-04`, `s1/dba-03`, `s1/dba-06`, then Sprint 3 and Sprint 4 DBA), then the Sprint 1–2 follow-ups, then the Developer stack in the order above. UI/UX and Scrum Master documents can merge at any time.
+- Local rebuild of all Sprint 1–4 work on 2026-12-08 (Supabase CLI 3.0.0 on Docker): 43 migrations and the seed applied cleanly; unit tests 517/517, TypeScript check and production build pass; 35/35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass.
+- Fixes made after review against the Student Guide: sales list, New Sale and Sale Details match the guide; reports follow §3.7 and Top reports skip sales with no amount (S4-DBA-03); demo deleted sale TR000125 (S4-DBA-05 seed); the NB0005 price gap on TR000075–TR000124 is fixed (S4-DBA-01); stamps use the guide format and name the signed-in user (S1-DBA-06, S4-DEV-08); the settings page is Superadmin-only.
+- Final end-to-end browser test: <result to be filled>
 
-- Zuriel: reconcile this draft with S3-SM-05 #104 and the actual Sprint 3 handoff before finalizing S4 planning.
-- Elish: accept the pending Figma editor invitation, review UIX-01/02/03/04 PNG layers in the shared file, and complete UIX-05 only against the actual built application screens.
-- Marco: review and publish DBA drafts under his own account after inspecting migrations, tests and restore evidence.
-- Gabriel: review Developer task commits, run the relevant individual and combined checks, and publish only after owner review.
-- Laurence: independently execute and publish the six S4-TST deliverables.
-- Scrum Master: perform the authorized PR review/merge sequence only after current checks and genuine approvals pass.
+## Risks still open
 
-## 2026-12-07 correction
-
-Rechecked with GitHub on 2026-12-07. The 2026-12-05 publication update above is no longer accurate:
-
-- The S4 task PRs listed above (Developer #228–#235, DBA #206 and #236–#240, UI/UX #241–#244, Scrum Master #245–#247) were all **closed without merging** on 2026-12-05. So was every other PR from #205 through #251. GitHub does not record a reason. None of that work was integrated.
-- `setup/initial-project-structure` is still at `6f229eb`, which contains Sprints 1–2 only. No Sprint 3 or Sprint 4 task is merged, so merged S3/S4 velocity remains 0.
-- On 2026-12-07 the task branches began to be re-published as new PRs to `setup/initial-project-structure`. S3-DEV-01 #198 is still open. The UI/UX PRs are #252–#259, #261 and #262. The Developer, DBA and Scrum Master PRs are being opened in the same pass, so use the GitHub PR list for their current numbers. None is reviewed or merged.
-- The 2026-12-07 finalization pass compared the build with the Student Guide and found the gaps below. Each one is being fixed on its owning task branch. None is merged, and none is claimed as verified here:
-  - The base migration omits the `2011-02-01` NB0005 price row from the reference data, so 26 NB0005 sale lines have no unit price. They show "Price unavailable", drop out of the Top reports and cannot take payments. Fix: S4-DBA-01, PR #265 (new forward-only migration).
-  - Business writes run through the service-role client, so stamps and `audit_log.action_by` record `system:service_role` instead of the signed-in user (guide §2.3, §4.3). Database side: S1-DBA-06, PR #260. App wiring: S4-DEV-08.
-  - Lists use a status drop-down instead of the Admin-only Active / Inactive / All tabs with counts (guide Fig. 9). Fixes: S2-DEV-01, S2-DEV-04, S3-DEV-01, S3-DEV-02, S3-DEV-03, S4-DEV-01.
-  - The dashboard has no live stat cards or Quick Actions, and a Superadmin/Admin without rights rows sees "No modules assigned" (guide §1.2, §3.2). Fix: S1-DEV-08.
-  - Sales routes mix the `[transno]` and `[transactionNo]` dynamic segments. Fix: consolidate on `[transactionNo]` in S4-DEV-01.
-  - Printed reports include the sidebar and header. Fix: print styles in S4-DEV-04.
-- This correction records GitHub and branch state only. It does not record a meeting, review, approval, merge or new test run.
+| Risk | Owner | Next step |
+|---|---|---|
+| Sprint 3–4 work not merged; long Developer stack. | All role owners; Zuriel coordinates | Merge one PR at a time in the agreed order, each reviewed by a teammate. |
+| No Sprint 4 Tester results. | Laurence | S4-TST-01…06 not started; final sign-off depends on them. |
+| Hosted Supabase has only the Sprint 2 migrations; Free plan has no managed backups. | Marco | Back up, then apply the remaining migrations with `scripts/db-push.sh` after the PRs merge. |
+| Payments have no right of their own in the 36-right catalogue. | Gabriel | Payments stay Admin/Superadmin only, as planned; the screen explains this. |
+| Email delivery (first password, reset) and Google sign-in need real accounts and credentials. | Gabriel | Check against a real mailbox; configure a Google OAuth client before enabling Google sign-in. |
+| Peer evaluations not collected. | Zuriel | Run S4-SM-04 through the approved private process. |
