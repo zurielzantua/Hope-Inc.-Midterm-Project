@@ -72,9 +72,9 @@ Deliver a database-backed Sales flow with effective-date product prices, payment
 | Tester · Laurence | S4-TST-01…06 | Not started; no branches. |
 
 - PRs opened earlier for these branches were closed unmerged and archived because they were opened too early. Each member now opens new PRs for their own branches, reviewed by a teammate. DB migrations merge first (`s2/dba-04`, `s1/dba-03`, `s1/dba-06`, then Sprint 3 and Sprint 4 DBA), then the Sprint 1–2 follow-ups, then the Developer stack in the order above. UI/UX and Scrum Master documents can merge at any time.
-- Local rebuild of all Sprint 1–4 work on 2026-12-08 (Supabase CLI 3.0.0 on Docker): 43 migrations and the seed applied cleanly; unit tests 517/517, TypeScript check and production build pass; 35/35 SQL tests, 4/4 concurrency scripts and the backup/restore script pass.
+- Local rebuild of all Sprint 1–4 work on 2026-12-08 (Supabase CLI 3.0.0 on Docker): 43 migrations and the seed applied cleanly; unit tests 517/517, TypeScript check and production build pass; 34/34 SQL tests, 5/5 concurrency scripts and the backup/restore script pass.
 - Fixes made after review against the Student Guide: sales list, New Sale and Sale Details match the guide; reports follow §3.7 and Top reports skip sales with no amount (S4-DBA-03); demo deleted sale TR000125 (S4-DBA-05 seed); the NB0005 price gap on TR000075–TR000124 is fixed (S4-DBA-01); stamps use the guide format and name the signed-in user (S1-DBA-06, S4-DEV-08); the settings page is Superadmin-only.
-- Final end-to-end browser test: <result to be filled>
+- Final local follow-up: Sales and Reports rendered at phone widths, and all seven reports responded for Superadmin. Full release sign-off remains pending.
 
 ## Risks still open
 
