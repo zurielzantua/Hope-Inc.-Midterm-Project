@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { AUDIT_ACTIONS, AUDIT_TABLES, loadAuditLogPage } from '@/lib/audit-log';
 import { auditLogDependencies } from '@/lib/audit-log-server';
+import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
 import { ErpShell } from '../../erp-shell';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,21 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
   const params = await searchParams;
   const result = await loadAuditLogPage(params, auditLogDependencies());
   if (result.kind === 'unauthenticated') redirect('/');
-  if (result.kind === 'forbidden') notFound();
+  if (result.kind === 'forbidden') {
+    // loadAuditLogPage already refused the data; only the shell needs the caller's own navigation.
+    const access = await loadCurrentErpModules().catch(() => null);
+    if (!access) redirect('/');
+    return (
+      <ErpShell role={access.role} modules={access.modules} currentPath="/erp/settings" moduleLinksUnavailable={access.unavailable}>
+        <section role="alert" className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal">System Settings / Audit Log</p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-navy">Superadmin only</h1>
+          <p className="mt-2 text-sm text-muted">The Audit Log is available to Superadmin accounts only. Your account does not have access to this page.</p>
+          <Link href="/erp" className="mt-5 inline-flex button-secondary">Back to Dashboard</Link>
+        </section>
+      </ErpShell>
+    );
+  }
   if (result.kind === 'unavailable') return <Unavailable />;
   if (result.kind === 'invalid') {
     return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">{result.message} <Link href="/erp/settings/audit-log" className="font-medium text-teal underline">Clear filters</Link></p></main>;

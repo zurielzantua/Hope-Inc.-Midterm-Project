@@ -44,9 +44,15 @@ test('direct module URL is available only with an assigned right in that module'
   );
 });
 
-test('direct settings URL is denied to Admins and allowed to Superadmins', async () => {
-  globalThis.__dev08RouteAccess = { role: 'admin', modules: [], unavailable: false };
-  await assert.rejects(() => settingsPage.default(), /not-found/);
+test('direct settings URL shows Admins a Superadmin-only page and allows Superadmins', async () => {
+  for (const role of ['admin', 'user']) {
+    globalThis.__dev08RouteAccess = { role, modules: [], unavailable: false };
+    const denied = await settingsPage.default();
+    assert.equal(denied.props.currentPath, '/erp/settings');
+    const text = JSON.stringify(denied);
+    assert.match(text, /Superadmin only/);
+    assert.doesNotMatch(text, /\/erp\/settings\/audit-log|Open Audit Log/, `${role} gets no settings content`);
+  }
 
   globalThis.__dev08RouteAccess = { role: 'superadmin', modules: [], unavailable: false };
   const page = await settingsPage.default();

@@ -165,3 +165,14 @@ test('System Settings shows user-facing wording only', async () => {
   assert.doesNotMatch(settings, /DEV-\d|outside DEV/);
   assert.match(settings, /Superadmins only/);
 });
+
+test('Settings and Audit Log explain "Superadmin only" to other roles instead of a bare 404', async () => {
+  const settings = await readFile(new URL('../app/erp/settings/page.tsx', import.meta.url), 'utf8');
+  const audit = await readFile(new URL('../app/erp/settings/audit-log/page.tsx', import.meta.url), 'utf8');
+  assert.match(settings, /if \(!canAccessSystemSettings\(moduleAccess\.role\)\) \{[\s\S]*?Superadmin only[\s\S]*?\n  \}/);
+  const deniedAudit = audit.slice(audit.indexOf("if (result.kind === 'forbidden') {"), audit.indexOf("if (result.kind === 'unavailable')"));
+  assert.match(deniedAudit, /Superadmin only/);
+  assert.doesNotMatch(deniedAudit, /rows|filters/, 'no audit data is rendered on the denied branch');
+  assert.match(audit, /loadAuditLogPage\(params, auditLogDependencies\(\)\)/);
+  assert.doesNotMatch(settings + audit, /notFound\(\)/);
+});
