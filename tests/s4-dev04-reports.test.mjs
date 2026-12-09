@@ -26,6 +26,8 @@ const employees = [
 ];
 const history = { employeeNo: '00001', employeeName: 'Ana Santos', includesSalary: true, records: [{
   effectiveDate: '2020-01-01', jobCode: 'PR1', jobDescription: 'Programmer', departmentCode: 'IT', departmentName: 'IT', salary: '48000.00', recordStatus: 'active', stamp: 'ADD system',
+}, {
+  effectiveDate: '2023-01-01', jobCode: 'PR1', jobDescription: 'Programmer', departmentCode: 'IT', departmentName: 'IT', salary: '52000.00', recordStatus: 'active', stamp: 'EDIT system',
 }] };
 const deps = (overrides = {}) => ({
   getActor: async () => actor('user', ['reports'], ['product_master_list', 'active_employees', 'all_employees', 'employee_job_history']),
@@ -52,7 +54,7 @@ test('Report index lists exactly the reports whose own report right is granted',
 
 test('Active Employees excludes separated staff; All Employees retains separated records', async () => {
   const admin = deps({ getActor: async () => actor('admin', ['reports'], ['active_employees', 'all_employees']) });
-  const active = await loadReportPage('active-employees', undefined, admin);
+  const active = await loadReportPage('active-employees', {}, admin);
   assert.equal(active.kind, 'ok');
   assert.equal(active.report.rows.length, 1);
   assert.equal(active.report.rows[0].employeeNo, '00001');
@@ -60,7 +62,7 @@ test('Active Employees excludes separated staff; All Employees retains separated
   assert.deepEqual(active.report.columns.map(({ label }) => label),
     ['Employee No.', 'Last Name', 'First Name', 'Gender', 'Birth Date', 'Hire Date']);
 
-  const all = await loadReportPage('all-employees', undefined, admin);
+  const all = await loadReportPage('all-employees', {}, admin);
   assert.equal(all.kind, 'ok');
   assert.equal(all.report.title, 'All Employees (Including Separated)');
   assert.equal(all.report.rows.length, 2);
@@ -75,7 +77,7 @@ test('Employee reports show Birth Date only to Admin/Superadmin, matching the HR
   const withBirthDate = employees.map((employee, index) => ({ ...employee, birthDate: index ? '1988-11-03' : '1990-05-12' }));
   for (const code of ['active-employees', 'all-employees']) {
     for (const role of ['admin', 'superadmin']) {
-      const shown = await loadReportPage(code, undefined, deps({
+      const shown = await loadReportPage(code, {}, deps({
         getActor: async () => actor(role, ['reports'], ['active_employees', 'all_employees']),
         listEmployees: async () => withBirthDate,
       }));
@@ -83,7 +85,7 @@ test('Employee reports show Birth Date only to Admin/Superadmin, matching the HR
       assert.equal(shown.report.rows[0].birthDate, '1990-05-12');
     }
     for (const rights of [['active_employees', 'all_employees'], ['active_employees', 'all_employees', 'view_job_history']]) {
-      const hidden = await loadReportPage(code, undefined, deps({
+      const hidden = await loadReportPage(code, {}, deps({
         getActor: async () => actor('user', ['reports', 'human_resources'], rights),
         listEmployees: async () => withBirthDate,
       }));
@@ -102,7 +104,7 @@ test('Employee reports show Birth Date only to Admin/Superadmin, matching the HR
 
 test('Employee reports show the same guide columns to managers: no record Status/Stamp', async () => {
   for (const code of ['active-employees', 'all-employees']) {
-    const result = await loadReportPage(code, undefined, deps({
+    const result = await loadReportPage(code, {}, deps({
       getActor: async () => actor('admin', ['reports'], ['active_employees', 'all_employees']),
     }));
     assert.equal(result.kind, 'ok');
@@ -120,16 +122,16 @@ test('Report money columns render as $ amounts; Job History record status is cap
   assert.equal(employmentStatus(null), 'Active');
   assert.equal(employmentStatus('2025-12-31'), 'Separated');
 
-  const products = await loadReportPage('product-master-list', undefined, deps());
+  const products = await loadReportPage('product-master-list', {}, deps());
   assert.equal(products.report.title, 'Product Master List (Current Price)');
   assert.equal(products.report.columns.find(({ key }) => key === 'currentPrice').format, 'money');
 
-  const admin = await loadReportPage('employee-job-history', '00001', deps({
+  const admin = await loadReportPage('employee-job-history', { employee: '00001' }, deps({
     getActor: async () => actor('admin', ['reports'], ['employee_job_history', 'view_job_history']),
     getEmployeeHistory: async () => ({ ...history, records: [...history.records, { ...history.records[0], effectiveDate: '2021-01-01', recordStatus: 'inactive' }] }),
   }));
   assert.equal(admin.report.columns.find(({ key }) => key === 'salary').format, 'money');
-  assert.deepEqual(admin.report.rows.map((row) => row.recordStatus).sort(), ['Active', 'Inactive']);
+  assert.deepEqual([...new Set(admin.report.rows.map((row) => row.recordStatus))].sort(), ['Active', 'Inactive']);
 
   const page = await readFile(new URL('../app/erp/modules/reports/[reportCode]/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /reportCellText\(column, row\)/);
@@ -137,7 +139,7 @@ test('Report money columns render as $ amounts; Job History record status is cap
 
 test('Job History needs only its report right; salary is shown only with View Job History', async () => {
   let reads = 0;
-  const noRight = await loadReportPage('employee-job-history', undefined, deps({
+  const noRight = await loadReportPage('employee-job-history', {}, deps({
     getActor: async () => actor('user', ['reports', 'human_resources'], ['view_job_history']),
     listHistoryEmployees: async () => { reads += 1; return []; },
   }));
@@ -145,9 +147,9 @@ test('Job History needs only its report right; salary is shown only with View Jo
   assert.equal(reads, 0);
 
   const reportOnly = actor('user', ['reports'], ['employee_job_history']);
-  const selection = await loadReportPage('employee-job-history', undefined, deps({ getActor: async () => reportOnly }));
+  const selection = await loadReportPage('employee-job-history', {}, deps({ getActor: async () => reportOnly }));
   assert.equal(selection.kind, 'select_employee');
-  const hidden = await loadReportPage('employee-job-history', '00001', deps({
+  const hidden = await loadReportPage('employee-job-history', { employee: '00001' }, deps({
     getActor: async () => reportOnly,
     getEmployeeHistory: async () => ({ ...history, includesSalary: false,
       records: history.records.map(({ salary, ...rest }) => rest) }),
@@ -157,16 +159,103 @@ test('Job History needs only its report right; salary is shown only with View Jo
   assert.equal('salary' in hidden.report.rows[0], false);
   assert.match(hidden.report.subtitle, /Salary hidden/);
 
-  const selected = await loadReportPage('employee-job-history', '00001', deps({
+  const selected = await loadReportPage('employee-job-history', { employee: '00001' }, deps({
     getActor: async () => actor('user', ['reports', 'human_resources'], ['employee_job_history', 'view_job_history']),
   }));
   assert.equal(selected.kind, 'ok');
   assert.ok(selected.report.columns.some(({ key }) => key === 'salary'));
-  assert.equal(selected.report.rows[0].salary, '48000.00');
+  assert.deepEqual(selected.report.rows.map((row) => row.effectiveDate), ['2023-01-01', '2020-01-01']);
+  assert.equal(selected.report.rows[0].salary, '52000.00');
   assert.ok(!selected.report.columns.some(({ key }) => key === 'birthDate'));
-  assert.equal((await loadReportPage('employee-job-history', 'invalid/employee', deps({
+  assert.equal((await loadReportPage('employee-job-history', { employee: 'invalid/employee' }, deps({
     getActor: async () => reportOnly,
   }))).kind, 'invalid');
+});
+
+test('Top reports validate dates and Top N before calling the data query', async () => {
+  let calls = 0;
+  const authorized = deps({
+    getActor: async () => actor('user', ['reports'], ['top_customers', 'top_products', 'top_sales']),
+    listTopCustomers: async (filters) => {
+      calls += 1;
+      assert.deepEqual(filters, { from: '2026-01-01', to: '2026-01-31', topN: 5 });
+      return [{ customerNo: 'C0001', customerName: 'Acme', salesTotal: '120.00' }];
+    },
+    listTopProducts: async () => [
+      { productCode: 'PR0001', description: 'Printer', totalQuantity: '5.00', salesTotal: '72.50' },
+      { productCode: 'PR0002', description: 'Paper', totalQuantity: '3.00', salesTotal: '30.00' },
+    ],
+    listTopSales: async () => [{
+      transactionNo: 'TR000001', salesDate: '2026-01-20', customerNo: 'C0001',
+      customerName: 'Acme', employeeName: 'Juan Reyes', salesTotal: '72.50',
+    }],
+  });
+  const result = await loadReportPage('top-customers', { from: '2026-01-01', to: '2026-01-31', topN: '5' }, authorized);
+  assert.equal(result.kind, 'ok');
+  assert.match(result.report.subtitle, /unavailable totals are excluded/);
+  assert.equal(result.report.columns[0].label, 'Rank');
+  assert.equal(result.report.rows[0].rank, '1');
+  const products = await loadReportPage('top-products', { from: '2026-01-01', to: '2026-01-31', topN: '5' }, authorized);
+  assert.equal(products.kind, 'ok');
+  assert.deepEqual(products.report.rows.map((row) => row.rank), ['1', '2']);
+  const sales = await loadReportPage('top-sales', { from: '2026-01-01', to: '2026-01-31', topN: '5' }, authorized);
+  assert.equal(sales.kind, 'ok');
+  assert.equal(sales.report.columns.find(({ key }) => key === 'employeeName').label, 'Employee');
+  assert.equal(sales.report.rows[0].employeeName, 'Juan Reyes');
+  for (const filters of [
+    { from: '2026-02-30', to: '2026-03-01', topN: '5' },
+    { from: '2026-03-02', to: '2026-03-01', topN: '5' },
+    { from: '2026-01-01', to: '2026-01-31', topN: '101' },
+    { from: '2026-01-01', to: '2026-01-31', topN: '1e2' },
+  ]) assert.equal((await loadReportPage('top-sales', filters, authorized)).kind, 'invalid');
+  assert.equal(calls, 1);
+});
+
+test('Top reports open on all dates with Top 10 and still accept a range, using the guide columns', async () => {
+  const seen = [];
+  const authorized = deps({
+    getActor: async () => actor('user', ['reports'], ['top_customers', 'top_products', 'top_sales']),
+    listTopCustomers: async (filters) => { seen.push(filters); return [{ customerNo: 'C0001', customerName: 'Acme', salesTotal: '510.00' }]; },
+    listTopProducts: async (filters) => { seen.push(filters); return [{ productCode: 'PR0001', description: 'Printer', totalQuantity: '444.00', salesTotal: '412.50' },
+      { productCode: 'PR0002', description: 'Paper', totalQuantity: '1.25', salesTotal: '10.00' }]; },
+    listTopSales: async (filters) => { seen.push(filters); return [{ transactionNo: 'TR000001', salesDate: '2026-01-20', customerNo: 'C0001',
+      customerName: 'Acme', employeeName: 'Juan Reyes', salesTotal: '234.50' }]; },
+  });
+  const opened = await loadReportPage('top-customers', {}, authorized);
+  assert.equal(opened.kind, 'ok');
+  assert.deepEqual(seen.at(-1), { from: '0001-01-01', to: '9999-12-31', topN: 10 });
+  assert.deepEqual(opened.report.filters, { from: '', to: '', topN: '10' });
+  assert.match(opened.report.subtitle, /^All dates · Top 10/);
+  assert.equal(opened.report.title, 'Top Customers by Sales');
+  assert.deepEqual(opened.report.columns.map(({ label }) => label), ['Rank', 'Customer No.', 'Customer Name', 'Total Sales']);
+  assert.equal(opened.report.columns.at(-1).format, 'money');
+
+  const fromOnly = await loadReportPage('top-customers', { from: '2026-01-01', topN: '3' }, authorized);
+  assert.equal(fromOnly.kind, 'ok');
+  assert.deepEqual(seen.at(-1), { from: '2026-01-01', to: '9999-12-31', topN: 3 });
+  assert.match(fromOnly.report.subtitle, /^From 2026-01-01 · Top 3/);
+
+  const products = await loadReportPage('top-products', {}, authorized);
+  assert.equal(products.report.title, 'Top Products by Sales Amount');
+  assert.deepEqual(products.report.columns.map(({ label }) => label), ['Rank', 'Product Code', 'Description', 'Quantity Sold', 'Sales Amount']);
+  assert.deepEqual(products.report.rows.map((row) => row.totalQuantity), ['444', '1.25']);
+
+  const sales = await loadReportPage('top-sales', {}, authorized);
+  assert.deepEqual(sales.report.columns.map(({ label }) => label), ['Rank', 'Transaction No.', 'Sales Date', 'Customer', 'Employee', 'Total']);
+  assert.equal(sales.report.columns.at(-1).format, 'money');
+
+  const api = await handleReportRequest(new Request('https://hope.test/api/reports/top-sales'), 'top-sales', authorized);
+  assert.equal(api.status, 200);
+});
+
+test('Report index follows the guide section 3.7 order', async () => {
+  const all = ['top_customers', 'product_master_list', 'top_products', 'active_employees', 'all_employees', 'employee_job_history', 'top_sales'];
+  const result = await loadReportIndex(deps({ getActor: async () => actor('admin', ['reports'], all) }));
+  assert.deepEqual(result.reports.map(({ title }) => title), ['Top Customers', 'Product Master List', 'Top Products',
+    'Active Employees', 'All Employees', 'Employee Job History', 'Top Sales']);
+  const page = await readFile(new URL('../app/erp/modules/reports/[reportCode]/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /result\.report\.filters && \(/);
+  assert.doesNotMatch(page, /select_filters/);
 });
 
 test('Report API rejects unauthorized and incomplete Employee History requests', async () => {
@@ -178,12 +267,15 @@ test('Report API rejects unauthorized and incomplete Employee History requests',
   assert.equal(needsEmployee.status, 400);
   assert.equal((await handleReportRequest(new Request('https://hope.test/api/reports/employee-job-history?employee=00001&employee=00003'),
     'employee-job-history', deps({ getActor: async () => actor('user', ['reports', 'human_resources'], ['employee_job_history', 'view_job_history']) }))).status, 400);
+  assert.equal((await handleReportRequest(new Request('https://hope.test/api/reports/top-sales?topN=0'), 'top-sales', deps({
+    getActor: async () => actor('user', ['reports'], ['top_sales']),
+  }))).status, 400);
 });
 
 async function mockReportServer() {
   process.env.SUPABASE_SECRET_KEY = 'test-only-secret';
   const state = {
-    access: actor('user', ['reports'], ['product_master_list', 'active_employees', 'all_employees']),
+    access: actor('user', ['reports'], ['product_master_list', 'active_employees', 'all_employees', 'top_customers', 'top_products', 'top_sales']),
     calls: [],
     rows: {
       product_active: [{ prodcode: 'PR0001', description: 'Printer', unit: 'ea' }, { prodcode: 'PR0002', description: 'Paper', unit: 'pkg' }],
@@ -220,7 +312,11 @@ async function mockReportServer() {
     },
     async rpc(name, args) {
       globalThis.__s4ReportServer.calls.push({ rpc: name, args });
-      return { data: [{ prodcode: 'PR0001', unitprice: '14.50' }], error: null };
+      if (name === 'product_prices_as_of') return { data: [{ prodcode: 'PR0001', unitprice: '14.50' }], error: null };
+      if (name === 'report_top_customers') return { data: [{ custno: 'C0001', custname: 'Acme', sales_total: '120.00' }], error: null };
+      if (name === 'report_top_products') return { data: [{ prodcode: 'PR0001', description: 'Printer', total_quantity: '5.00', sales_total: '72.50' }], error: null };
+      if (name === 'report_top_sales') return { data: [{ transno: 'TR000001', salesdate: '2026-01-20', custno: 'C0001', custname: 'Acme', employee_name: 'Juan Reyes', sales_total: '72.50' }], error: null };
+      return { data: [], error: null };
     },
   });`);
   const accessModule = uri('export const loadCurrentErpModules = async () => globalThis.__s4ReportServer.access;');
@@ -301,6 +397,16 @@ test('Report adapters use current-price RPC and active views; Birth Date is read
 
   state.access = actor('user', ['reports'], ['view_job_history']);
   await assert.rejects(dependencies.getEmployeeHistory('00001'), /Report access is unavailable/);
+  state.access = actor('user', ['reports'], ['top_customers', 'top_products', 'top_sales']);
+  const filters = { from: '2026-01-01', to: '2026-01-31', topN: 5 };
+  assert.equal((await dependencies.listTopCustomers(filters))[0].salesTotal, '120.00');
+  assert.equal((await dependencies.listTopProducts(filters))[0].totalQuantity, '5.00');
+  assert.equal((await dependencies.listTopSales(filters))[0].transactionNo, 'TR000001');
+  assert.equal((await dependencies.listTopSales(filters))[0].employeeName, 'Juan Reyes');
+  for (const rpc of ['report_top_customers', 'report_top_products', 'report_top_sales']) {
+    assert.ok(state.calls.some((call) => call.rpc === rpc && call.args.p_from === filters.from &&
+      call.args.p_to === filters.to && call.args.p_top_n === filters.topN));
+  }
 });
 
 test('Report pages provide print/PDF and Employee History selection without sensitive profile fields', async () => {
@@ -310,6 +416,9 @@ test('Report pages provide print/PDF and Employee History selection without sens
   assert.match(indexPage, /loadReportIndex/);
   assert.match(reportPage, /loadReportPage/);
   assert.match(reportPage, /name="employee"/);
+  assert.match(reportPage, /name="from"/);
+  assert.match(reportPage, /name="to"/);
+  assert.match(reportPage, /name="topN"/);
   assert.match(reportPage, /<ReportPrintActions title=\{result\.report\.title\} \/>/);
   assert.match(printButton, /window\.print\(\)/);
   assert.match(printButton, />Print<\/button>/);

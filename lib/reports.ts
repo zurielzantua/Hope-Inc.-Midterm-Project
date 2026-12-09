@@ -1,10 +1,14 @@
 import type { ErpModule } from '@/lib/auth/erp-modules';
 
+/** Report list in the exact order of the guide section 3.7 table (and the prototype report tabs). */
 export const REPORTS = [
+  { code: 'top-customers', right: 'top_customers', title: 'Top Customers', heading: 'Top Customers by Sales', description: 'Customers ranked by Sales in a date range.' },
   { code: 'product-master-list', right: 'product_master_list', title: 'Product Master List', heading: 'Product Master List (Current Price)', description: 'Active Products and their current effective prices.' },
+  { code: 'top-products', right: 'top_products', title: 'Top Products', heading: 'Top Products by Sales Amount', description: 'Products ranked by quantity and Sales amount.' },
   { code: 'active-employees', right: 'active_employees', title: 'Active Employees', heading: 'Active Employees (Not Separated)', description: 'Employees who have not separated.' },
   { code: 'all-employees', right: 'all_employees', title: 'All Employees', heading: 'All Employees (Including Separated)', description: 'Employees, including separated staff.' },
   { code: 'employee-job-history', right: 'employee_job_history', title: 'Employee Job History', heading: 'Employee Job History', description: 'Chronological Job and Department assignments; salary appears only with the View Job History right.' },
+  { code: 'top-sales', right: 'top_sales', title: 'Top Sales', heading: 'Top Sales', description: 'Largest complete Sales in a date range.' },
 ] as const;
 
 export type ReportCode = typeof REPORTS[number]['code'];
@@ -13,7 +17,13 @@ export type ReportColumn = { key: string; label: string; format?: 'money' };
 export type ReportRow = Record<string, string | null>;
 export type ReportEmployeeOption = { employeeNo: string; name: string };
 export type ReportAccess = { role: 'user' | 'admin' | 'superadmin'; modules: ErpModule[]; rights: string[] };
-export type ReportData = { code: ReportCode; title: string; columns: ReportColumn[]; rows: ReportRow[]; subtitle?: string };
+/** Top reports echo their filters so the page can show the From / To / Top N form above the results. */
+export type TopReportFormValues = { from: string; to: string; topN: string };
+export type ReportData = {
+  code: ReportCode; title: string; columns: ReportColumn[]; rows: ReportRow[]; subtitle?: string; filters?: TopReportFormValues;
+};
+export type TopReportFilters = { from: string; to: string; topN: number };
+export type ReportQuery = { employee?: unknown; from?: unknown; to?: unknown; topN?: unknown };
 
 type ReportEmployeeHistory = {
   employeeNo: string;
@@ -38,6 +48,9 @@ type Dependencies = {
   listEmployees: (report: 'active-employees' | 'all-employees') => Promise<ReportRow[]>;
   listHistoryEmployees: () => Promise<ReportEmployeeOption[]>;
   getEmployeeHistory: (employeeNo: string) => Promise<ReportEmployeeHistory | null>;
+  listTopCustomers: (filters: TopReportFilters) => Promise<ReportRow[]>;
+  listTopProducts: (filters: TopReportFilters) => Promise<ReportRow[]>;
+  listTopSales: (filters: TopReportFilters) => Promise<ReportRow[]>;
 };
 
 type ReportDefinition = typeof REPORTS[number];
@@ -98,6 +111,29 @@ function employeeColumns(includeSeparation: boolean, includeBirthDate: boolean):
   ];
 }
 
+function isValidReportDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day <= [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+/**
+ * Open-ended bounds used when From and/or To is left blank, so a Top report shows every Sale
+ * when first opened (the prototype starts with empty dates = all dates) and still accepts a range.
+ */
+export const REPORT_ALL_DATES = { from: '0001-01-01', to: '9999-12-31' } as const;
+
+/** Sale quantities are stored with two decimals; show whole numbers without ".00" (e.g. 444, 1.25). */
+export function reportQuantity(value: string | null) {
+  return value && /^\d+\.\d+$/.test(value) ? value.replace(/\.?0+$/, '') : value;
+}
+
+function reportFilter(value: unknown) {
+  return value === undefined ? '' : typeof value === 'string' ? value.trim() : null;
+}
+
 /** Employment status for the All Employees report: an employee with a separation date is Separated. */
 export function employmentStatus(separationDate: string | null | undefined) {
   return separationDate ? 'Separated' : 'Active';
@@ -128,7 +164,7 @@ export async function loadReportIndex(deps: Dependencies): Promise<ReportIndexRe
   return { kind: 'ok', access, reports: REPORTS.filter((report) => canOpenReport(access, report)) };
 }
 
-export async function loadReportPage(reportCode: unknown, employeeNoValue: unknown, deps: Dependencies): Promise<ReportPageResult> {
+export async function loadReportPage(reportCode: unknown, params: ReportQuery, deps: Dependencies): Promise<ReportPageResult> {
   let actor: Awaited<ReturnType<Dependencies['getActor']>>;
   try { actor = await deps.getActor(); }
   catch { return { kind: 'unavailable' }; }
@@ -142,6 +178,42 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
   const { definition } = selected;
 
   try {
+    if (definition.code === 'top-customers' || definition.code === 'top-products' || definition.code === 'top-sales') {
+      const from = reportFilter(params.from);
+      const to = reportFilter(params.to);
+      const topNValue = reportFilter(params.topN);
+      if (from === null || to === null || topNValue === null) return { kind: 'invalid', message: 'Enter one From date, To date, and Top N value.' };
+      if (topNValue && !/^\d{1,3}$/.test(topNValue)) return { kind: 'invalid', message: 'Top N must be an integer from 1 to 100.' };
+      const topN = topNValue ? Number(topNValue) : 10;
+      if (!Number.isSafeInteger(topN) || topN < 1 || topN > 100) return { kind: 'invalid', message: 'Top N must be an integer from 1 to 100.' };
+      if ((from && !isValidReportDate(from)) || (to && !isValidReportDate(to)) || (from && to && from > to)) {
+        return { kind: 'invalid', message: 'Choose a valid From/To date range.' };
+      }
+      const filters = { from: from || REPORT_ALL_DATES.from, to: to || REPORT_ALL_DATES.to, topN };
+      const rows = definition.code === 'top-customers' ? await deps.listTopCustomers(filters)
+        : definition.code === 'top-products' ? await deps.listTopProducts(filters)
+        : await deps.listTopSales(filters);
+      // Column sets follow guide Figs. 28 (Top Customers), 30 (Top Products) and 34 (Top Sales).
+      const columns: ReportColumn[] = definition.code === 'top-customers'
+        ? [{ key: 'rank', label: 'Rank' }, { key: 'customerNo', label: 'Customer No.' }, { key: 'customerName', label: 'Customer Name' }, { key: 'salesTotal', label: 'Total Sales', format: 'money' }]
+        : definition.code === 'top-products'
+          ? [{ key: 'rank', label: 'Rank' }, { key: 'productCode', label: 'Product Code' }, { key: 'description', label: 'Description' }, { key: 'totalQuantity', label: 'Quantity Sold' }, { key: 'salesTotal', label: 'Sales Amount', format: 'money' }]
+          : [{ key: 'rank', label: 'Rank' }, { key: 'transactionNo', label: 'Transaction No.' }, { key: 'salesDate', label: 'Sales Date' }, { key: 'customerName', label: 'Customer' }, { key: 'employeeName', label: 'Employee' }, { key: 'salesTotal', label: 'Total', format: 'money' }];
+      const range = from && to ? `${from} to ${to}` : from ? `From ${from}` : to ? `Up to ${to}` : 'All dates';
+      return { kind: 'ok', access, report: {
+        code: definition.code,
+        title: definition.heading,
+        subtitle: `${range} · Top ${topN} · Sales with unavailable totals are excluded.`,
+        columns,
+        rows: rows.map((row, index) => ({
+          ...row,
+          ...(definition.code === 'top-products' ? { totalQuantity: reportQuantity(row.totalQuantity) } : {}),
+          rank: String(index + 1),
+        })),
+        filters: { from, to, topN: String(topN) },
+      } };
+    }
+
     if (definition.code === 'product-master-list') {
       return { kind: 'ok', access, report: {
         code: definition.code,
@@ -168,6 +240,7 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
       } };
     }
 
+    const employeeNoValue = params.employee;
     if (employeeNoValue === undefined || employeeNoValue === '') {
       return { kind: 'select_employee', access, title: definition.heading, employees: await deps.listHistoryEmployees() };
     }
@@ -193,15 +266,17 @@ export async function loadReportPage(reportCode: unknown, employeeNoValue: unkno
         ...(history.includesSalary ? [{ key: 'salary', label: 'Salary', format: 'money' as const }] : []),
         ...(manager ? [{ key: 'recordStatus', label: 'Status' }, { key: 'stamp', label: 'Stamp' }] : []),
       ],
-      rows: history.records.map((record) => ({
-        effectiveDate: record.effectiveDate,
-        jobCode: record.jobCode,
-        jobDescription: record.jobDescription,
-        departmentCode: record.departmentCode,
-        departmentName: record.departmentName,
-        ...(history.includesSalary ? { salary: record.salary ?? null } : {}),
-        ...(manager ? { recordStatus: record.recordStatus === 'inactive' ? 'Inactive' : 'Active', stamp: record.stamp ?? null } : {}),
-      })),
+      rows: [...history.records]
+        .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate) || a.jobCode.localeCompare(b.jobCode))
+        .map((record) => ({
+          effectiveDate: record.effectiveDate,
+          jobCode: record.jobCode,
+          jobDescription: record.jobDescription,
+          departmentCode: record.departmentCode,
+          departmentName: record.departmentName,
+          ...(history.includesSalary ? { salary: record.salary ?? null } : {}),
+          ...(manager ? { recordStatus: record.recordStatus === 'inactive' ? 'Inactive' : 'Active', stamp: record.stamp ?? null } : {}),
+        })),
     } };
   } catch {
     return { kind: 'unavailable' };
@@ -216,9 +291,12 @@ export async function handleReportRequest(request: Request, reportCode: unknown,
   let params: URLSearchParams;
   try { params = new URL(request.url).searchParams; }
   catch { return json(400, { error: 'Choose a valid report.' }); }
-  const employeeValues = params.getAll('employee');
-  const employee = employeeValues.length === 0 ? undefined : employeeValues.length === 1 ? employeeValues[0] : employeeValues;
-  const result = await loadReportPage(reportCode, employee, deps);
+  const query: ReportQuery = {};
+  for (const key of ['employee', 'from', 'to', 'topN'] as const) {
+    const values = params.getAll(key);
+    if (values.length) query[key] = values.length === 1 ? values[0] : values;
+  }
+  const result = await loadReportPage(reportCode, query, deps);
   if (result.kind === 'unauthenticated') return json(401, { error: 'Sign in to continue.' });
   if (result.kind === 'forbidden') return json(403, { error: 'You do not have permission to view this report.' });
   if (result.kind === 'not_found') return json(404, { error: 'Report or selected Employee not found.' });
