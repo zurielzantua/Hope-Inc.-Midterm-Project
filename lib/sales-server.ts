@@ -265,6 +265,18 @@ export function salesDependencies() {
       }
       return data.transno;
     },
+    async updateSaleStatus(transactionNo: string, isDeleted: boolean) {
+      const access = await requireSalesAccess(isDeleted ? 'delete_sale' : undefined);
+      if (!isDeleted && access.role === 'user') throw new Error('Only managers can restore Sales');
+      const { data, error } = await adminClient().from('sales')
+        .update({ is_deleted: isDeleted })
+        .eq('transno', transactionNo)
+        .eq('is_deleted', !isDeleted)
+        .select('transno')
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    },
     async updateSale(transactionNo: string, input: { salesDate: string; customerNo: string; employeeNo: string }) {
       await requireSalesAccess('edit_sale');
       const { data, error } = await adminClient().rpc('update_sale_and_reprice', {
