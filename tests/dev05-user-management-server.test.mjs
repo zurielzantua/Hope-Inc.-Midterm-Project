@@ -114,11 +114,11 @@ function setup() {
   return state;
 }
 
-test('admin listing queries only User role rows; Superadmin can see all three role rows', async () => {
+test('admin listing queries User and Admin rows but never Superadmin; Superadmin can see all three role rows', async () => {
   const state = setup();
   const deps = userManagementDependencies();
   const adminRows = await deps.listUsers('admin');
-  assert.deepEqual(adminRows.map((row) => row.roleCode), ['user']);
+  assert.deepEqual(adminRows.map((row) => row.roleCode), ['user', 'admin']);
   const superRows = await deps.listUsers('superadmin');
   assert.deepEqual(superRows.map((row) => row.roleCode), ['user', 'admin', 'superadmin']);
   assert.equal(state.calls.filter(([name]) => name === 'from').length, 4);
@@ -181,4 +181,27 @@ test('managed-user provisioning delegates to the existing Pending User registrat
   assert.equal(response.status, 201);
   assert.deepEqual(globalThis.__userManagementState.registration.body, { firstName: 'Ana', lastName: 'Santos', email: 'ana@example.test' });
   assert.equal(globalThis.__userManagementState.registration.factoryType, 'function');
+});
+
+test('an Admin can see Admin rows but every server mutation on them, including their own, is refused', async () => {
+  const state = setup();
+  const deps = userManagementDependencies();
+  const adminRow = profiles[1];
+  const superRow = profiles[2];
+  const before = new Map([...state.targets].map(([id, row]) => [id, { ...row }]));
+  const changes = [
+    { firstName: 'Changed', lastName: 'Name' },
+    { isBlocked: true },
+    { accountState: 'approved' },
+    { roleCode: 'admin' },
+  ];
+  for (const actorId of ['actor-admin', adminRow.auth_user_id]) {
+    for (const target of [adminRow, superRow]) {
+      for (const change of changes) {
+        assert.equal(await deps.updateUser({ userId: actorId, role: 'admin' }, target.auth_user_id, change), null, `${actorId} -> ${target.role_id} ${JSON.stringify(change)}`);
+      }
+    }
+  }
+  assert.deepEqual(state.calls.filter(([name]) => name === 'rpc'), []);
+  assert.deepEqual(state.targets, before);
 });

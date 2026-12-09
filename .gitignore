@@ -3,6 +3,12 @@ node_modules
 out
 npm-debug.log*
 .env.local
+# Every other env file can hold Supabase keys too (Next.js reads .env, .env.production,
+# .env.development.local, ...). Only the placeholder template is committed.
+.env
+.env.*
+!.env.local.example
+*.pem
 .DS_Store
 playwright-report
 .test-results
