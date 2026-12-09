@@ -1,7 +1,37 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { googleAuthMessages, isGoogleAuthEnabled, readGoogleAuthNotice, type GoogleAuthNotice } from "@/lib/auth/google-oauth";
+
+const googleAuthEnabled = isGoogleAuthEnabled(process.env.NEXT_PUBLIC_HOPE_GOOGLE_AUTH_ENABLED);
+
+function ContinueWithGoogle({ disabled = false }: { disabled?: boolean }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3 text-xs text-white/45" aria-hidden="true">
+        <span className="h-px flex-1 bg-white/15" />or<span className="h-px flex-1 bg-white/15" />
+      </div>
+      {/* A same-site form POST starts the PKCE redirect; see app/api/auth/google/route.ts. */}
+      <form method="post" action="/api/auth/google">
+        <button
+          type="submit"
+          disabled={disabled || !googleAuthEnabled}
+          aria-describedby={googleAuthEnabled ? undefined : "google-auth-unavailable"}
+          className="button-secondary w-full border-white/20 bg-white/5 text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span className="mr-2 font-bold" aria-hidden="true">G</span>
+          Continue with Google
+        </button>
+      </form>
+      {!googleAuthEnabled && (
+        <p id="google-auth-unavailable" className="text-center text-xs text-white/55">
+          Google sign-in is not configured for this system.
+        </p>
+      )}
+    </div>
+  );
+}
 
 const modules = [
   {
@@ -182,6 +212,12 @@ function RegistrationForm({
         </form>
       )}
 
+      {!isSuccess && (
+        <div className="mt-4">
+          <ContinueWithGoogle disabled={isSubmitting} />
+        </div>
+      )}
+
       <p className="mt-4 text-center text-sm text-white/65">
         Already have an account?{" "}
         <a
@@ -202,6 +238,19 @@ export default function HomePage() {
   const [loginError, setLoginError] = useState("");
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("idle");
   const [registrationFieldErrors, setRegistrationFieldErrors] = useState<RegistrationFieldErrors>({});
+  const [googleNotice, setGoogleNotice] = useState<GoogleAuthNotice | null>(null);
+
+  useEffect(() => {
+    // Read the result of a "Continue with Google" round trip, then drop it from the address bar.
+    const params = new URLSearchParams(window.location.search);
+    const noticeFromUrl = readGoogleAuthNotice(params.get("auth"));
+    if (!noticeFromUrl) return;
+    setGoogleNotice(noticeFromUrl);
+    if (noticeFromUrl === "google-registered") setActiveTab("register");
+    params.delete("auth");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, []);
 
   async function handleRegister(payload: RegistrationPayload) {
     setRegistrationStatus("submitting");
@@ -279,6 +328,12 @@ export default function HomePage() {
     } finally { setLoginBusy(false); }
   }
 
+  // Landing calls to action open the Sign In / Register panel, as the prototype's buttons do.
+  function openAuthPanel(view: AuthView) {
+    setActiveTab(view);
+    if (view === "register") resetRegistrationFeedback();
+  }
+
   const tabs: { id: AuthView; label: string }[] = [
     { id: "login", label: "Login" },
     { id: "register", label: "Register" },
@@ -299,15 +354,19 @@ export default function HomePage() {
           </div>
 
           <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto font-mono text-xs font-medium uppercase tracking-wide text-white/65 sm:order-none sm:w-auto sm:gap-6">
-            <a href="#solutions" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Solutions</a>
             <a href="#modules" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Modules</a>
             <a href="#security" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Security</a>
             <a href="#contact" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Contact</a>
           </nav>
 
-          <button className="button-secondary min-h-10 border-white/20 bg-white/5 px-3 text-white hover:bg-white/10">
-            Book Demo
-          </button>
+          <div className="flex items-center gap-2">
+            <a href="#access-panel" onClick={() => openAuthPanel("login")} className="button-secondary min-h-10 border-white/20 bg-white/5 px-3 text-white hover:bg-white/10">
+              Sign In
+            </a>
+            <a href="#access-panel" onClick={() => openAuthPanel("register")} className="button-primary min-h-10 px-3">
+              Register
+            </a>
+          </div>
         </div>
       </header>
 
@@ -327,12 +386,12 @@ export default function HomePage() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <button className="button-primary px-5">
-              Start free trial
-            </button>
-            <button className="button-secondary border-white/20 bg-white/5 px-5 text-white hover:bg-white/10">
-              Watch overview
-            </button>
+            <a href="#access-panel" onClick={() => openAuthPanel("login")} className="button-primary px-5">
+              Sign In to Dashboard
+            </a>
+            <a href="#access-panel" onClick={() => openAuthPanel("register")} className="button-secondary border-white/20 bg-white/5 px-5 text-white hover:bg-white/10">
+              Register
+            </a>
           </div>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -359,7 +418,7 @@ export default function HomePage() {
               </div>
 
               <div>
-                <div className="grid grid-cols-3 gap-1 rounded-sm border border-white/10 bg-black/20 p-1">
+                <div className="grid grid-cols-2 gap-1 rounded-sm border border-white/10 bg-black/20 p-1">
                   {tabs.map((tab) => (
                     <button
                       key={tab.id}
@@ -377,6 +436,14 @@ export default function HomePage() {
                 </div>
 
                 <div className="mt-5 space-y-4">
+                  {googleNotice && (
+                    <p
+                      role={googleAuthMessages[googleNotice].tone === "error" ? "alert" : "status"}
+                      className={`rounded-sm border px-3 py-2.5 text-sm text-white ${googleAuthMessages[googleNotice].tone === "error" ? "border-error/45 bg-error/10" : "border-success/45 bg-success/15"}`}
+                    >
+                      {googleAuthMessages[googleNotice].text}
+                    </p>
+                  )}
                   {activeTab === "login" && (
                     <form className="space-y-4" method="post" action="/api/auth/login" onSubmit={handleLogin} aria-busy={loginBusy}>
                       {loginError && <p role="alert" className="rounded-sm border border-error/45 bg-error/10 px-3 py-2.5 text-sm text-white">{loginError}</p>}
@@ -422,6 +489,7 @@ export default function HomePage() {
                       </button>
                     </form>
                   )}
+                  {activeTab === "login" && <ContinueWithGoogle disabled={loginBusy} />}
 
                   {activeTab === "register" && (
                     <RegistrationForm
@@ -460,7 +528,6 @@ export default function HomePage() {
               </div>
               <h3 className="font-display mt-4 text-base font-semibold leading-6 text-white">{module.name}</h3>
               <p className="mt-2 text-sm leading-6 text-white/65">{module.description}</p>
-              <button className="mt-4 font-mono text-xs font-semibold uppercase tracking-wide text-bronze underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Explore module <span aria-hidden="true">→</span></button>
             </article>
           ))}
         </div>

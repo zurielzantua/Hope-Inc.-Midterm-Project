@@ -34,11 +34,6 @@ function dependencies(overrides = {}) {
       if (overrides.verifyError) throw overrides.verifyError;
       return overrides.verified ?? true;
     },
-    verifyRecoverySession: async (accessToken, refreshToken) => {
-      calls.push(['verifyRecoverySession', accessToken, refreshToken]);
-      if (overrides.sessionVerifyError) throw overrides.sessionVerifyError;
-      return overrides.sessionVerified ?? true;
-    },
     getRecoveryUser: async () => {
       calls.push(['getRecoveryUser']);
       if (overrides.statusError) throw overrides.statusError;
@@ -139,15 +134,14 @@ test('recovery verification fixes the token type and rejects invalid, expired, o
   assert.equal((await handleVerifyPasswordReset(post('/api/auth/password-reset/verify', { tokenHash: 'opaque-token-hash' }), dependencies({ verified: false }))).status, 400);
 });
 
-test('default Supabase recovery session tokens can establish a reset session', async () => {
+test('ordinary access and refresh tokens cannot establish a password-reset session', async () => {
   const deps = dependencies();
   const response = await handleVerifyPasswordReset(post('/api/auth/password-reset/verify', {
     accessToken: 'recovery-access-token',
     refreshToken: 'recovery-refresh-token',
   }), deps);
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: 'verified' });
-  assert.deepEqual(deps.calls, [['verifyRecoverySession', 'recovery-access-token', 'recovery-refresh-token']]);
+  assert.equal(response.status, 400);
+  assert.deepEqual(deps.calls, []);
 });
 
 test('recovery verification validates input and fails closed on provider errors', async () => {
@@ -189,4 +183,43 @@ test('recovery email keeps the one-time token in the URL fragment', async () => 
   const template = await readFile(new URL('../supabase/templates/password_recovery.html', import.meta.url), 'utf8');
   assert.match(template, /\{\{ \.RedirectTo \}\}#token_hash=\{\{ \.TokenHash \}\}&amp;type=recovery/);
   assert.doesNotMatch(template, /\?token_hash=/);
+
+  const form = await readFile(new URL('../app/reset-password/reset-password-form.tsx', import.meta.url), 'utf8');
+  assert.match(form, /body: JSON\.stringify\(\{ tokenHash \}\)/);
+  assert.doesNotMatch(form, /SessionTokens|body: JSON\.stringify\(\{ accessToken/);
+  assert.match(form, /fragment\.has\('access_token'\).*fragment\.has\('refresh_token'\)/s);
+});
+
+// Isolates the reset-link rule from the shared origin check (covered by its own tests).
+const trustingOriginUrl = `data:text/javascript;base64,${Buffer.from(
+  "export const checkRequestOrigin = () => ({ ok: true }); export const isJsonRequest = () => true;",
+).toString('base64')}`;
+const isolatedOutput = ts.transpileModule(
+  (await readFile(new URL('../lib/auth/password-reset.ts', import.meta.url), 'utf8'))
+    .replace("from '@/lib/auth/request-origin'", `from '${trustingOriginUrl}'`),
+  { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+).outputText;
+const { handlePasswordResetRequest: requestWithTrustedOrigin } =
+  await import(`data:text/javascript;base64,${Buffer.from(isolatedOutput).toString('base64')}`);
+
+test('production builds send reset links to an http app URL only on a loopback host', async (t) => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  t.after(() => { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; });
+
+  for (const appOrigin of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
+    const deps = dependencies();
+    deps.appOrigin = appOrigin;
+    const response = await requestWithTrustedOrigin(post('/api/auth/password-reset/request', { email: 'user@example.test' }, appOrigin), deps);
+    assert.equal(response.status, 202, appOrigin);
+    assert.equal(deps.calls[0][2], `${appOrigin}/reset-password`);
+  }
+
+  for (const appOrigin of ['http://hope.example', 'http://192.168.1.10:3000', 'http://localhost.attacker.example:3000']) {
+    const deps = dependencies();
+    deps.appOrigin = appOrigin;
+    const response = await requestWithTrustedOrigin(post('/api/auth/password-reset/request', { email: 'user@example.test' }, appOrigin), deps);
+    assert.equal(response.status, 503, appOrigin);
+    assert.equal(deps.calls.length, 0);
+  }
 });

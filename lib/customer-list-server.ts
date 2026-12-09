@@ -57,10 +57,12 @@ export function customerListDependencies() {
       if (error || !Array.isArray(data)) throw error ?? new Error('Invalid customer query result');
       return data.map((row: unknown) => mapCustomer(row, role));
     },
-    async countCustomers() {
+    async countCustomers(search: string) {
       const admin = adminClient();
-      const [active, inactive] = await Promise.all([false, true].map((isDeleted) =>
-        admin.from('customer').select('custno', { count: 'exact', head: true }).eq('is_deleted', isDeleted)));
+      const [active, inactive] = await Promise.all([false, true].map((isDeleted) => {
+        const query = admin.from('customer').select('custno', { count: 'exact', head: true }).eq('is_deleted', isDeleted);
+        return search ? query.or(customerSearchFilter(search)) : query;
+      }));
       if (active.error || inactive.error) throw active.error ?? inactive.error;
       return statusCountsFrom(active.count, inactive.count);
     },

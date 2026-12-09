@@ -17,12 +17,24 @@ export type RightsModule = {
   rights: UserRight[];
 };
 
+// Guide §3.8: a ticked module box switches the module on (the person may open
+// and view it); the rights under it decide what they may do there.
+export type ModuleAccess = {
+  moduleId: number;
+  moduleCode: string;
+  moduleName: string;
+  isEnabled: boolean;
+};
+
+export type AccessSelection = { moduleIds: number[]; rightIds: number[] };
+
 type RightsActor = { userId: string; role: string };
 type RightsDependencies = {
   appOrigin?: string;
   getActor: () => Promise<RightsActor | null>;
   loadRights: (targetUserId: string) => Promise<unknown>;
-  saveRights: (targetUserId: string, rightIds: number[]) => Promise<boolean>;
+  loadModules: (targetUserId: string) => Promise<unknown>;
+  saveAccess: (targetUserId: string, selection: AccessSelection) => Promise<boolean>;
 };
 
 const MODULE_NAMES = new Map([
@@ -56,6 +68,25 @@ function completeRightsCatalog(value: unknown): value is UserRight[] {
   if (!Array.isArray(value) || value.length !== 36 || !value.every(isUserRight)) return false;
   if (new Set(value.map((right) => right.rightId)).size !== 36) return false;
   return MODULE_ORDER.every((moduleCode) => value.some((right) => right.moduleCode === moduleCode));
+}
+
+function isModuleAccess(value: unknown): value is ModuleAccess {
+  if (!isRecord(value)) return false;
+  return Number.isSafeInteger(value.moduleId) && Number(value.moduleId) > 0 &&
+    typeof value.moduleCode === 'string' && MODULE_NAMES.get(value.moduleCode) === value.moduleName &&
+    typeof value.isEnabled === 'boolean';
+}
+
+function completeModuleList(value: unknown, rights: readonly UserRight[]): value is ModuleAccess[] {
+  if (!Array.isArray(value) || value.length !== MODULE_ORDER.length || !value.every(isModuleAccess)) return false;
+  if (!MODULE_ORDER.every((moduleCode) => value.some((module) => module.moduleCode === moduleCode))) return false;
+  return rights.every((right) => value.some((module) => module.moduleId === right.moduleId && module.moduleCode === right.moduleCode));
+}
+
+function validIdList(value: unknown, max: number): value is number[] {
+  return Array.isArray(value) && value.length <= max &&
+    value.every((id) => Number.isSafeInteger(id) && Number(id) > 0) &&
+    new Set(value).size === value.length;
 }
 
 function allowedWrite(request: Request, appOrigin?: string) {
@@ -98,6 +129,55 @@ export function setRightsSelection(current: readonly number[], rightIds: readonl
   return Array.from(next).sort((a, b) => a - b);
 }
 
+function sorted(values: Iterable<number>) {
+  return Array.from(new Set(values)).sort((a, b) => a - b);
+}
+
+// Initial dialog state: enabled modules plus assigned rights. A module that
+// still holds a right is treated as on even if the module row is missing.
+export function initialAccessSelection(modules: readonly ModuleAccess[], rights: readonly UserRight[]): AccessSelection {
+  const rightIds = rights.filter((right) => right.isAssigned).map((right) => right.rightId);
+  const moduleIds = [
+    ...modules.filter((module) => module.isEnabled).map((module) => module.moduleId),
+    ...rights.filter((right) => right.isAssigned).map((right) => right.moduleId),
+  ];
+  return { moduleIds: sorted(moduleIds), rightIds: sorted(rightIds) };
+}
+
+// Module box: ticking switches the module on without granting any action;
+// unticking switches it off and clears every right under it.
+export function setModuleEnabled(
+  selection: AccessSelection, moduleId: number, moduleRightIds: readonly number[], enabled: boolean,
+): AccessSelection {
+  if (enabled) return { moduleIds: sorted([...selection.moduleIds, moduleId]), rightIds: sorted(selection.rightIds) };
+  const removed = new Set(moduleRightIds);
+  return {
+    moduleIds: sorted(selection.moduleIds.filter((id) => id !== moduleId)),
+    rightIds: sorted(selection.rightIds.filter((id) => !removed.has(id))),
+  };
+}
+
+// All: module on with every right. None: module off with no rights.
+export function setModuleAll(
+  selection: AccessSelection, moduleId: number, moduleRightIds: readonly number[], selected: boolean,
+): AccessSelection {
+  if (!selected) return setModuleEnabled(selection, moduleId, moduleRightIds, false);
+  return {
+    moduleIds: sorted([...selection.moduleIds, moduleId]),
+    rightIds: setRightsSelection(selection.rightIds, moduleRightIds, true),
+  };
+}
+
+// A single right; ticking one also switches its module on.
+export function setRightSelected(
+  selection: AccessSelection, moduleId: number, rightId: number, selected: boolean,
+): AccessSelection {
+  return {
+    moduleIds: selected ? sorted([...selection.moduleIds, moduleId]) : sorted(selection.moduleIds),
+    rightIds: setRightsSelection(selection.rightIds, [rightId], selected),
+  };
+}
+
 export function getModuleSelection(rightIds: readonly number[], selectedIds: readonly number[]) {
   const selected = new Set(selectedIds);
   const selectedCount = rightIds.filter((rightId) => selected.has(rightId)).length;
@@ -105,6 +185,19 @@ export function getModuleSelection(rightIds: readonly number[], selectedIds: rea
     checked: rightIds.length > 0 && selectedCount === rightIds.length,
     indeterminate: selectedCount > 0 && selectedCount < rightIds.length,
   };
+}
+
+/** Escape closes the Rights dialog, except while a save is in flight. */
+export function closesRightsDialog(key: string, saving: boolean) {
+  return key === 'Escape' && !saving;
+}
+
+/**
+ * Guide §3.8: Rights are an action on User rows; Admins and the Superadmin already hold every right.
+ * The rights RPCs enforce the same rule (can_manage_user_permissions accepts User targets only).
+ */
+export function showsRightsAction(target: { roleCode: string; isDeleted: boolean }) {
+  return target.roleCode === 'user' && !target.isDeleted;
 }
 
 async function getManager(deps: RightsDependencies) {
@@ -127,9 +220,12 @@ export async function handleReadUserRights(request: Request, deps: RightsDepende
   const manager = await getManager(deps);
   if ('response' in manager) return manager.response;
   try {
-    const rights = await deps.loadRights(targetUserId.toLowerCase());
+    const target = targetUserId.toLowerCase();
+    const rights = await deps.loadRights(target);
     if (!completeRightsCatalog(rights)) return json(503, { error: 'The permission catalogue is incomplete.' });
-    return json(200, { rights });
+    const modules = await deps.loadModules(target);
+    if (!completeModuleList(modules, rights)) return json(503, { error: 'The module list is incomplete.' });
+    return json(200, { rights, modules });
   } catch (error) {
     return rpcError(error);
   }
@@ -148,16 +244,18 @@ export async function handleSaveUserRights(request: Request, deps: RightsDepende
   let body: unknown;
   try { body = await request.json(); }
   catch { return json(400, { error: 'Enter a valid permission update.' }); }
-  if (!isRecord(body) || Object.keys(body).length !== 2 ||
+  if (!isRecord(body) || Object.keys(body).length !== 3 ||
       typeof body.userId !== 'string' || !UUID.test(body.userId) ||
-      !Array.isArray(body.rightIds) || body.rightIds.length > 36 ||
-      body.rightIds.some((rightId) => !Number.isSafeInteger(rightId) || Number(rightId) <= 0) ||
-      new Set(body.rightIds).size !== body.rightIds.length) {
+      !validIdList(body.moduleIds, MODULE_ORDER.length) ||
+      !validIdList(body.rightIds, 36)) {
     return json(400, { error: 'Enter a valid permission update.' });
   }
 
   try {
-    const saved = await deps.saveRights(body.userId.toLowerCase(), body.rightIds as number[]);
+    const saved = await deps.saveAccess(body.userId.toLowerCase(), {
+      moduleIds: body.moduleIds,
+      rightIds: body.rightIds,
+    });
     if (!saved) return json(503, { error: 'Rights Management did not save the requested changes.' });
     return json(200, { saved: true });
   } catch (error) {
