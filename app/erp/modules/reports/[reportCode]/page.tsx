@@ -65,7 +65,7 @@ export default async function ReportPage({ params, searchParams }: ReportPagePro
           <div>
             <p className="hidden text-xs font-semibold print:block">HOPE, INC. · ERP SYSTEM</p>
             <p className="text-xs font-semibold uppercase tracking-wide text-teal print:hidden">Reports / Read-only</p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{result.report.title}</h1>
+            <h1 id="report-title" className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{result.report.title}</h1>
             {result.report.subtitle && <p className="mt-2 text-sm text-muted">{result.report.subtitle}</p>}
           </div>
           <ReportPrintActions title={result.report.title} />
@@ -93,7 +93,12 @@ export default async function ReportPage({ params, searchParams }: ReportPagePro
         {result.report.rows.length === 0 ? (
           <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No rows match this report.</p>
         ) : (
-          <div className="mt-5 overflow-x-auto rounded-md border border-line print:overflow-visible print:rounded-none print:border-0">
+          <div
+            role="region"
+            aria-labelledby="report-title"
+            tabIndex={0}
+            className="mt-5 overflow-x-auto rounded-md border border-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal print:overflow-visible print:rounded-none print:border-0"
+          >
             <table className="w-full min-w-[48rem] border-collapse text-left text-sm print:min-w-0">
               <caption className="sr-only">{result.report.title}</caption>
               <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
