@@ -328,6 +328,12 @@ export default function HomePage() {
     } finally { setLoginBusy(false); }
   }
 
+  // Landing calls to action open the Sign In / Register panel, as the prototype's buttons do.
+  function openAuthPanel(view: AuthView) {
+    setActiveTab(view);
+    if (view === "register") resetRegistrationFeedback();
+  }
+
   const tabs: { id: AuthView; label: string }[] = [
     { id: "login", label: "Login" },
     { id: "register", label: "Register" },
@@ -348,15 +354,19 @@ export default function HomePage() {
           </div>
 
           <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto font-mono text-xs font-medium uppercase tracking-wide text-white/65 sm:order-none sm:w-auto sm:gap-6">
-            <a href="#solutions" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Solutions</a>
             <a href="#modules" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Modules</a>
             <a href="#security" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Security</a>
             <a href="#contact" className="whitespace-nowrap transition-colors hover:text-bronze focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Contact</a>
           </nav>
 
-          <button className="button-secondary min-h-10 border-white/20 bg-white/5 px-3 text-white hover:bg-white/10">
-            Book Demo
-          </button>
+          <div className="flex items-center gap-2">
+            <a href="#access-panel" onClick={() => openAuthPanel("login")} className="button-secondary min-h-10 border-white/20 bg-white/5 px-3 text-white hover:bg-white/10">
+              Sign In
+            </a>
+            <a href="#access-panel" onClick={() => openAuthPanel("register")} className="button-primary min-h-10 px-3">
+              Register
+            </a>
+          </div>
         </div>
       </header>
 
@@ -376,12 +386,12 @@ export default function HomePage() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <button className="button-primary px-5">
-              Start free trial
-            </button>
-            <button className="button-secondary border-white/20 bg-white/5 px-5 text-white hover:bg-white/10">
-              Watch overview
-            </button>
+            <a href="#access-panel" onClick={() => openAuthPanel("login")} className="button-primary px-5">
+              Sign In to Dashboard
+            </a>
+            <a href="#access-panel" onClick={() => openAuthPanel("register")} className="button-secondary border-white/20 bg-white/5 px-5 text-white hover:bg-white/10">
+              Register
+            </a>
           </div>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -408,7 +418,7 @@ export default function HomePage() {
               </div>
 
               <div>
-                <div className="grid grid-cols-3 gap-1 rounded-sm border border-white/10 bg-black/20 p-1">
+                <div className="grid grid-cols-2 gap-1 rounded-sm border border-white/10 bg-black/20 p-1">
                   {tabs.map((tab) => (
                     <button
                       key={tab.id}
@@ -518,7 +528,6 @@ export default function HomePage() {
               </div>
               <h3 className="font-display mt-4 text-base font-semibold leading-6 text-white">{module.name}</h3>
               <p className="mt-2 text-sm leading-6 text-white/65">{module.description}</p>
-              <button className="mt-4 font-mono text-xs font-semibold uppercase tracking-wide text-bronze underline-offset-4 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/60">Explore module <span aria-hidden="true">→</span></button>
             </article>
           ))}
         </div>
