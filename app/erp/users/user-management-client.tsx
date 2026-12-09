@@ -200,11 +200,17 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
     setBusy(true); setError(''); setNotice('');
     try {
       await patchUser({ userId: user.authUserId, accountState: 'approved' });
-      try {
-        await issueSetupInvitation(user.authUserId);
-        setNotice('User approved and setup invitation sent.');
-      } catch (reason) {
-        setNotice(`User approved. ${invitationErrorMessage(reason)} Use Send setup invitation to retry after resolving the email delivery issue.`);
+      if (user.setupComplete !== false) {
+        // Accounts that already have a way to sign in (for example "Continue with Google")
+        // have no HOPE password to set, so no setup invitation is sent for them.
+        setNotice('User approved. This account already has a way to sign in, so no setup invitation is needed.');
+      } else {
+        try {
+          await issueSetupInvitation(user.authUserId);
+          setNotice('User approved and setup invitation sent.');
+        } catch (reason) {
+          setNotice(`User approved. ${invitationErrorMessage(reason)} Use Send setup invitation to retry after resolving the email delivery issue.`);
+        }
       }
       await loadUsers(false);
     } catch (reason) {
