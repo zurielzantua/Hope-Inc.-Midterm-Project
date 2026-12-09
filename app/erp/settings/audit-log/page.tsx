@@ -4,6 +4,7 @@ import { AUDIT_ACTIONS, AUDIT_TABLES, auditTableLabel, loadAuditLogPage } from '
 import { auditLogDependencies } from '@/lib/audit-log-server';
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
 import { ErpShell } from '../../erp-shell';
+import { EmptyState, LinkButton, PageHeader, Table, Td, Th, THead, rowClass } from '@/app/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,8 +37,8 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
     return (
       <ErpShell role={access.role} modules={access.modules} currentPath="/erp/settings" moduleLinksUnavailable={access.unavailable}>
         <section role="alert" className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal">System Settings / Audit Log</p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-navy">Superadmin only</h1>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">System Settings / Audit Log</p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-ink">Superadmin only</h1>
           <p className="mt-2 text-sm text-muted">The Audit Log is available to Superadmin accounts only. Your account does not have access to this page.</p>
           <Link href="/erp" className="mt-5 inline-flex button-secondary">Back to Dashboard</Link>
         </section>
@@ -46,28 +47,18 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
   }
   if (result.kind === 'unavailable') return <Unavailable />;
   if (result.kind === 'invalid') {
-    return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">{result.message} <Link href="/erp/settings/audit-log" className="font-medium text-teal underline">Clear filters</Link></p></main>;
+    return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">{result.message} <Link href="/erp/settings/audit-log" className="font-medium text-primary underline">Clear filters</Link></p></main>;
   }
   if (result.kind !== 'ok') return <Unavailable />;
 
   const { filters, rows, hasPreviousPage, hasNextPage } = result.data;
   return (
-    <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/settings">
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · SYSTEM SETTINGS</p>
-      </header>
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal">System Settings / Audit Log</p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Audit Log</h1>
-            <p className="mt-2 text-sm text-muted">Read-only audit summaries. Sensitive record payloads are not shown.</p>
-          </div>
-          <Link href="/erp/settings" className="button-secondary">System Settings</Link>
-        </div>
+    <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/settings/audit-log">
+      <PageHeader title="Audit Log"
+        description="The Stamp on a record shows its latest change. This log shows the full recorded event history without sensitive record payloads."
+        breadcrumbs={[{ label: 'System Settings', href: '/erp/settings' }, { label: 'Audit Log' }]} />
 
-        <form action="/erp/settings/audit-log" method="get" className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <form aria-label="Filter audit entries" action="/erp/settings/audit-log" method="get" className="grid gap-3 rounded-panel border border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-3">
           <div>
             <label htmlFor="audit-actor" className="mb-1 block text-sm font-medium text-ink">Actor</label>
             <input id="audit-actor" name="actor" type="search" maxLength={50} defaultValue={filters.actor} placeholder="Part of an email" className="form-input" />
@@ -99,51 +90,48 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
             <input id="audit-to" name="to" type="date" defaultValue={filters.to} className="form-input" />
           </div>
           <div className="flex items-end gap-3">
-            <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">Filter</button>
-            <Link href="/erp/settings/audit-log" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Clear</Link>
+            <button type="submit" className="button-primary">Filter</button>
+            <LinkButton href="/erp/settings/audit-log" variant="secondary">Clear</LinkButton>
           </div>
         </form>
 
         {rows.length === 0 ? (
-          <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No audit entries match these filters.</p>
+          <EmptyState kind="no-results" title="No audit entries match these filters"
+            action={<LinkButton href="/erp/settings/audit-log" variant="secondary">Clear filters</LinkButton>} />
         ) : (
-          <div className="mt-5 overflow-x-auto rounded-md border border-line">
-            <table className="w-full min-w-[54rem] border-collapse text-left text-sm">
-              <caption className="sr-only">Filtered audit history</caption>
-              <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
+            <Table label="Filtered audit history" minWidth="42rem">
+              <THead>
                 <tr>
-                  <th scope="col" className="px-4 py-3">Time (Manila)</th>
-                  <th scope="col" className="px-4 py-3">Actor</th>
-                  <th scope="col" className="px-4 py-3">Action</th>
-                  <th scope="col" className="px-4 py-3">Table</th>
-                  <th scope="col" className="px-4 py-3">Record Key</th>
+                  <Th>Time (Manila)</Th>
+                  <Th>Actor</Th>
+                  <Th>Action</Th>
+                  <Th>Table</Th>
+                  <Th>Record Key</Th>
                 </tr>
-              </thead>
+              </THead>
               <tbody>
-                {rows.map((row) => <tr key={row.auditId} className="border-t border-line bg-surface text-ink">
-                  <td className="whitespace-nowrap px-4 py-3">{new Intl.DateTimeFormat('en-PH', {
+                {rows.map((row) => <tr key={row.auditId} className={rowClass()}>
+                  <Td className="whitespace-nowrap tabular-nums"><time dateTime={row.actionAt}>{new Intl.DateTimeFormat('en-PH', {
                     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila',
-                  }).format(new Date(row.actionAt))}</td>
-                  <td className="px-4 py-3" title={row.actorLabel === row.actor ? undefined : row.actor}>{row.actorLabel}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{row.action}</td>
-                  <td className="whitespace-nowrap px-4 py-3" title={row.tableName}>{auditTableLabel(row.tableName)}</td>
-                  <td className="break-all px-4 py-3">{row.recordKey || '—'}</td>
+                  }).format(new Date(row.actionAt))}</time></Td>
+                  <Td className="break-all" title={row.actorLabel === row.actor ? undefined : row.actor}>{row.actorLabel}</Td>
+                  <Td className="whitespace-nowrap">{row.action}</Td>
+                  <Td className="whitespace-nowrap" title={row.tableName}>{auditTableLabel(row.tableName)}</Td>
+                  <Td className="break-all">{row.recordKey || '—'}</Td>
                 </tr>)}
               </tbody>
-            </table>
-          </div>
+            </Table>
         )}
 
         <nav aria-label="Audit log pages" className="mt-4 flex items-center justify-between">
           {hasPreviousPage
-            ? <Link href={pageHref(filters, filters.page - 1)} className="text-sm font-medium text-teal underline">Previous</Link>
+            ? <Link href={pageHref(filters, filters.page - 1)} className="text-sm font-medium text-primary underline">Previous</Link>
             : <span />}
           <span className="text-sm text-muted">Page {filters.page}</span>
           {hasNextPage
-            ? <Link href={pageHref(filters, filters.page + 1)} className="text-sm font-medium text-teal underline">Next</Link>
+            ? <Link href={pageHref(filters, filters.page + 1)} className="text-sm font-medium text-primary underline">Next</Link>
             : <span />}
         </nav>
-      </section>
     </ErpShell>
   );
 }

@@ -27,7 +27,7 @@ export default async function EditSalesDetailPage({ params }: EditDetailsPagePro
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/sales">
-      <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`} className="text-sm font-medium text-teal underline">← Sale Detail</Link>
+      <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`} className="text-sm font-medium text-primary underline">← Sale Detail</Link>
       <div className="mt-4">
         <SaleDetailForm transactionNo={sale.transactionNo} products={options} mode="edit"
           oldProductCode={detail.productCode} initialProductCode={detail.productCode} initialQuantity={detail.quantity ?? ''} />

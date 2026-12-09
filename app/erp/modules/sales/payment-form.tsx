@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isPaymentBeforeSale, PAYMENT_BEFORE_SALE_MESSAGE } from '@/lib/payments';
+import { FormActions, Notice } from '@/app/ui';
 
 export function PaymentForm({ transactionNo, salesDate = null }: { transactionNo: string; salesDate?: string | null }) {
   const router = useRouter();
@@ -45,8 +45,8 @@ export function PaymentForm({ transactionNo, salesDate = null }: { transactionNo
   }
 
   return (
-    <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft">
-      <h2 className="font-display text-lg font-bold text-navy">Record Payment</h2>
+    <form onSubmit={submit} aria-busy={saving} className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
+      <h2 className="text-section">Record Payment</h2>
       <p className="mt-1 text-sm text-muted">Enter the official receipt details for this Sale.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
         <div>
@@ -66,13 +66,8 @@ export function PaymentForm({ transactionNo, salesDate = null }: { transactionNo
             pattern="[0-9]+(\.[0-9]{1,2})?" autoComplete="off" disabled={saving} className="form-input" placeholder="0.00" />
         </div>
       </div>
-      {error && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
-      <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-line pt-4">
-        <Link href={`/erp/modules/sales/${encodeURIComponent(transactionNo)}/payments`} className="button-secondary">Cancel</Link>
-        <button type="submit" disabled={saving} className="button-primary disabled:cursor-not-allowed disabled:opacity-60">
-          {saving ? 'Saving…' : 'Record Payment'}
-        </button>
-      </div>
+      {error && <Notice tone="error" className="mt-4">{error}</Notice>}
+      <FormActions cancelHref={`/erp/modules/sales/${encodeURIComponent(transactionNo)}/payments`} submitLabel="Record Payment" pending={saving} />
     </form>
   );
 }

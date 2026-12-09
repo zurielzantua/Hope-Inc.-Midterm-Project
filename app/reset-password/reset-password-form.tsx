@@ -129,14 +129,14 @@ export function ResetPasswordForm() {
 
   return (
     <div className="px-1 pb-1 pt-7 sm:px-3">
-      <h1 className="font-display text-2xl font-bold text-navy sm:text-3xl">Reset your password</h1>
+      <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">Reset your password</h1>
       <p className="mt-2 text-sm text-muted">Choose a new password for your HOPE ERP account.</p>
       {message && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-sm text-ink">{message}</p>}
 
       {stage === 'checking' && <p role="status" className="mt-5 text-sm text-muted">Checking your reset session…</p>}
       {stage === 'verify' && (
         <div className="mt-5 space-y-4">
-          <p className="rounded-md bg-teal/10 px-3 py-2 text-sm text-navy">Verify this one-time link to continue. Expired or used links cannot be reused.</p>
+          <p className="rounded-md bg-teal/10 px-3 py-2 text-sm text-ink">Verify this one-time link to continue. Expired or used links cannot be reused.</p>
           <button type="button" className="button-primary w-full" disabled={busy} onClick={verifyLink}>
             {busy ? 'Verifying…' : 'Verify reset link'}
           </button>
@@ -165,12 +165,12 @@ export function ResetPasswordForm() {
       )}
       {(stage === 'invalid' || stage === 'unavailable') && (
         <p className="mt-5 text-center text-sm text-muted">
-          <Link className="font-semibold text-teal underline underline-offset-4" href="/forgot-password">Request another reset link</Link>
+          <Link className="font-semibold text-primary underline underline-offset-4" href="/forgot-password">Request another reset link</Link>
         </p>
       )}
       {(stage === 'invalid' || stage === 'success') && (
         <p className="mt-3 text-center text-sm text-muted">
-          <Link className="font-semibold text-teal underline underline-offset-4" href="/#access-panel">Return to sign in</Link>
+          <Link className="font-semibold text-primary underline underline-offset-4" href="/#access-panel">Return to sign in</Link>
         </p>
       )}
     </div>

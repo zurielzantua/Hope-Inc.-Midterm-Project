@@ -50,7 +50,7 @@ export function ForgotPasswordForm() {
 
   return (
     <div className="px-1 pb-1 pt-7 sm:px-3">
-      <h1 className="font-display text-2xl font-bold text-navy sm:text-3xl">Forgot your password?</h1>
+      <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">Forgot your password?</h1>
       <p className="mt-2 text-sm text-muted">Enter your account email and we’ll send a secure reset link.</p>
       {message && <p role={isError ? 'alert' : 'status'} aria-live={isError ? 'assertive' : 'polite'} className="mt-4 rounded-md border border-teal/30 bg-teal/10 px-3 py-2 text-sm text-ink">{message}</p>}
 
@@ -68,7 +68,7 @@ export function ForgotPasswordForm() {
       )}
 
       <p className="mt-5 text-center text-sm text-muted">
-        <Link className="font-semibold text-teal underline underline-offset-4" href="/#access-panel">Return to sign in</Link>
+        <Link className="font-semibold text-primary underline underline-offset-4" href="/#access-panel">Return to sign in</Link>
       </p>
     </div>
   );

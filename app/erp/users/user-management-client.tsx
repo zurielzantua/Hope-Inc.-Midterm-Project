@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Button, ConfirmDialog, EmptyState, Notice, PageHeader, RowHeader, StatusBadge, Table, Td, Th, THead, rowClass } from '@/app/ui';
 import { accountStatusLabel } from '@/lib/auth/user-management';
 import { RightsDialog } from './rights-dialog';
 import { showsRightsAction } from '@/lib/auth/user-rights';
@@ -21,6 +22,7 @@ type UserRow = {
 };
 type Editor = { mode: 'add' } | { mode: 'edit'; user: UserRow } | null;
 type StatusFilter = 'all' | 'pending' | 'approved' | 'blocked' | 'deleted';
+type AccountAction = 'approve' | 'promote' | 'block';
 
 function statusOf(user: UserRow): Exclude<StatusFilter, 'all'> {
   if (user.isDeleted) return 'deleted';
@@ -33,11 +35,7 @@ function statusText(user: UserRow) {
   return accountStatusLabel({ is_deleted: user.isDeleted, is_blocked: user.isBlocked, account_state: user.accountState });
 }
 
-function statusClass(status: Exclude<StatusFilter, 'all'>) {
-  if (status === 'blocked' || status === 'deleted') return 'border-error/30 bg-error/10 text-error';
-  if (status === 'pending') return 'border-warning/30 bg-warning/10 text-warning';
-  return 'border-success/30 bg-success/10 text-success';
-}
+const statusTone = { pending: 'warning', approved: 'success', blocked: 'danger', deleted: 'neutral' } as const;
 
 function errorMessage(status: number, action: 'create' | 'update' | 'invite' = 'update', code?: string, detail?: string) {
   if (status === 400) return 'Check the entered information and try again.';
@@ -89,6 +87,8 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [editor, setEditor] = useState<Editor>(null);
+  const editorDialog = useRef<HTMLDialogElement>(null);
+  const [confirmation, setConfirmation] = useState<{ action: AccountAction; user: UserRow } | null>(null);
   const [rightsUser, setRightsUser] = useState<UserRow | null>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -112,6 +112,16 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
   }, []);
 
   useEffect(() => { void loadUsers(); }, [loadUsers]);
+  useEffect(() => {
+    const dialog = editorDialog.current;
+    if (!editor || !dialog) return;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
+  }, [editor]);
 
   const filteredUsers = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
@@ -251,48 +261,48 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
     }
   }
 
-  const showRoleFilter = actorRole === 'superadmin' || actorRole === 'admin';
+  const pendingCount = users.filter((user) => statusOf(user) === 'pending').length;
+  const confirmationCopy = confirmation && {
+    approve: { label: 'Approve', message: 'This approves the account and attempts to send a password setup invitation.' },
+    promote: { label: 'Make Admin', message: 'This grants the account Admin access across modules.' },
+    block: confirmation.user.isBlocked
+      ? { label: 'Unblock', message: 'This removes the sign-in block. Existing approval and setup requirements still apply.' }
+      : { label: 'Block', message: 'This prevents the account from accessing the workspace.' },
+  }[confirmation.action];
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 shadow-xl sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-navy">User Management</h1>
-          <p className="mt-1 text-sm text-muted">{actorRole === 'admin' ? 'Manage User accounts. Admin accounts are view-only.' : 'Manage User and Admin accounts.'}</p>
-        </div>
-        <button type="button" className="button-primary" onClick={openAdd}>+ Add User</button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="User Management"
+        description={actorRole === 'admin' ? 'Manage User accounts. Admin accounts are view-only.' : 'Manage accounts, approvals and access rights.'}
+        actions={<Button onClick={openAdd} disabled={busy}>Add User</Button>} />
+      {error && !editor && <Notice tone="error">{error}</Notice>}
+      {notice && <Notice tone="success">{notice}</Notice>}
 
-      <div className="mt-5 grid gap-3 rounded-md bg-cloud p-3 sm:grid-cols-[minmax(12rem,1fr)_auto_auto]">
+      <div className="grid gap-3 rounded-panel border border-line bg-surface p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <label className="sr-only" htmlFor="user-search">Search by name or email</label>
         <input id="user-search" className="form-input" type="search" placeholder="Search by name or email" value={search} onChange={(event) => setSearch(event.target.value)} />
         <label className="flex items-center gap-2 text-sm text-muted">
           <span>Status:</span>
           <select className="form-input min-h-10 w-auto py-2" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
-            <option value="all">All</option><option value="pending">Pending</option><option value="approved">Active</option><option value="blocked">Blocked</option><option value="deleted">Deleted</option>
+            <option value="all">All</option><option value="pending">Pending ({pendingCount})</option><option value="approved">Active</option><option value="blocked">Blocked</option><option value="deleted">Deleted</option>
           </select>
         </label>
-        {showRoleFilter && (
           <label className="flex items-center gap-2 text-sm text-muted">
             <span>Role:</span>
             <select className="form-input min-h-10 w-auto py-2" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
               <option value="all">All</option><option value="user">User</option><option value="admin">Admin</option>{actorRole === 'superadmin' && <option value="superadmin">Superadmin</option>}
             </select>
           </label>
-        )}
       </div>
 
-      {error && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-sm text-ink">{error}</p>}
-      {notice && <p role="status" className="mt-4 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-ink">{notice}</p>}
-
-      <div className="mt-4 overflow-x-auto rounded-md border border-line">
-        <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
-          <thead className="bg-cloud text-xs uppercase tracking-wide text-muted">
-            <tr><th className="px-4 py-3 font-semibold">Name</th><th className="px-4 py-3 font-semibold">Email</th><th className="px-4 py-3 font-semibold">Role</th><th className="px-4 py-3 font-semibold">Status</th><th className="px-4 py-3 font-semibold">Action</th></tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {loading && <tr><td colSpan={5} className="px-4 py-8 text-center text-muted" role="status">Loading users…</td></tr>}
-            {!loading && filteredUsers.map((user) => {
+      {loading ? <Notice>Loading users…</Notice> : filteredUsers.length === 0 ? (
+        error ? null : <EmptyState kind="no-results" title="No users match these filters"
+          action={<Button variant="secondary" onClick={() => { setSearch(''); setStatusFilter('all'); setRoleFilter('all'); }}>Clear filters</Button>} />
+      ) : (
+        <Table label="User accounts">
+          <THead><tr><Th>Name</Th><Th>Email</Th><Th>Role</Th><Th>Status</Th><Th>Actions</Th></tr></THead>
+          <tbody>
+            {filteredUsers.map((user) => {
               const status = statusOf(user);
               const canManage = !user.isDeleted && (actorRole === 'superadmin' || user.roleCode === 'user');
               const canApprove = actorRole === 'superadmin' && user.roleCode === 'user' && user.accountState === 'pending' && !user.isBlocked && !user.isDeleted;
@@ -300,33 +310,33 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
               const canInvite = actorRole === 'superadmin' && user.accountState === 'approved' && user.setupComplete === false && !user.isBlocked && !user.isDeleted;
               const isSelfSuperadmin = actorRole === 'superadmin' && user.roleCode === 'superadmin' && user.authUserId === actorUserId;
               return (
-                <tr key={user.authUserId}>
-                  <td className="px-4 py-3 font-medium text-navy">{user.firstName} {user.lastName}</td>
-                  <td className="px-4 py-3 text-ink">{user.email}</td>
-                  <td className="px-4 py-3 text-ink">{user.roleName}</td>
-                  <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(status)}`}>{statusText(user)}</span></td>
+                <tr key={user.authUserId} className={rowClass(user.isDeleted)}>
+                  <RowHeader>{user.firstName} {user.lastName}</RowHeader>
+                  <Td className="break-all">{user.email}</Td>
+                  <Td>{user.roleName}</Td>
+                  <Td><StatusBadge status={statusText(user)} tone={statusTone[status]} /></Td>
                   <td className="px-4 py-3">
                     {canManage ? <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => openEdit(user)}>Edit</button>
-                      {showsRightsAction(user) && <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => openRights(user)}>Rights</button>}
-                      {!isSelfSuperadmin && <button type="button" className="font-semibold text-navy underline-offset-4 hover:underline" disabled={busy} onClick={() => void setBlocked(user)}>{user.isBlocked ? 'Unblock' : 'Block'}</button>}
-                      {canApprove && <button type="button" className="font-semibold text-warning underline-offset-4 hover:underline" disabled={busy} onClick={() => void approveUser(user)}>Approve</button>}
-                      {canPromote && <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => void promoteUser(user)}>Make Admin</button>}
-                      {canInvite && <button type="button" className="font-semibold text-navy underline-offset-4 hover:underline" disabled={busy} onClick={() => void sendSetupInvitation(user)}>{user.invitationPending ? 'Resend setup invitation' : 'Send setup invitation'}</button>}
+                      <Button variant="link" disabled={busy} onClick={() => openEdit(user)}>Edit</Button>
+                      {showsRightsAction(user) && <Button variant="link" disabled={busy} onClick={() => openRights(user)}>Rights</Button>}
+                      {!isSelfSuperadmin && <Button variant="link" disabled={busy} onClick={() => setConfirmation({ action: 'block', user })}>{user.isBlocked ? 'Unblock' : 'Block'}</Button>}
+                      {canApprove && <Button variant="link" disabled={busy} onClick={() => setConfirmation({ action: 'approve', user })}>Approve</Button>}
+                      {canPromote && <Button variant="link" disabled={busy} onClick={() => setConfirmation({ action: 'promote', user })}>Make Admin</Button>}
+                      {canInvite && <Button variant="link" disabled={busy} onClick={() => void sendSetupInvitation(user)}>{user.invitationPending ? 'Resend setup invitation' : 'Send setup invitation'}</Button>}
                     </div> : <span className="text-muted">—</span>}
                   </td>
                 </tr>
               );
             })}
-            {!loading && filteredUsers.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-muted">No users match these filters.</td></tr>}
           </tbody>
-        </table>
-      </div>
+        </Table>
+      )}
 
       {editor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="user-editor-title" className="w-full max-w-lg rounded-xl border border-line bg-surface p-5 shadow-2xl sm:p-7">
-            <h2 id="user-editor-title" className="font-display text-xl font-bold text-navy">{editor.mode === 'add' ? 'Add User' : 'Edit User'}</h2>
+          <dialog ref={editorDialog} aria-labelledby="user-editor-title"
+            onCancel={(event) => { event.preventDefault(); closeEditor(); }}
+            className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-panel border border-line bg-surface p-5 text-ink shadow-overlay backdrop:bg-nav/50 sm:p-6">
+            <h2 id="user-editor-title" className="text-section">{editor.mode === 'add' ? 'Add User' : 'Edit User'}</h2>
             <form className="mt-5 space-y-4" onSubmit={saveUser} aria-busy={busy}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div><label className="field-label" htmlFor="managed-first-name">First name</label><input className="form-input" id="managed-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={100} required disabled={busy} autoComplete="given-name" /></div>
@@ -343,10 +353,20 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
                 <button type="submit" className="button-primary" disabled={busy}>{busy ? 'Saving…' : editor.mode === 'add' ? 'Add User' : 'Save changes'}</button>
               </div>
             </form>
-          </section>
-        </div>
+          </dialog>
       )}
 
+      {confirmation && confirmationCopy && <ConfirmDialog open title={`${confirmationCopy.label}: ${confirmation.user.firstName} ${confirmation.user.lastName}?`}
+        message={confirmationCopy.message} confirmLabel={confirmationCopy.label}
+        tone={confirmation.action === 'block' && !confirmation.user.isBlocked ? 'danger' : 'primary'}
+        onCancel={() => setConfirmation(null)}
+        onConfirm={() => {
+          setConfirmation(null);
+          const { action, user } = confirmation;
+          if (action === 'approve') void approveUser(user);
+          if (action === 'promote') void promoteUser(user);
+          if (action === 'block') void setBlocked(user);
+        }} />}
       {rightsUser && (
         <RightsDialog
           user={rightsUser}
@@ -358,6 +378,6 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
           }}
         />
       )}
-    </section>
+    </div>
   );
 }

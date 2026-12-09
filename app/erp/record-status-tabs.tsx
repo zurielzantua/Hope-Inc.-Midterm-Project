@@ -25,6 +25,8 @@ export function recordStatusHref(
 /**
  * Admin/Superadmin status tabs (guide Fig. 9, callout 1): Active / Inactive / All with counts.
  * Counts come from server-side exact count queries. Users never receive this component.
+ * Rendered as a segmented control; the current tab is marked with aria-current and weight,
+ * not colour alone. The component has no outer margin: place it in a <Toolbar>.
  */
 export function RecordStatusTabs({ basePath, current, counts, search, label, statusParam = 'status', extraParams = {} }: {
   basePath: string;
@@ -36,15 +38,15 @@ export function RecordStatusTabs({ basePath, current, counts, search, label, sta
   extraParams?: Record<string, string>;
 }) {
   return (
-    <nav aria-label={label} className="mt-5 print:hidden">
-      <ul className="inline-flex flex-wrap gap-1 rounded-md bg-cloud p-1">
+    <nav aria-label={label} className="shrink-0 print:hidden">
+      <ul className="inline-flex max-w-full flex-wrap gap-1 rounded-control border border-line bg-subtle p-1">
         {tabs.map((tab) => {
           const selected = tab.value === current;
           return (
             <li key={tab.value}>
               <Link href={recordStatusHref(basePath, tab.value, search, statusParam, extraParams)} aria-current={selected ? 'page' : undefined}
-                className={`inline-flex min-h-10 items-center rounded px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
-                  selected ? 'bg-surface text-navy shadow-soft' : 'text-muted hover:text-ink'}`}>
+                className={`inline-flex min-h-8 items-center whitespace-nowrap rounded px-3 text-sm tabular-nums transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  selected ? 'bg-surface font-semibold text-ink shadow-panel ring-1 ring-line' : 'font-medium text-muted hover:bg-surface/70 hover:text-ink'}`}>
                 {tab.label} ({counts[tab.value]})
               </Link>
             </li>

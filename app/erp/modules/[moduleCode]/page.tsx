@@ -21,7 +21,7 @@ export default async function ErpModulePage({ params }: { params: Promise<{ modu
         <p className="text-xs text-white/70">ERP · MODULE WORKSPACE</p>
       </header>
       <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <h1 className="font-display text-2xl font-bold text-navy">{module.name}</h1>
+        <h1 className="font-display text-2xl font-bold text-ink">{module.name}</h1>
         <p className="mt-2 text-sm text-muted">This Sprint 1 workspace provides navigation and permission checks. Module operations are outside DEV-08.</p>
       </section>
     </ErpShell>

@@ -349,7 +349,7 @@ export default function HomePage() {
             </div>
             <div>
               <p className="text-base font-bold text-white">Hope, Inc.</p>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">ERP System</p>
+              <p className="font-mono text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-white/55">ERP System</p>
             </div>
           </div>
 
@@ -399,7 +399,7 @@ export default function HomePage() {
               <div key={stat.label} className="neon-panel relative overflow-hidden rounded-md border border-teal/30 bg-[#0d2630]/85 p-4">
                 <span className="absolute right-3 top-3 h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_8px_rgba(35,120,86,0.8)]" aria-hidden="true" />
                 <div className="neon-value font-mono text-2xl font-bold text-white">{stat.value}</div>
-                <div className="mt-1 font-mono text-[10px] uppercase tracking-wide text-white/55">{stat.label}</div>
+                <div className="mt-1 font-mono text-[0.625rem] uppercase tracking-wide text-white/55">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -414,7 +414,7 @@ export default function HomePage() {
                   <span className="h-2.5 w-2.5 rounded-full bg-warning" />
                   <span className="h-2.5 w-2.5 rounded-full bg-success" />
                 </div>
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-bronze">Secure access</span>
+                <span className="font-mono text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-bronze">Secure access</span>
               </div>
 
               <div>
@@ -563,7 +563,7 @@ export default function HomePage() {
                 <div className="mt-6 space-y-3">
                   {[75, 58, 90, 76].map((value, index) => (
                     <div key={value}>
-                      <div className="mb-1 flex justify-between font-mono text-[10px] uppercase tracking-wide text-white/55">
+                      <div className="mb-1 flex justify-between font-mono text-[0.625rem] uppercase tracking-wide text-white/55">
                         <span>{["Product", "HR", "Sales", "Support"][index]}</span>
                         <span>{value}%</span>
                       </div>

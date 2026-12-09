@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { Plus } from '@phosphor-icons/react/dist/ssr';
 import { customerListDependencies } from '@/lib/customer-list-server';
 import { loadCustomerList } from '@/lib/customer-list';
+import { EmptyState, LinkButton, Notice, PageHeader, RowActions, RowHeader, StatusBadge, Table, Td, Th, THead, Toolbar, rowClass } from '@/app/ui';
 import { ErpShell } from '../../erp-shell';
 import { LiveSearch } from '../../live-search';
 import { StatusTabs } from '../../status-tabs';
@@ -9,17 +11,19 @@ import { CustomerStatusAction } from './customer-status-action';
 
 export const dynamic = 'force-dynamic';
 
+const LIST_PATH = '/erp/modules/customer';
+
 type CustomerPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 function ErrorPage({ message }: { message: string }) {
   return (
-    <main className="min-h-screen bg-cloud px-4 py-5 text-ink sm:px-6 lg:px-8">
-      <section role="alert" className="mx-auto max-w-3xl rounded-md border border-error/30 bg-surface p-5 shadow-soft">
-        <h1 className="font-display text-xl font-bold text-navy">Customer Management is unavailable</h1>
+    <main className="min-h-screen bg-canvas px-4 py-10 text-ink">
+      <section role="alert" className="mx-auto max-w-xl rounded-panel border border-danger/30 bg-surface p-6 shadow-panel">
+        <h1 className="text-title text-ink">Customer Management is unavailable</h1>
         <p className="mt-2 text-sm text-muted">{message}</p>
-        <Link href="/" className="mt-4 inline-flex font-semibold text-teal underline">Return to sign in</Link>
+        <Link href="/" className="button-link mt-4">Return to sign in</Link>
       </section>
     </main>
   );
@@ -45,34 +49,26 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
     : params.notice === 'updated' ? 'Customer updated.'
     : params.notice === 'deleted' ? 'Customer moved to Inactive.'
     : params.notice === 'restored' ? 'Customer restored.' : null;
+  // "Clear search" keeps the manager's current status tab.
+  const clearSearchHref = result.kind === 'ok' && isManager ? `${LIST_PATH}?status=${result.filters.status}` : LIST_PATH;
 
   return (
-    <ErpShell role={role} modules={modules} currentPath="/erp/modules/customer" moduleLinksUnavailable={result.kind === 'unavailable'}>
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · CUSTOMER MANAGEMENT</p>
-      </header>
+    <ErpShell role={role} modules={modules} currentPath={LIST_PATH} moduleLinksUnavailable={result.kind === 'unavailable'}>
+      <PageHeader
+        title="Customer Management"
+        description="Search by customer number, name, address, or payment terms."
+        actions={canAdd && <LinkButton href="/erp/modules/customer/new" icon={<Plus size={16} aria-hidden="true" />}>Add Customer</LinkButton>}
+      >
+        {notice && <Notice tone="success">{notice}</Notice>}
+      </PageHeader>
 
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Customer module</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Customer Management</h1>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <p className="mt-2 text-sm text-muted">Search by customer number, name, address, or payment terms.</p>
-          {canAdd && <Link href="/erp/modules/customer/new" className="button-primary">Add Customer</Link>}
-        </div>
-
-        {notice && <p role="status" className="mt-4 rounded-md border border-teal/30 bg-teal/10 px-4 py-3 text-sm text-ink">{notice}</p>}
-
-        {result.kind === 'unavailable' ? (
-          <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">
-            Customer records could not be loaded. Refresh the page or contact an administrator.
-          </p>
-        ) : result.kind === 'invalid' ? (
-          <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">
-            {result.message}
-          </p>
-        ) : (
-          <>
+      {result.kind === 'unavailable' ? (
+        <Notice tone="error" title="Customer records could not be loaded">Refresh the page or contact an administrator.</Notice>
+      ) : result.kind === 'invalid' ? (
+        <Notice tone="error">{result.message}</Notice>
+      ) : (
+        <section aria-label="Customer list" className="space-y-4">
+          <Toolbar>
             <LiveSearch
               id="customer-search"
               label="Search customers"
@@ -81,8 +77,6 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
               action="/erp/modules/customer"
               hiddenFields={isManager ? { status: result.filters.status } : {}}
             />
-            {!isManager && <p className="mt-2 text-sm text-muted">Only active customers are shown.</p>}
-
             {isManager && result.counts && (
               <StatusTabs
                 basePath="/erp/modules/customer"
@@ -92,59 +86,70 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
                 search={result.filters.search}
               />
             )}
+          </Toolbar>
+          {!isManager && <p className="text-meta text-muted">Only active customers are shown.</p>}
 
-            {result.customers.length === 0 ? (
-              <p className="mt-5 rounded-md border border-line bg-surface px-4 py-5 text-sm text-muted">
-                {result.filters.search ? 'No customers match this search.' : 'No customers to display.'}
-              </p>
+          {result.customers.length === 0 ? (
+            result.filters.search ? (
+              <EmptyState
+                kind="no-results"
+                title={`No customers match "${result.filters.search}"`}
+                description="Check the spelling, or search by customer number, name, address or pay terms."
+                action={<LinkButton href={clearSearchHref} variant="secondary">Clear search</LinkButton>}
+              />
+            ) : isManager && result.filters.status === 'inactive' ? (
+              <EmptyState title="No inactive customers" description="Deleted customers appear here and can be restored." />
             ) : (
-              <div className="mt-5 overflow-x-auto rounded-md border border-line">
-                <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
-                  <caption className="sr-only">Customer records</caption>
-                  <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
-                    <tr>
-                      <th scope="col" className="px-4 py-3">Customer No.</th>
-                      <th scope="col" className="px-4 py-3">Customer Name</th>
-                      <th scope="col" className="px-4 py-3">Address</th>
-                      <th scope="col" className="px-4 py-3">Pay Terms</th>
-                      {isManager && <th scope="col" className="px-4 py-3">Status</th>}
-                      {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                      {(canEdit || canChangeStatus) && <th scope="col" className="px-4 py-3">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.customers.map((customer) => (
-                      <tr key={customer.customerNo} className={`border-t border-line ${customer.status === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
-                        <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{customer.customerNo}</th>
-                        <td className="px-4 py-3">{customer.name || '—'}</td>
-                        <td className="px-4 py-3">{customer.address || '—'}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{customer.paymentTerms || '—'}</td>
-                        {isManager && <td className="whitespace-nowrap px-4 py-3">{customer.status === 'inactive' ? 'Inactive' : 'Active'}</td>}
-                        {isManager && <td className="px-4 py-3">{customer.stamp || '—'}</td>}
-                        {(canEdit || canChangeStatus) && (
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap items-center gap-3">
-                              {canEdit && customer.status !== 'inactive' && <Link href={`/erp/modules/customer/${encodeURIComponent(customer.customerNo)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
-                              {(customer.status === 'inactive' ? canRestore : canDelete) && (
-                                <CustomerStatusAction
-                                  customerNo={customer.customerNo}
-                                  isDeleted={customer.status === 'inactive'}
-                                  canDelete={canDelete}
-                                  canRestore={canRestore}
-                                />
-                              )}
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+              <EmptyState
+                title="No customers to display"
+                description={canAdd ? 'Add the first customer to start recording sales.' : 'Customers added by your team will appear here.'}
+                action={canAdd && <LinkButton href="/erp/modules/customer/new" icon={<Plus size={16} aria-hidden="true" />}>Add Customer</LinkButton>}
+              />
+            )
+          ) : (
+            <Table label="Customer records" minWidth={isManager ? '56rem' : '40rem'}>
+              <THead>
+                <tr>
+                  <Th>Customer No.</Th>
+                  <Th>Customer Name</Th>
+                  <Th>Address</Th>
+                  <Th>Pay Terms</Th>
+                  {isManager && <Th>Status</Th>}
+                  {isManager && <Th>Stamp</Th>}
+                  {(canEdit || canChangeStatus) && <Th>Actions</Th>}
+                </tr>
+              </THead>
+              <tbody>
+                {result.customers.map((customer) => (
+                  <tr key={customer.customerNo} className={rowClass(customer.status === 'inactive')}>
+                    <RowHeader>{customer.customerNo}</RowHeader>
+                    <Td className="min-w-[10rem]">{customer.name || '—'}</Td>
+                    <Td className="min-w-[14rem]">{customer.address || '—'}</Td>
+                    <Td className="whitespace-nowrap">{customer.paymentTerms || '—'}</Td>
+                    {isManager && <Td><StatusBadge status={customer.status === 'inactive' ? 'Inactive' : 'Active'} /></Td>}
+                    {isManager && <Td muted className="min-w-[11rem]">{customer.stamp || '—'}</Td>}
+                    {(canEdit || canChangeStatus) && (
+                      <Td className="whitespace-nowrap">
+                        <RowActions>
+                          {canEdit && customer.status !== 'inactive' && <LinkButton variant="link" href={`/erp/modules/customer/${encodeURIComponent(customer.customerNo)}/edit`} aria-label={`Edit customer ${customer.customerNo}`}>Edit</LinkButton>}
+                          {(customer.status === 'inactive' ? canRestore : canDelete) && (
+                            <CustomerStatusAction
+                              customerNo={customer.customerNo}
+                              isDeleted={customer.status === 'inactive'}
+                              canDelete={canDelete}
+                              canRestore={canRestore}
+                            />
+                          )}
+                        </RowActions>
+                      </Td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </section>
+      )}
     </ErpShell>
   );
 }

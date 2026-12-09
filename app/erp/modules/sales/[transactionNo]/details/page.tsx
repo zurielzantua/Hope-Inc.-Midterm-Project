@@ -6,6 +6,7 @@ import { loadSalesDetailPage } from '@/lib/sales-details';
 import { salesDetailDependencies } from '@/lib/sales-details-server';
 import { SaleDetailForm } from '../../sale-detail-form';
 import { SaleDetailStatusAction } from '../../sale-detail-status-action';
+import { EmptyState, LinkButton, Notice, PageHeader, Panel, RowActions, RowHeader, StatusBadge, Table, Td, Th, THead, rowClass } from '@/app/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,31 +44,21 @@ export default async function SalesDetailsPage({ params, searchParams }: Details
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/sales">
-      <Link href="/erp/modules/sales" className="text-sm font-medium text-teal underline">← Sales</Link>
-      <section className="mt-4 rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal">Sales / Sale Details</p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Sale Details — {sale.transactionNo}</h1>
-            <p className="mt-2 text-sm text-muted">
-              {sale.salesDate || '—'} · {sale.customerNo || '—'}{sale.customerName ? ` — ${sale.customerName}` : ''}
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              Employee: {sale.employeeNo || '—'}{sale.employeeName ? ` — ${sale.employeeName}` : ''}
-            </p>
-            {sale.recordStatus === 'inactive' && <p className="mt-1 text-sm text-muted">This Sale is inactive. Its line items cannot be changed.</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {manager && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`} className="button-secondary">Payments</Link>}
-            <div className="rounded-md bg-cloud px-4 py-3 text-right">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Sale Total</p>
-            <p className="mt-1 font-semibold text-navy">{money(sale.totalAmount) ?? 'Price unavailable'}</p>
-            {sale.unpricedLineCount > 0 && <p className="mt-1 text-xs text-muted">{sale.unpricedLineCount} active line(s) have no eligible price.</p>}
-            </div>
-          </div>
-        </header>
+      <PageHeader title={`Sale Details — ${sale.transactionNo}`}
+        breadcrumbs={[{ label: 'Sales', href: '/erp/modules/sales' }, { label: 'Sale Details' }]}
+        actions={manager && <LinkButton variant="secondary" href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}>Payments</LinkButton>} />
+      <Panel aria-label="Transaction summary">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          <div><dt className="text-muted">Sales Date</dt><dd>{sale.salesDate || '—'}</dd></div>
+          <div><dt className="text-muted">Customer</dt><dd>{sale.customerNo || '—'}{sale.customerName ? ` · ${sale.customerName}` : ''}</dd></div>
+          <div><dt className="text-muted">Employee</dt><dd>{sale.employeeNo || '—'}{sale.employeeName ? ` · ${sale.employeeName}` : ''}</dd></div>
+          <div><dt className="text-muted">Sale Total</dt><dd className="text-section tabular-nums">{money(sale.totalAmount) ?? 'Price unavailable'}</dd></div>
+        </dl>
+        {sale.recordStatus === 'inactive' && <Notice className="mt-3">This Sale is inactive. Its line items cannot be changed.</Notice>}
+        {sale.unpricedLineCount > 0 && <Notice tone="warning" className="mt-3">{sale.unpricedLineCount} active line(s) have no eligible price.</Notice>}
+      </Panel>
 
-        {canAdd && <div className="mt-5"><SaleDetailForm transactionNo={sale.transactionNo} products={products} mode="add" /></div>}
+        {canAdd && <SaleDetailForm transactionNo={sale.transactionNo} products={products} mode="add" />}
         {!canView && canAdd && <p className="mt-4 text-sm text-muted">Existing line items are hidden because you do not have View Sale Detail access.</p>}
 
         {canView && manager && counts && (
@@ -75,45 +66,41 @@ export default async function SalesDetailsPage({ params, searchParams }: Details
         )}
 
         {canView && (details.length === 0 ? (
-          <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No Sale Detail lines to display.</p>
+          <EmptyState title="No Sale Detail lines to display" />
         ) : (
-          <div className="mt-5 overflow-x-auto rounded-md border border-line">
-            <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
-              <caption className="sr-only">Sale Detail lines for {sale.transactionNo}</caption>
-              <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
+            <Table label={`Sale Detail lines for ${sale.transactionNo}`} minWidth="48rem">
+              <THead>
                 <tr>
-                  <th scope="col" className="px-4 py-3">Product</th>
-                  <th scope="col" className="px-4 py-3">Quantity</th>
-                  <th scope="col" className="px-4 py-3">Unit Price</th>
-                  <th scope="col" className="px-4 py-3">Line Total</th>
-                  {manager && <th scope="col" className="px-4 py-3">Status</th>}
-                  {manager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                  {(canEdit || canDelete || manager) && <th scope="col" className="px-4 py-3">Actions</th>}
+                  <Th>Product</Th>
+                  <Th numeric>Quantity</Th>
+                  <Th numeric>Unit Price</Th>
+                  <Th numeric>Line Total</Th>
+                  {manager && <Th>Status</Th>}
+                  {manager && <Th>Stamp</Th>}
+                  {(canEdit || canDelete || manager) && <Th>Actions</Th>}
                 </tr>
-              </thead>
+              </THead>
               <tbody>
                 {details.map((detail) => {
                   const inactive = detail.recordStatus === 'inactive';
-                  return <tr key={detail.productCode} className={`border-t border-line ${inactive ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
-                    <th scope="row" className="px-4 py-3 font-semibold">{detail.productCode}{detail.description ? ` · ${detail.description}` : ''}</th>
-                    <td className="whitespace-nowrap px-4 py-3">{detail.quantity ?? '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{money(detail.unitPrice) ?? '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{money(detail.lineTotal) ?? '—'}</td>
-                    {manager && <td className="whitespace-nowrap px-4 py-3">{inactive ? 'Inactive' : 'Active'}</td>}
-                    {manager && <td className="px-4 py-3">{detail.stamp || '—'}</td>}
-                    {(canEdit || canDelete || manager) && <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        {!inactive && canEdit && <Link href={`${basePath}/${encodeURIComponent(detail.productCode)}`} className="font-medium text-teal underline">Edit</Link>}
+                  return <tr key={detail.productCode} className={rowClass(inactive)}>
+                    <RowHeader>{detail.productCode}{detail.description ? ` · ${detail.description}` : ''}</RowHeader>
+                    <Td numeric>{detail.quantity ?? '—'}</Td>
+                    <Td numeric>{money(detail.unitPrice) ?? '—'}</Td>
+                    <Td numeric>{money(detail.lineTotal) ?? '—'}</Td>
+                    {manager && <Td><StatusBadge status={inactive ? 'Inactive' : 'Active'} /></Td>}
+                    {manager && <Td muted>{detail.stamp || '—'}</Td>}
+                    {(canEdit || canDelete || manager) && <Td>
+                      <RowActions>
+                        {!inactive && canEdit && <Link href={`${basePath}/${encodeURIComponent(detail.productCode)}`} className="button-link">Edit</Link>}
                         {(inactive ? manager : canDelete) && <SaleDetailStatusAction transactionNo={sale.transactionNo} productCode={detail.productCode} isDeleted={inactive} />}
-                      </div>
-                    </td>}
+                      </RowActions>
+                    </Td>}
                   </tr>;
                 })}
               </tbody>
-            </table>
-          </div>
+            </Table>
         ))}
-      </section>
     </ErpShell>
   );
 }

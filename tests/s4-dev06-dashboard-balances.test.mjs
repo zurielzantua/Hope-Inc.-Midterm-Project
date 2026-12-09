@@ -137,6 +137,7 @@ function findElements(node, predicate, found = []) {
 
 test('dashboard page passes verified access to the counter and formats revenue as currency', async () => {
   const pageSource = (await readFile(new URL('../app/erp/page.tsx', import.meta.url), 'utf8'))
+    .replace("from '@/app/ui'", `from '${uri('export function EmptyState() {} export function LinkButton() {} export function Notice() {} export function PageHeader() {} export function Panel() {}')}'`)
     .replace("from 'next/link'", `from '${uri('export default function Link() {}')}'`)
     .replace("from 'next/navigation'", `from '${uri("export const redirect = (path) => { throw new Error('redirect:' + path); };")}'`)
     .replace("from '@/lib/auth/erp-modules-server'", `from '${uri('export const loadCurrentErpModules = async () => globalThis.__dashboardAccess;')}'`)

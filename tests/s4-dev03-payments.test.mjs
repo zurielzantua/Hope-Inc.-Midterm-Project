@@ -268,12 +268,12 @@ test('UI explains that Payments are manager-only because the 36-right catalogue 
 
 test('Sales list puts Payments inside the single trailing Actions column; Payments page shows $ amounts', async () => {
   const salesPage = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
-  const headers = [...salesPage.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]);
+  const headers = [...salesPage.matchAll(/<Th(?: numeric)?>([^<]+)<\/Th>/g)].map((m) => m[1]);
   assert.deepEqual(headers.slice(-3), ['Status', 'Stamp', 'Actions']);
-  assert.doesNotMatch(salesPage, />Payments<\/th>|>Sale Detail<\/th>|>Edit<\/th>/);
+  assert.doesNotMatch(salesPage, />Payments<\/Th>|>Sale Detail<\/Th>|>Edit<\/Th>/);
   assert.match(salesPage, /hasRowActions = canOpenDetails \|\| canManagePayments \|\| canEditSale/);
-  const actions = salesPage.slice(salesPage.indexOf('{hasRowActions && <td'));
-  assert.match(actions, /canManagePayments && <Link href=\{`\/erp\/modules\/sales\/\$\{encodeURIComponent\(sale\.transactionNo\)\}\/payments`\}/);
+  const actions = salesPage.match(/\{hasRowActions && <Td[^>]*>([\s\S]+?)<\/Td>\}/)[1];
+  assert.match(actions, /canManagePayments && <LinkButton[^>]+href=\{`\/erp\/modules\/sales\/\$\{encodeURIComponent\(sale\.transactionNo\)\}\/payments`\}/);
   const page = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/payments/page.tsx', import.meta.url), 'utf8');
   for (const field of ['sale.salesTotal', 'sale.paymentsTotal', 'sale.balance', 'payment.amount']) {
     assert.match(page, new RegExp(`money\\(${field.replace('.', '\\.')}\\)`));
@@ -325,7 +325,7 @@ test('Overpayment is allowed but flagged on the balance', async () => {
   assert.equal(isOverpaid(null), false);
   const page = await readFile(new URL('../app/erp/modules/sales/[transactionNo]/payments/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /const overpaid = isOverpaid\(sale\.balance\);/);
-  assert.match(page, /\{overpaid && <span[^>]*>Overpaid<\/span>\}/);
+  assert.match(page, /\{overpaid && <StatusBadge status="Overpaid"/);
   assert.match(page, /<PaymentForm transactionNo=\{sale\.transactionNo\} salesDate=\{sale\.salesDate\} \/>/);
 });
 
@@ -336,6 +336,6 @@ test('Payment form checks the Sales Date and delete/restore asks for confirmatio
   assert.ok(form.indexOf('PAYMENT_BEFORE_SALE_MESSAGE);') < form.indexOf('await fetch('));
   const action = await readFile(new URL('../app/erp/modules/sales/payment-status-action.tsx', import.meta.url), 'utf8');
   assert.match(action, /const verb = isDeleted \? 'restore' : 'delete';/);
-  assert.match(action, /if \(saving \|\| !window\.confirm\(`Are you sure you want to \$\{verb\} this Payment\?`\)\) return;/);
-  assert.ok(action.indexOf('window.confirm') < action.indexOf('await fetch('));
+  assert.match(action, /onClick=\{\(\) => setConfirming\(true\)\}/);
+  assert.match(action, /\{confirming && <ConfirmDialog[\s\S]*Are you sure you want to \$\{verb\} this Payment\?[\s\S]*onConfirm=\{\(\) => \{ setConfirming\(false\); void changeStatus\(\); \}\}/);
 });

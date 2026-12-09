@@ -1,13 +1,24 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { CaretRight } from '@phosphor-icons/react/dist/ssr';
+import { EmptyState, PageHeader } from '@/app/ui';
 import { ErpShell } from '../../erp-shell';
 import { loadReportIndex } from '@/lib/reports';
 import { reportDependencies } from '@/lib/reports-server';
+import { reportCategory, reportCriteriaHint } from './report-groups';
 
 export const dynamic = 'force-dynamic';
 
 function Unavailable() {
-  return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">Reports are temporarily unavailable. Refresh or contact an administrator.</p></main>;
+  return (
+    <main className="min-h-screen bg-canvas px-4 py-10 text-ink">
+      <section role="alert" className="mx-auto max-w-xl rounded-panel border border-danger/30 bg-surface p-6 shadow-panel">
+        <h1 className="text-title text-ink">Reports are unavailable</h1>
+        <p className="mt-2 text-sm text-muted">Reports are temporarily unavailable. Refresh or contact an administrator.</p>
+        <Link href="/" className="button-link mt-4">Return to sign in</Link>
+      </section>
+    </main>
+  );
 }
 
 export default async function ReportsPage() {
@@ -18,27 +29,34 @@ export default async function ReportsPage() {
 
   return (
     <ErpShell role={result.access.role} modules={result.access.modules} currentPath="/erp/modules/reports">
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · REPORTS</p>
-      </header>
-      <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Reports</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Read-only Reports</h1>
-        <p className="mt-2 text-sm text-muted">Only reports granted to your account are listed. Each report checks its right again when opened.</p>
-        {result.reports.length === 0 ? (
-          <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No Reports are assigned to this account.</p>
-        ) : (
-          <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-            {result.reports.map((report) => <li key={report.code}>
-              <Link href={`/erp/modules/reports/${report.code}`} className="block rounded-md border border-line bg-cloud p-4 hover:border-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                <h2 className="font-semibold text-navy">{report.title}</h2>
-                <p className="mt-1 text-sm text-muted">{report.description}</p>
+      <PageHeader
+        title="Reports"
+        description="Read-only reports you can view, print, or save as PDF. Only reports granted to your account are listed; each one checks its right again when opened."
+      />
+
+      {result.reports.length === 0 ? (
+        <EmptyState
+          title="No reports are assigned to this account"
+          description="Ask an administrator to grant the report rights you need in User Management."
+        />
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {result.reports.map((report) => (
+            <li key={report.code}>
+              <Link href={`/erp/modules/reports/${report.code}`}
+                className="group flex h-full items-start gap-3 rounded-panel border border-line bg-surface p-4 shadow-panel transition-colors duration-fast hover:border-primary hover:bg-primary-tint/40">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-meta text-muted">{reportCategory(report.code)}</span>
+                  <span className="mt-1 block font-semibold text-primary group-hover:underline">{report.title}</span>
+                  <span className="mt-1 block text-sm text-muted">{report.description}</span>
+                  <span className="mt-2 block text-meta text-muted">Criteria: {reportCriteriaHint(report.code)}</span>
+                </span>
+                <CaretRight size={16} aria-hidden="true" className="mt-1 shrink-0 text-muted" />
               </Link>
-            </li>)}
-          </ul>
-        )}
-      </section>
+            </li>
+          ))}
+        </ul>
+      )}
     </ErpShell>
   );
 }
