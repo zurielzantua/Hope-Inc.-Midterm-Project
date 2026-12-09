@@ -1,5 +1,5 @@
 import { authorizeRequest, createSessionClient } from '@/lib/auth/server';
-import type { UserRight } from '@/lib/auth/user-rights';
+import type { AccessSelection, ModuleAccess, UserRight } from '@/lib/auth/user-rights';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -43,11 +43,30 @@ export function userRightsDependencies() {
         };
       }).filter((right): right is UserRight => right !== null);
     },
-    async saveRights(targetUserId: string, rightIds: number[]) {
+    async loadModules(targetUserId: string): Promise<unknown> {
       const client = await createSessionClient();
-      const { data, error } = await client.rpc('set_user_permissions', {
+      const { data, error } = await client.rpc('get_user_module_access', { p_target_user_id: targetUserId });
+      if (error) throw error;
+      if (!Array.isArray(data)) return data;
+      return data.map((value): ModuleAccess | null => {
+        if (!record(value)) return null;
+        if (typeof value.module_code !== 'string' || typeof value.module_name !== 'string' ||
+            typeof value.is_enabled !== 'boolean') return null;
+        return {
+          moduleId: Number(value.module_id),
+          moduleCode: String(value.module_code),
+          moduleName: String(value.module_name),
+          isEnabled: value.is_enabled,
+        };
+      }).filter((module): module is ModuleAccess => module !== null);
+    },
+    // Module boxes and rights are saved in one RPC call (one transaction).
+    async saveAccess(targetUserId: string, selection: AccessSelection) {
+      const client = await createSessionClient();
+      const { data, error } = await client.rpc('set_user_access', {
         p_target_user_id: targetUserId,
-        p_right_ids: rightIds,
+        p_module_ids: selection.moduleIds,
+        p_right_ids: selection.rightIds,
       });
       if (error) throw error;
       return data === true;

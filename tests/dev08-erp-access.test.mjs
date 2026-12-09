@@ -66,7 +66,7 @@ test('human resources has a stable direct-route mapping', () => {
   assert.equal(moduleApi.getErpModuleBySlug('not-a-module'), undefined);
 });
 
-function setupModuleClient({ permissions, rights, modules, errorTable } = {}) {
+function setupModuleClient({ permissions, moduleAccess, rights, modules, errorTable } = {}) {
   const state = {
     calls: [],
     authorizeCalls: 0,
@@ -77,6 +77,10 @@ function setupModuleClient({ permissions, rights, modules, errorTable } = {}) {
         { auth_user_id: '11111111-1111-4111-8111-111111111111', right_id: 1, is_deleted: false },
         { auth_user_id: '11111111-1111-4111-8111-111111111111', right_id: 2, is_deleted: false },
         { auth_user_id: '11111111-1111-4111-8111-111111111111', right_id: 3, is_deleted: false },
+      ],
+      user_module_access: moduleAccess ?? [
+        { auth_user_id: '11111111-1111-4111-8111-111111111111', module_id: 10, is_deleted: false },
+        { auth_user_id: '11111111-1111-4111-8111-111111111111', module_id: 11, is_deleted: false },
       ],
       right_catalog: rights ?? [
         { right_id: 1, module_id: 10, right_code: 'view_customer', is_deleted: false },
@@ -129,7 +133,59 @@ test('module assignments are read for the verified user and mapped through activ
     ['eq', 'auth_user_id', state.user.id],
     ['eq', 'is_deleted', false],
   ]);
-  assert.deepEqual(state.calls.map(({ table }) => table), ['user_permission', 'right_catalog', 'module']);
+  assert.deepEqual(state.calls[1].filters, [
+    ['eq', 'auth_user_id', state.user.id],
+    ['eq', 'is_deleted', false],
+  ]);
+  assert.deepEqual(state.calls.map(({ table }) => table), ['user_permission', 'user_module_access', 'right_catalog', 'module']);
+});
+
+test('guide §3.8: a module switched on with no action rights is visible read-only', async () => {
+  const state = setupModuleClient({
+    permissions: [{ auth_user_id: '11111111-1111-4111-8111-111111111111', right_id: 1, is_deleted: false }],
+    moduleAccess: [
+      { auth_user_id: '11111111-1111-4111-8111-111111111111', module_id: 10, is_deleted: false },
+      { auth_user_id: '11111111-1111-4111-8111-111111111111', module_id: 11, is_deleted: false },
+    ],
+  });
+  const result = await loadCurrentErpModules();
+  assert.deepEqual(result.modules.map(({ code }) => code), ['customer', 'reports']);
+  assert.deepEqual(result.rights, ['view_customer']);
+
+  state.rows.user_permission = [];
+  const viewOnly = await loadCurrentErpModules();
+  assert.deepEqual(viewOnly.modules.map(({ code }) => code), ['customer', 'reports']);
+  assert.deepEqual(viewOnly.rights, []);
+  assert.equal(viewOnly.unavailable, false);
+
+  state.rows.user_module_access = [
+    { auth_user_id: '11111111-1111-4111-8111-111111111111', module_id: 10, is_deleted: true },
+  ];
+  const none = await loadCurrentErpModules();
+  assert.deepEqual(none.modules, []);
+  assert.deepEqual(none.rights, []);
+});
+
+test('existing rights keep their module even without a module access row', async () => {
+  setupModuleClient({ moduleAccess: [] });
+  const result = await loadCurrentErpModules();
+  assert.deepEqual(result.modules.map(({ code }) => code), ['customer', 'reports']);
+});
+
+test('module access query failures fail closed', async () => {
+  setupModuleClient({ errorTable: 'user_module_access' });
+  const result = await loadCurrentErpModules();
+  assert.deepEqual(result.modules, []);
+  assert.deepEqual(result.rights, []);
+  assert.equal(result.unavailable, true);
+});
+
+test('Admin and Superadmin do not depend on per-user module access', async () => {
+  const state = setupModuleClient({ moduleAccess: [], permissions: [] });
+  state.access = { allowed: true, role: 'admin' };
+  const result = await loadCurrentErpModules();
+  assert.deepEqual(result.modules.map(({ code }) => code), ['customer', 'reports']);
+  assert.equal(state.calls.some(({ table }) => table === 'user_module_access'), false);
 });
 
 test('module assignments are reread so Rights Management changes take effect on the next request', async () => {
@@ -137,6 +193,7 @@ test('module assignments are reread so Rights Management changes take effect on 
   assert.deepEqual((await loadCurrentErpModules()).modules.map(({ code }) => code), ['customer', 'reports']);
   assert.deepEqual((await loadCurrentErpModules()).rights, ['view_customer', 'view_reports']);
   state.rows.user_permission = [{ auth_user_id: state.user.id, right_id: 1, is_deleted: false }];
+  state.rows.user_module_access = [{ auth_user_id: state.user.id, module_id: 10, is_deleted: false }];
   assert.deepEqual((await loadCurrentErpModules()).modules.map(({ code }) => code), ['customer']);
   assert.deepEqual((await loadCurrentErpModules()).rights, ['view_customer']);
 });

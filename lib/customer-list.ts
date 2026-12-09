@@ -23,7 +23,7 @@ type CustomerListQuery = CustomerListFilters & { role: CustomerListRole };
 type Dependencies = {
   getAccess: () => Promise<CustomerListAccess | null>;
   listCustomers: (query: CustomerListQuery) => Promise<CustomerListRow[]>;
-  countCustomers: () => Promise<CustomerStatusCounts>;
+  countCustomers: (search: string) => Promise<CustomerStatusCounts>;
 };
 type Access = { role: CustomerListRole; modules: ErpModule[]; rights: string[] };
 export type CustomerListResult =
@@ -85,9 +85,11 @@ export async function loadCustomerList(
 
   try {
     // Status tab counts (guide Fig. 9) are for Admin/Superadmin only; Users get no tabs.
+    // Counts follow the current search, like the HR list, so each tab shows how many
+    // matching rows it holds.
     const [customers, counts] = await Promise.all([
       deps.listCustomers({ role: current.role, ...filters }),
-      current.role === 'user' ? Promise.resolve(null) : deps.countCustomers(),
+      current.role === 'user' ? Promise.resolve(null) : deps.countCustomers(search),
     ]);
     return { kind: 'ok', access, filters, customers, counts };
   } catch {

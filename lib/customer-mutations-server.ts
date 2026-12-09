@@ -64,13 +64,15 @@ export function customerMutationDependencies() {
       if (error) throw error;
     },
     async updateCustomer(customerNo: string, input: CustomerEditInput, role: string) {
-      let query = adminClient().from('customer').update({
+      if (!['user', 'admin', 'superadmin'].includes(role)) return false;
+      const { data, error } = await adminClient().from('customer').update({
         custname: input.name,
         address: input.address,
         payterm: input.paymentTerms,
-      }).eq('custno', customerNo);
-      if (role === 'user') query = query.eq('is_deleted', false);
-      const { data, error } = await query.select('custno').maybeSingle();
+      }).eq('custno', customerNo)
+        .eq('is_deleted', false)
+        .select('custno')
+        .maybeSingle();
       if (error) throw error;
       return Boolean(data);
     },
@@ -86,10 +88,11 @@ export function customerMutationDependencies() {
     },
     async getCustomerForEdit(customerNo: string, role: string) {
       const userView = role === 'user';
-      const { data, error } = await adminClient().from(userView ? 'customer_active' : 'customer')
+      let query = adminClient().from(userView ? 'customer_active' : 'customer')
         .select(userView ? 'custno,custname,address,payterm' : 'custno,custname,address,payterm,is_deleted,stamp')
-        .eq('custno', customerNo)
-        .maybeSingle();
+        .eq('custno', customerNo);
+      if (!userView) query = query.eq('is_deleted', false);
+      const { data, error } = await query.maybeSingle();
       if (error) throw error;
       return data ? mapCustomer(data, role) : null;
     },

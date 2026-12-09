@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { loadPriceHistoryPage } from '@/lib/price-history';
+import { loadPriceHistoryPage, priceHistoryStatusView } from '@/lib/price-history';
 import { priceHistoryDependencies, todayInManila } from '@/lib/price-history-server';
+import { formatMoney } from '@/lib/money';
 import { ErpShell } from '../../../../erp-shell';
+import { StatusTabs } from '../../../../status-tabs';
 import { PriceStatusAction } from '../../price-history/price-status-action';
 
 export const dynamic = 'force-dynamic';
@@ -16,10 +18,6 @@ function ErrorPage() {
   return <main className="min-h-screen bg-cloud p-6 text-ink"><p role="alert" className="mx-auto max-w-xl rounded-md border border-error/30 bg-surface p-5">Price History is temporarily unavailable. Refresh or contact an administrator.</p></main>;
 }
 
-function formatPrice(value: string | null) {
-  return value === null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value));
-}
-
 export default async function PriceHistoryPage({ params, searchParams }: PriceHistoryPageProps) {
   const [{ prodCode }, query] = await Promise.all([params, searchParams]);
   const result = await loadPriceHistoryPage(prodCode, todayInManila(), priceHistoryDependencies());
@@ -27,15 +25,21 @@ export default async function PriceHistoryPage({ params, searchParams }: PriceHi
   if (result.kind === 'forbidden' || result.kind === 'not_found') notFound();
   if (result.kind === 'unavailable') return <ErrorPage />;
 
-  const { access, product, records, asOfDate, currentPrice, currentPriceEffectiveDate } = result.data;
+  const { access, product, asOfDate, currentPrice, currentPriceEffectiveDate } = result.data;
   const isManager = access.role === 'admin' || access.role === 'superadmin';
+  const statusView = priceHistoryStatusView(result.data.records, access.role, query.status);
+  const records = statusView.records;
+  const historyPath = `/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`;
   const productActive = product.status !== 'inactive';
   const canAdd = productActive && access.rights.includes('add_price');
   const canEdit = productActive && access.rights.includes('edit_price');
   const canDelete = access.rights.includes('delete_price');
+  // No separate Restore right exists; restore uses Delete Price and, as in the other modules, is manager-only.
+  const canRestore = isManager && productActive && canDelete;
   const notice = query.notice === 'created' ? 'Price added.'
     : query.notice === 'updated' ? 'Price updated.'
-    : query.notice === 'deleted' ? 'Price moved to Inactive.' : null;
+    : query.notice === 'deleted' ? 'Price moved to Inactive.'
+    : query.notice === 'restored' ? 'Price restored.' : null;
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/product">
@@ -54,11 +58,15 @@ export default async function PriceHistoryPage({ params, searchParams }: PriceHi
         <section aria-label="Current price" className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-md border border-line bg-surface px-5 py-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Current price as of {asOfDate}</p>
-            <p className="mt-1 text-2xl font-bold text-navy">{formatPrice(currentPrice)}</p>
+            <p className="mt-1 text-2xl font-bold text-navy">{formatMoney(currentPrice)}</p>
             <p className="mt-1 text-sm text-muted">Latest active effective date: {currentPriceEffectiveDate ?? '—'}</p>
           </div>
           {canAdd && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history/new`} className="button-primary">+ Add Price</Link>}
         </section>
+
+        {isManager && statusView.counts && (
+          <StatusTabs basePath={historyPath} label="Price status" current={statusView.status} counts={statusView.counts} />
+        )}
 
         {records.length === 0 ? (
           <p className="mt-5 rounded-md border border-line bg-surface px-4 py-5 text-sm text-muted">No price history records to display.</p>
@@ -81,14 +89,15 @@ export default async function PriceHistoryPage({ params, searchParams }: PriceHi
                   return (
                     <tr key={record.effectiveDate} className={`border-t border-line ${inactive ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
                       <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{record.effectiveDate}</th>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatPrice(record.unitPrice)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatMoney(record.unitPrice)}</td>
                       {isManager && <td className="whitespace-nowrap px-4 py-3">{inactive ? 'Inactive' : 'Active'}</td>}
                       {isManager && <td className="px-4 py-3">{record.stamp || '—'}</td>}
-                      {(canEdit || (canDelete && !inactive)) && (
+                      {(canEdit || canDelete) && (
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-3">
-                            {canEdit && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history/${encodeURIComponent(record.effectiveDate)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
-                            {canDelete && !inactive && <PriceStatusAction productCode={product.productCode} effectiveDate={record.effectiveDate} />}
+                            {canEdit && !inactive && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history/${encodeURIComponent(record.effectiveDate)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                            {canDelete && !inactive && <PriceStatusAction productCode={product.productCode} effectiveDate={record.effectiveDate} isDeleted={false} />}
+                            {canRestore && inactive && <PriceStatusAction productCode={product.productCode} effectiveDate={record.effectiveDate} isDeleted />}
                           </div>
                         </td>
                       )}

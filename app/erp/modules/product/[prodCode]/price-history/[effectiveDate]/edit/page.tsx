@@ -31,7 +31,8 @@ export default async function EditPricePage({ params }: EditPricePageProps) {
   if (!product || product.status === 'inactive') notFound();
   try { price = await deps.getPriceForEdit(prodCode.toUpperCase(), effectiveDate, access.role); }
   catch { return <Unavailable />; }
-  if (!price) notFound();
+  // Inactive price records must be restored before they can be edited.
+  if (!price || price.status === 'inactive') notFound();
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/product">

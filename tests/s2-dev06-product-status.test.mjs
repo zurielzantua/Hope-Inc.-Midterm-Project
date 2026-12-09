@@ -149,6 +149,54 @@ test('Database adapter changes only is_deleted and atomically compares the expec
   ]);
 });
 
+test('Inactive Products cannot be edited by Admins through the page, form loader, or update adapter', async () => {
+  process.env.SUPABASE_SECRET_KEY = 'test-only-secret';
+  const state = {
+    calls: [],
+    result: { data: {
+      prodcode: 'AD0001', description: 'Widget', unit: 'ea', is_deleted: true, stamp: 'DELETE admin',
+    }, error: null },
+  };
+  const accessModule = uri('export const loadCurrentErpModules = async () => globalThis.__productStatusServer.access;');
+  const adminModule = uri(`export const createSupabaseAdminClient = () => ({ from(table) {
+    const call = { table, filters: [] };
+    return {
+      update(values) { call.update = values; return this; },
+      eq(column, value) { call.filters.push([column, value]); return this; },
+      select(columns) { call.columns = columns; return this; },
+      async maybeSingle() {
+        globalThis.__productStatusServer.calls.push(call);
+        const row = globalThis.__productStatusServer.result.data;
+        const matches = row && call.filters.every(([key, value]) => row[key] === value);
+        return { ...globalThis.__productStatusServer.result, data: matches ? row : null };
+      },
+    };
+  } });`);
+  const configModule = uri("export const getSupabaseConfig = () => ({ url: 'https://hope.example.test', key: 'publishable-test-key' });");
+  const source = (await readFile(new URL('../lib/product-mutations-server.ts', import.meta.url), 'utf8'))
+    .replace("from '@/lib/auth/erp-modules-server'", `from '${accessModule}'`)
+    .replace("from '@/lib/supabase/server'", `from '${adminModule}'`)
+    .replace("from '@/lib/supabase/config'", `from '${configModule}'`);
+  globalThis.__productStatusServer = {
+    ...state,
+    access: { userId: actor().userId, role: 'admin', modules: [{ code: 'product' }], rights: ['edit_product'], unavailable: false },
+  };
+  const { productMutationDependencies } = await import(uri(compile(source)));
+  const deps = productMutationDependencies();
+
+  assert.equal(await deps.updateProduct('AD0001', { description: 'Changed Widget', unit: 'ea' }, 'admin'), false);
+  assert.deepEqual(globalThis.__productStatusServer.calls[0].filters, [
+    ['prodcode', 'AD0001'], ['is_deleted', false],
+  ]);
+  assert.equal(await deps.getProductForEdit('AD0001', 'admin'), null);
+  assert.deepEqual(globalThis.__productStatusServer.calls[1].filters, [
+    ['prodcode', 'AD0001'], ['is_deleted', false],
+  ]);
+
+  const page = await readFile(new URL('../app/erp/modules/product/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /canEdit && product\.status !== 'inactive' && <Link/);
+});
+
 test('Delete controls follow delete_product while manager Restore stays available', async () => {
   const page = await readFile(new URL('../app/erp/modules/product/page.tsx', import.meta.url), 'utf8');
   const action = await readFile(new URL('../app/erp/modules/product/product-status-action.tsx', import.meta.url), 'utf8');
@@ -157,10 +205,21 @@ test('Delete controls follow delete_product while manager Restore stays availabl
   assert.match(page, /product\.status === 'inactive' \? canRestore : canDelete/);
   assert.match(page, /<ProductStatusAction/);
   assert.match(page, /canAdd && <Link href="\/erp\/modules\/product\/new"/);
-  assert.match(page, /canEdit && <Link href=\{`\/erp\/modules\/product/);
+  assert.match(page, /canEdit && product\.status !== 'inactive' && <Link href=\{`\/erp\/modules\/product/);
   assert.match(action, /\/api\/product\/.*\/status/);
 
   const serverList = await readFile(new URL('../lib/product-list-server.ts', import.meta.url), 'utf8');
   assert.match(serverList, /role === 'user' \|\| status === 'active'/);
   assert.match(serverList, /'product_active'/);
+});
+
+test('Product row action reads Delete with the prototype confirmation (guide Fig. 9, callout 6)', async () => {
+  const action = await readFile(new URL('../app/erp/modules/product/product-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete/);
+  // The confirmation states the real rule: deletion is refused while active prices exist.
+  assert.match(action, /window\.confirm\('Mark this product as inactive\? A product with active prices cannot be deleted; delete its prices first\.'\)/);
+  assert.doesNotMatch(action, /Related prices stay in history/);
+  // The server's refusal message is still shown to the user.
+  assert.match(action, /typeof result\?\.message === 'string' \? result\.message/);
 });

@@ -50,9 +50,14 @@ export function productMutationDependencies() {
       if (error) throw error;
     },
     async updateProduct(productCode: string, input: ProductEditInput, role: string) {
-      let query = adminClient().from('product').update({ description: input.description, unit: input.unit }).eq('prodcode', productCode);
-      if (role === 'user') query = query.eq('is_deleted', false);
-      const { data, error } = await query.select('prodcode').maybeSingle();
+      if (!['user', 'admin', 'superadmin'].includes(role)) return false;
+      const { data, error } = await adminClient().from('product').update({
+        description: input.description,
+        unit: input.unit,
+      }).eq('prodcode', productCode)
+        .eq('is_deleted', false)
+        .select('prodcode')
+        .maybeSingle();
       if (error) throw error;
       return Boolean(data);
     },
@@ -68,10 +73,11 @@ export function productMutationDependencies() {
     },
     async getProductForEdit(productCode: string, role: string) {
       const userView = role === 'user';
-      const { data, error } = await adminClient().from(userView ? 'product_active' : 'product')
+      let query = adminClient().from(userView ? 'product_active' : 'product')
         .select(userView ? 'prodcode,description,unit' : 'prodcode,description,unit,is_deleted,stamp')
-        .eq('prodcode', productCode)
-        .maybeSingle();
+        .eq('prodcode', productCode);
+      if (!userView) query = query.eq('is_deleted', false);
+      const { data, error } = await query.maybeSingle();
       if (error) throw error;
       return data ? mapProduct(data, role) : null;
     },

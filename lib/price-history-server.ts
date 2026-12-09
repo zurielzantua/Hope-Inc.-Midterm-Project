@@ -108,12 +108,23 @@ export function priceHistoryDependencies() {
       });
       if (error) throw error;
     },
-    async updatePrice(productCode: string, effectiveDate: string, unitPrice: string, role: PriceHistoryRole) {
-      let query = adminClient().from('pricehist').update({ unitprice: unitPrice })
+    async updatePrice(productCode: string, effectiveDate: string, unitPrice: string) {
+      // Inactive rows are never edited, so their DELETE stamp is preserved until a Restore.
+      const query = adminClient().from('pricehist').update({ unitprice: unitPrice })
         .eq('prodcode', productCode)
-        .eq('effdate', effectiveDate);
-      if (role === 'user') query = query.eq('is_deleted', false);
+        .eq('effdate', effectiveDate)
+        .eq('is_deleted', false);
       const { data, error } = await query.select('effdate').maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    },
+    async restorePrice(productCode: string, effectiveDate: string) {
+      const { data, error } = await adminClient().from('pricehist').update({ is_deleted: false })
+        .eq('prodcode', productCode)
+        .eq('effdate', effectiveDate)
+        .eq('is_deleted', true)
+        .select('effdate')
+        .maybeSingle();
       if (error) throw error;
       return Boolean(data);
     },

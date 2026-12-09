@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S3-UIX-01 · HOPE ERP Department and Job Wireframes</title>
+  <style>
+    :root{color-scheme:light;--navy:#163341;--teal:#0b6e75;--bronze:#c28c58;--cloud:#f4f7f8;--surface:#fff;--ink:#1a2b35;--muted:#60757f;--line:#dae4e6;--error:#b43f49;font-family:Aptos,"Segoe UI","Helvetica Neue",sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:var(--cloud);color:var(--ink);font-size:13px;line-height:1.5}button,input,select{font:inherit}a{color:var(--teal)}
+    .top{padding:22px clamp(16px,4vw,56px);background:var(--navy);color:white}.top h1{margin:3px 0;font-size:clamp(22px,3vw,30px)}.eyebrow{margin:0;color:#8dd0cf;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.subhead{margin:6px 0 0;color:#d6e1e4}
+    main{width:min(1440px,100%);margin:auto;padding:22px clamp(12px,3vw,36px) 50px}.notice{margin:0 0 18px;padding:11px 13px;border:1px solid #d9c4a8;border-left:3px solid var(--bronze);border-radius:8px;background:#fffaf4;color:#57432e}
+    .frame{margin:20px 0 26px;overflow:hidden;border:1px solid var(--line);border-radius:11px;background:var(--surface);box-shadow:0 8px 24px #1633410d}.frame-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:12px 15px;border-bottom:1px solid var(--line);background:#f9fbfb}.frame-head h2{margin:0;color:var(--navy);font-size:16px}.frame-head p{margin:2px 0 0;color:var(--muted);font-size:11px}.role{align-self:center;padding:3px 8px;border-radius:99px;background:#e7f2f2;color:var(--teal);font-size:10px;font-weight:700}
+    .screen{padding:16px}.title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.section-label{margin:0;color:var(--teal);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}h3{margin:2px 0 0;color:var(--navy);font-size:21px}.muted{color:var(--muted)}
+    .button{display:inline-flex;min-height:35px;align-items:center;justify-content:center;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:white;color:var(--navy);font-weight:700;text-decoration:none}.button.primary{border-color:var(--teal);background:var(--teal);color:white}.button.danger{border-color:#efd1d4;color:var(--error)}.button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c28c5880;outline-offset:2px}
+    .variants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}.variant{min-width:0;padding:13px;border:1px solid var(--line);border-radius:9px}.variant h4{margin:0;color:var(--navy);font-size:14px}.variant .muted{margin:3px 0 10px;font-size:11px}.search{display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:8px;align-items:end;margin:10px 0}.tabs{display:flex;gap:3px;margin:8px 0;border-bottom:1px solid var(--line)}.tabs span{padding:6px 8px;color:var(--muted);font-size:10px}.tabs .selected{border-bottom:2px solid var(--teal);color:var(--teal);font-weight:700}
+    label{display:block;margin-bottom:4px;color:var(--muted);font-size:10px;font-weight:700}input,select{width:100%;min-height:35px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:white;color:var(--ink)}.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:7px}table{width:100%;min-width:440px;border-collapse:collapse;text-align:left;font-size:10px}th,td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}th{background:var(--cloud);color:var(--muted);font-size:9px;text-transform:uppercase}.inactive{background:#f4f7f8;color:#71818a}.status{display:inline-block;padding:2px 6px;border-radius:99px;background:#e8f4ee;color:#237856;font-size:9px;font-weight:700}.status.off{background:#edf0f1;color:#64747c}
+    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.field-note{margin:4px 0 0;color:var(--muted);font-size:10px}.locked{background:var(--cloud);color:var(--muted)}.form-actions{display:flex;justify-content:end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.annotation{margin:10px 0 0;padding:9px 10px;border-left:3px solid var(--bronze);background:#fffaf4;color:#57432e;font-size:11px}.error{border-left-color:var(--error);background:#fff5f6;color:#6e3439}.empty{margin:10px 0 0;padding:9px 10px;border:1px dashed #b8c9ce;border-radius:6px;color:var(--muted);font-size:11px}
+    @media(max-width:800px){.variants,.form-grid{grid-template-columns:1fr}.title-row{flex-direction:column}.screen{padding:12px}}
+  </style>
+</head>
+<body>
+  <header class="top"><p class="eyebrow">S3-UIX-01 · Issue #131</p><h1>Department and Job wireframes</h1><p class="subhead">Admin/User list variants, Add/Edit forms, status handling and per-action rights.</p></header>
+  <main>
+    <p class="notice"><strong>Design basis:</strong> Student Guide §3.5 and the existing HR screens. Status is soft-delete state; a User sees active records only. Status and Stamp are manager-only and are system-generated.</p>
+
+    <section class="frame" aria-labelledby="department-list-title">
+      <header class="frame-head"><div><h2 id="department-list-title">01 · Department list</h2><p>Search, status filter, create/edit and soft-delete/restore</p></div><span class="role">Human Resources</span></header>
+      <div class="screen variants">
+        <article class="variant"><div class="title-row"><h4>Admin / Superadmin · example rights assigned</h4><button class="button primary">+ Add Department</button></div><p class="muted">All status rows; Status/Stamp visible</p>
+          <div class="tabs"><span>Active</span><span>Inactive</span><span class="selected">All</span></div>
+          <form class="search"><div><label for="dept-admin-search">Search departments</label><input id="dept-admin-search" placeholder="Code or name"></div><button class="button">Search</button></form>
+          <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Manager Department list</caption><thead><tr><th>Department Code</th><th>Department Name</th><th>Status</th><th>Stamp</th><th>Actions</th></tr></thead><tbody>
+            <tr><th scope="row">D91</th><td>Demo Engineering</td><td><span class="status">Active</span></td><td>EDITED · Admin · Nov 29</td><td><a href="#department-edit">Edit</a> · <button class="button danger">Soft delete</button></td></tr>
+            <tr class="inactive"><th scope="row">D93</th><td>Demo Archive</td><td><span class="status off">Inactive</span></td><td>DELETED · Admin · Nov 29</td><td><button class="button">Restore</button></td></tr>
+          </tbody></table></div>
+          <p class="annotation">Add Department requires <code>add_department</code>; Edit requires <code>edit_department</code>; delete requires <code>delete_department</code>; restore is Admin/Superadmin only.</p>
+        </article>
+        <article class="variant"><div class="title-row"><h4>User · example rights assigned</h4><button class="button primary">+ Add Department</button></div><p class="muted">Active records only; no Status/Stamp columns</p>
+          <form class="search"><div><label for="dept-user-search">Search departments</label><input id="dept-user-search" placeholder="Code or name"></div><button class="button">Search</button></form>
+          <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">User Department list</caption><thead><tr><th>Department Code</th><th>Department Name</th><th>Actions</th></tr></thead><tbody><tr><th scope="row">D91</th><td>Demo Engineering</td><td><a href="#department-edit">Edit</a> · <button class="button danger">Soft delete</button></td></tr></tbody></table></div>
+          <p class="empty">Empty state: No departments match this search.</p>
+          <p class="annotation">This User example has <code>add_department</code>, <code>edit_department</code> and <code>delete_department</code>. Hide each control when its matching right is absent; never show Restore or inactive rows to Users.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="frame" aria-labelledby="job-list-title">
+      <header class="frame-head"><div><h2 id="job-list-title">02 · Job list</h2><p>Search, status filter, create/edit and soft-delete/restore</p></div><span class="role">Human Resources</span></header>
+      <div class="screen variants">
+        <article class="variant"><div class="title-row"><h4>Admin / Superadmin · example rights assigned</h4><button class="button primary">+ Add Job</button></div><p class="muted">All status rows; Status/Stamp visible</p>
+          <div class="tabs"><span>Active</span><span>Inactive</span><span class="selected">All</span></div>
+          <form class="search"><div><label for="job-admin-search">Search jobs</label><input id="job-admin-search" placeholder="Code or description"></div><button class="button">Search</button></form>
+          <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">Manager Job list</caption><thead><tr><th>Job Code</th><th>Description</th><th>Status</th><th>Stamp</th><th>Actions</th></tr></thead><tbody>
+            <tr><th scope="row">Q912</th><td>Demo Senior Analyst</td><td><span class="status">Active</span></td><td>CREATED · Admin · Nov 29</td><td><a href="#job-edit">Edit</a> · <button class="button danger">Soft delete</button></td></tr>
+            <tr class="inactive"><th scope="row">Q914</th><td>Demo Archived Role</td><td><span class="status off">Inactive</span></td><td>DELETED · Admin · Nov 29</td><td><button class="button">Restore</button></td></tr>
+          </tbody></table></div>
+          <p class="annotation">Add Job requires <code>add_job</code>; Edit requires <code>edit_job</code>; delete requires <code>delete_job</code>; restore is Admin/Superadmin only. A Job with active Job History cannot be deactivated.</p>
+        </article>
+        <article class="variant"><div class="title-row"><h4>User · example rights assigned</h4><button class="button primary">+ Add Job</button></div><p class="muted">Active records only; no Status/Stamp columns</p>
+          <form class="search"><div><label for="job-user-search">Search jobs</label><input id="job-user-search" placeholder="Code or description"></div><button class="button">Search</button></form>
+          <div class="table-wrap"><table><caption style="position:absolute;left:-9999px">User Job list</caption><thead><tr><th>Job Code</th><th>Description</th><th>Actions</th></tr></thead><tbody><tr><th scope="row">Q912</th><td>Demo Senior Analyst</td><td><a href="#job-edit">Edit</a> · <button class="button danger">Soft delete</button></td></tr></tbody></table></div>
+          <p class="empty">Empty state: No jobs match this search.</p>
+          <p class="annotation">This User example has <code>add_job</code>, <code>edit_job</code> and <code>delete_job</code>. Hide each control when its matching right is absent; never show Restore or inactive rows to Users.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="frame" aria-labelledby="department-form-title">
+      <header class="frame-head"><div><h2 id="department-form-title">03 · Department Add/Edit</h2><p>System-generated Status/Stamp; code stays fixed while editing</p></div><span class="role">add_department / edit_department</span></header>
+      <div class="screen variants">
+        <form class="variant"><h4>Add Department</h4><div class="form-grid"><div><label for="dept-code">Department Code *</label><input id="dept-code" maxlength="3" placeholder="e.g. D91"></div><div><label for="dept-name">Department Name *</label><input id="dept-name" maxlength="20" placeholder="Department name"></div></div><p class="field-note">Code is unique. Status and Stamp are generated by the system.</p><div class="form-actions"><button class="button">Cancel</button><button class="button primary">Save Department</button></div></form>
+        <form class="variant" id="department-edit"><h4>Edit Department</h4><div class="form-grid"><div><label for="dept-code-edit">Department Code</label><input class="locked" id="dept-code-edit" value="D91" readonly></div><div><label for="dept-name-edit">Department Name *</label><input id="dept-name-edit" value="Demo Engineering" maxlength="20"></div></div><p class="field-note">Identity is preserved. Status/Stamp are not edited in this form.</p><p class="annotation error">Validation: “Department Code already exists.” Keep the entered name so the user can correct and retry.</p><div class="form-actions"><button class="button">Cancel</button><button class="button primary">Save Changes</button></div></form>
+      </div>
+    </section>
+
+    <section class="frame" aria-labelledby="job-form-title">
+      <header class="frame-head"><div><h2 id="job-form-title">04 · Job Add/Edit</h2><p>System-generated Status/Stamp; code stays fixed while editing</p></div><span class="role">add_job / edit_job</span></header>
+      <div class="screen variants">
+        <form class="variant"><h4>Add Job</h4><div class="form-grid"><div><label for="job-code">Job Code *</label><input id="job-code" maxlength="4" placeholder="e.g. Q912"></div><div><label for="job-desc">Description *</label><input id="job-desc" maxlength="20" placeholder="Job description"></div></div><p class="field-note">Code is unique. Status and Stamp are generated by the system.</p><div class="form-actions"><button class="button">Cancel</button><button class="button primary">Save Job</button></div></form>
+        <form class="variant" id="job-edit"><h4>Edit Job</h4><div class="form-grid"><div><label for="job-code-edit">Job Code</label><input class="locked" id="job-code-edit" value="Q912" readonly></div><div><label for="job-desc-edit">Description *</label><input id="job-desc-edit" value="Demo Senior Analyst" maxlength="20"></div></div><p class="field-note">Identity is preserved. Status/Stamp are not edited in this form.</p><p class="annotation error">Validation: “Job Code already exists.” A Job with active history cannot be deleted.</p><div class="form-actions"><button class="button">Cancel</button><button class="button primary">Save Changes</button></div></form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -46,6 +46,22 @@ export function readSetupJwtIdentity(claims: unknown): string | null {
   return (jwt.app_metadata as Record<string, unknown>).hope_first_password_complete === true ? jwt.sub : null;
 }
 
+/**
+ * Confirms the cookie session with the Supabase Auth server, not just the JWT
+ * signature. getUser() is refused once the session is signed out or revoked,
+ * so a copied access-token cookie stops working at logout instead of at expiry.
+ * Setup completion is read from the freshly returned Auth user.
+ */
+export async function verifyLiveSessionIdentity(getUser: () => Promise<{ data: { user: unknown } | null; error: unknown }>): Promise<string | null> {
+  try {
+    const { data, error } = await getUser();
+    if (error || !data?.user || typeof data.user !== 'object') return null;
+    const id = (data.user as { id?: unknown }).id;
+    if (typeof id !== 'string' || !id) return null;
+    return readSetupCompletion(data.user, id) === true ? id : null;
+  } catch { return null; }
+}
+
 export function readVerifiedSetupSession(claims: unknown, user: unknown, expectedId: string, now = Math.floor(Date.now() / 1000)): string | null {
   if (readSetupCompletion(user, expectedId) !== false || !claims || typeof claims !== 'object' || Array.isArray(claims)) return null;
   const jwt = claims as { sub?: unknown; session_id?: unknown };

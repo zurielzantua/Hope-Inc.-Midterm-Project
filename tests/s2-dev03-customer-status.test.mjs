@@ -174,6 +174,57 @@ test('Database adapter changes only is_deleted and guards the expected prior sta
   assert.deepEqual(state.calls[1].filters, [['custno', 'C0001'], ['is_deleted', true]]);
 });
 
+test('Inactive Customers cannot be edited by Admins through the page, form loader, or update adapter', async () => {
+  process.env.SUPABASE_SECRET_KEY = 'test-only-secret';
+  const state = { calls: [], result: { data: {
+    custno: 'C0001', custname: 'Acme Clinic', address: '42 Main Street',
+    payterm: '30D', is_deleted: true, stamp: 'DELETE admin',
+  }, error: null } };
+  const accessModule = uri('export const loadCurrentErpModules = async () => globalThis.__customerStatusServer.access;');
+  const adminModule = uri(`export const createSupabaseAdminClient = () => ({
+    from(table) {
+      const call = { table, filters: [] };
+      const query = {
+        update(values) { call.update = values; return this; },
+        eq(column, value) { call.filters.push([column, value]); return this; },
+        select(columns) { call.columns = columns; return this; },
+        async maybeSingle() {
+          globalThis.__customerStatusServer.calls.push(call);
+          const row = globalThis.__customerStatusServer.result.data;
+          const matches = row && call.filters.every(([key, value]) => row[key] === value);
+          return { ...globalThis.__customerStatusServer.result, data: matches ? row : null };
+        },
+      };
+      return query;
+    },
+  });`);
+  const configModule = uri("export const getSupabaseConfig = () => ({ url: 'https://hope.example.test', key: 'publishable-test-key' });");
+  const source = (await readFile(new URL('../lib/customer-mutations-server.ts', import.meta.url), 'utf8'))
+    .replace("from '@/lib/auth/erp-modules-server'", `from '${accessModule}'`)
+    .replace("from '@/lib/supabase/server'", `from '${adminModule}'`)
+    .replace("from '@/lib/supabase/config'", `from '${configModule}'`);
+  globalThis.__customerStatusServer = {
+    ...state,
+    access: { userId: actor().userId, role: 'admin', modules: [{ code: 'customer' }], rights: ['edit_customer'], unavailable: false },
+  };
+  const { customerMutationDependencies } = await import(uri(compile(source)));
+  const deps = customerMutationDependencies();
+
+  assert.equal(await deps.updateCustomer('C0001', {
+    name: 'Changed Clinic', address: '99 Main Street', paymentTerms: '45D',
+  }, 'admin'), false);
+  assert.deepEqual(globalThis.__customerStatusServer.calls[0].filters, [
+    ['custno', 'C0001'], ['is_deleted', false],
+  ]);
+  assert.equal(await deps.getCustomerForEdit('C0001', 'admin'), null);
+  assert.deepEqual(globalThis.__customerStatusServer.calls[1].filters, [
+    ['custno', 'C0001'], ['is_deleted', false],
+  ]);
+
+  const page = await readFile(new URL('../app/erp/modules/customer/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /canEdit && customer\.status !== 'inactive' && <Link/);
+});
+
 test('Customer list exposes Delete by right and Restore by manager role', async () => {
   const page = await readFile(new URL('../app/erp/modules/customer/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /rights\.includes\('delete_customer'\)/);
@@ -184,4 +235,11 @@ test('Customer list exposes Delete by right and Restore by manager role', async 
   const action = await readFile(new URL('../app/erp/modules/customer/customer-status-action.tsx', import.meta.url), 'utf8');
   assert.match(action, /\/status/);
   assert.match(action, /router\.replace/);
+});
+
+test('Customer row action reads Delete with the prototype confirmation (guide Fig. 9, callout 6)', async () => {
+  const action = await readFile(new URL('../app/erp/modules/customer/customer-status-action.tsx', import.meta.url), 'utf8');
+  assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
+  assert.doesNotMatch(action, /Soft delete/);
+  assert.match(action, /window\.confirm\('Mark\ this\ customer\ as\ inactive\?\ It\ can\ be\ restored\ later\ by\ an\ Admin\.'\)/);
 });
