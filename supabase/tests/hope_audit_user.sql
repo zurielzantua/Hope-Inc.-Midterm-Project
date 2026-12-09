@@ -44,7 +44,7 @@ BEGIN
      LIMIT 1;
 
     IF v_action_by <> '00000000-0000-0000-0000-00000000000a'
-       OR v_stamp NOT LIKE 'ADD 00000000-0000-0000-0000-00000000000a %' THEN
+       OR v_stamp !~ '^CREATED 00000000-0000-0000-0000-0000000 [0-9]{4}-[0-9]{2}-[0-9]{2} ([1-9]|1[0-2]):[0-5][0-9] (AM|PM)$' THEN
         RAISE EXCEPTION 'ADD attribution or stamp is incorrect: %, %', v_action_by, v_stamp;
     END IF;
 
