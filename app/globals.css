@@ -15,6 +15,7 @@
   --color-success: 35 120 86;
   --color-warning: 166 107 22;
   --color-error: 180 63 73;
+  --color-field-border: 127 143 151;
 }
 
 html {
@@ -89,7 +90,7 @@ button:disabled {
   }
 
   .form-input {
-    @apply min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:cursor-not-allowed disabled:bg-cloud disabled:opacity-60;
+    @apply min-h-11 w-full rounded-md border border-[rgb(var(--color-field-border))] bg-surface px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:cursor-not-allowed disabled:bg-cloud disabled:opacity-60;
   }
 
   .form-input[aria-invalid="true"] {
