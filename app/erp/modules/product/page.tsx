@@ -97,10 +97,7 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
                   <th scope="col" className="px-4 py-3">Product Code</th>
                   <th scope="col" className="px-4 py-3">Description</th>
                   <th scope="col" className="px-4 py-3">Unit</th>
-                    <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
-                      {/* Guide 3.4 / Fig. 11: the Prices button opens the product's price history. */}
-                      <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Prices</Link>
-                      {canEdit && product.status !== 'inactive' && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                  <th scope="col" className="px-4 py-3">Current Price</th>
                   {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                   {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
                   <th scope="col" className="px-4 py-3">Actions</th>
