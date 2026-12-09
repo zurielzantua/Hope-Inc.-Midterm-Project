@@ -119,6 +119,43 @@ in these variables. `.env.local` is ignored by Git; the example contains placeho
 
 Trusted server-side account checks and administrative operations use `SUPABASE_SECRET_KEY`. Set it in local `.env.local` and the deployment's server-only environment. Never rename it to a `NEXT_PUBLIC_*` variable or expose it to the browser. Public registration also requires IP-based rate limiting at the deployment edge before production use; this repository does not include a shared rate-limit service.
 
+### Continue with Google (optional)
+
+The Login and Register panels have a **Continue with Google** button (guide Fig. 3).
+It is shown disabled, with a short note, until Google sign-in is configured.
+
+How it works: the button posts to `/api/auth/google`, which starts a Supabase
+OAuth (PKCE) redirect to Google. Google returns to `/auth/callback`, which
+exchanges the code for a session and then applies the same account rules as
+password login and registration:
+
+- a Google account with no HOPE account becomes a new **User** in the
+  **pending** state. Nobody is approved automatically; the Superadmin approves it
+  in User Management, as for the registration form;
+- pending, blocked, deleted and not-yet-set-up accounts are refused with the
+  same messages as the password login, and the Google session is signed out;
+- if the email already belongs to a HOPE account that Supabase did not link to
+  the Google identity, sign-in is refused ("sign in with your email and password").
+
+Setup (needs your own Google Cloud OAuth client; never commit its secret):
+
+1. In Google Cloud Console create an OAuth client (Web application). Add the
+   Supabase callback as an authorized redirect URI:
+   `http://127.0.0.1:54321/auth/v1/callback` locally, or
+   `https://<project-ref>.supabase.co/auth/v1/callback` for the hosted project.
+2. Local Supabase: export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and
+   `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in your shell, set `enabled = true`
+   under `[auth.external.google]` in `supabase/config.toml` (keep that edit
+   local), and restart Supabase. Hosted Supabase: enable Google under
+   Authentication → Providers and paste the client ID and secret there.
+3. Make sure `<app url>/auth/callback` is an allowed redirect URL
+   (`additional_redirect_urls` locally already covers `http://127.0.0.1:3000/**`).
+4. Set `NEXT_PUBLIC_HOPE_GOOGLE_AUTH_ENABLED=true` in `.env.local` (or the
+   deployment environment) and restart Next.js.
+
+The callback logic is unit-tested with mocks (`tests/dev03-google-oauth.test.mjs`);
+the full Google round trip can only be checked with real Google credentials.
+
 ### S1-DEV-01: Supabase connection (issue #8)
 
 Prerequisite: Node.js 20.9 or newer. On Windows PowerShell use `npm.cmd`

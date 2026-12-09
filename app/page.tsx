@@ -1,7 +1,37 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { googleAuthMessages, isGoogleAuthEnabled, readGoogleAuthNotice, type GoogleAuthNotice } from "@/lib/auth/google-oauth";
+
+const googleAuthEnabled = isGoogleAuthEnabled(process.env.NEXT_PUBLIC_HOPE_GOOGLE_AUTH_ENABLED);
+
+function ContinueWithGoogle({ disabled = false }: { disabled?: boolean }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3 text-xs text-white/45" aria-hidden="true">
+        <span className="h-px flex-1 bg-white/15" />or<span className="h-px flex-1 bg-white/15" />
+      </div>
+      {/* A same-site form POST starts the PKCE redirect; see app/api/auth/google/route.ts. */}
+      <form method="post" action="/api/auth/google">
+        <button
+          type="submit"
+          disabled={disabled || !googleAuthEnabled}
+          aria-describedby={googleAuthEnabled ? undefined : "google-auth-unavailable"}
+          className="button-secondary w-full border-white/20 bg-white/5 text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span className="mr-2 font-bold" aria-hidden="true">G</span>
+          Continue with Google
+        </button>
+      </form>
+      {!googleAuthEnabled && (
+        <p id="google-auth-unavailable" className="text-center text-xs text-white/55">
+          Google sign-in is not configured for this system.
+        </p>
+      )}
+    </div>
+  );
+}
 
 const modules = [
   {
@@ -182,6 +212,12 @@ function RegistrationForm({
         </form>
       )}
 
+      {!isSuccess && (
+        <div className="mt-4">
+          <ContinueWithGoogle disabled={isSubmitting} />
+        </div>
+      )}
+
       <p className="mt-4 text-center text-sm text-white/65">
         Already have an account?{" "}
         <a
@@ -202,6 +238,19 @@ export default function HomePage() {
   const [loginError, setLoginError] = useState("");
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("idle");
   const [registrationFieldErrors, setRegistrationFieldErrors] = useState<RegistrationFieldErrors>({});
+  const [googleNotice, setGoogleNotice] = useState<GoogleAuthNotice | null>(null);
+
+  useEffect(() => {
+    // Read the result of a "Continue with Google" round trip, then drop it from the address bar.
+    const params = new URLSearchParams(window.location.search);
+    const noticeFromUrl = readGoogleAuthNotice(params.get("auth"));
+    if (!noticeFromUrl) return;
+    setGoogleNotice(noticeFromUrl);
+    if (noticeFromUrl === "google-registered") setActiveTab("register");
+    params.delete("auth");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, []);
 
   async function handleRegister(payload: RegistrationPayload) {
     setRegistrationStatus("submitting");
@@ -377,6 +426,14 @@ export default function HomePage() {
                 </div>
 
                 <div className="mt-5 space-y-4">
+                  {googleNotice && (
+                    <p
+                      role={googleAuthMessages[googleNotice].tone === "error" ? "alert" : "status"}
+                      className={`rounded-sm border px-3 py-2.5 text-sm text-white ${googleAuthMessages[googleNotice].tone === "error" ? "border-error/45 bg-error/10" : "border-success/45 bg-success/15"}`}
+                    >
+                      {googleAuthMessages[googleNotice].text}
+                    </p>
+                  )}
                   {activeTab === "login" && (
                     <form className="space-y-4" method="post" action="/api/auth/login" onSubmit={handleLogin} aria-busy={loginBusy}>
                       {loginError && <p role="alert" className="rounded-sm border border-error/45 bg-error/10 px-3 py-2.5 text-sm text-white">{loginError}</p>}
@@ -422,6 +479,7 @@ export default function HomePage() {
                       </button>
                     </form>
                   )}
+                  {activeTab === "login" && <ContinueWithGoogle disabled={loginBusy} />}
 
                   {activeTab === "register" && (
                     <RegistrationForm
