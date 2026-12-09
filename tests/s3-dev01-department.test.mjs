@@ -183,7 +183,7 @@ test('Department edits of inactive rows are refused for every role; active edits
 });
 
 test('Department list hides Edit on inactive rows and the edit page refuses inactive departments', async () => {
-  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/erp/modules/human-resources/departments/page.tsx', import.meta.url), 'utf8');
   const edit = await readFile(new URL('../app/erp/modules/human-resources/departments/[deptCode]/edit/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /canEdit && department\.status !== 'inactive' && <Link/);
   assert.match(edit, /if \(!department \|\| department\.status === 'inactive'\) notFound\(\);/);
@@ -309,7 +309,7 @@ test('Department data adapter writes only allowed fields and uses compare-and-se
 });
 
 test('Department page keeps actions behind current rights and role variants', async () => {
-  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/erp/modules/human-resources/departments/page.tsx', import.meta.url), 'utf8');
   const server = await readFile(new URL('../lib/department-list-server.ts', import.meta.url), 'utf8');
   assert.match(page, /rights\.includes\('add_department'\)/);
   assert.match(page, /rights\.includes\('edit_department'\)/);
@@ -352,7 +352,7 @@ test('Department count adapter uses exact head counts per status with the escape
 });
 
 test('Department page shows Active/Inactive/All tabs with counts instead of a status select', async () => {
-  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/erp/modules/human-resources/departments/page.tsx', import.meta.url), 'utf8');
   const tabs = await readFile(new URL('../app/erp/record-status-tabs.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /<select id="department-status"/);
   assert.match(page, /isManager && result\.counts && \(\s*<RecordStatusTabs/);
@@ -374,7 +374,7 @@ test('List search builds the next URL from the typed value and keeps the other f
 });
 
 test('Department search filters as you type through the URL without a Search/Clear submit', async () => {
-  const page = await readFile(new URL('../app/erp/modules/human-resources/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/erp/modules/human-resources/departments/page.tsx', import.meta.url), 'utf8');
   const search = await readFile(new URL('../app/erp/list-search.tsx', import.meta.url), 'utf8');
   assert.match(page, /<ListSearch param="q"/);
   assert.match(page, /defaultValue=\{result\.filters\.search\}/);
