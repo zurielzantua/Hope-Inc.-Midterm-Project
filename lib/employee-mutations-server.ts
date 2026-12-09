@@ -88,6 +88,16 @@ export function employeeMutationDependencies() {
       if (error) throw error;
       return Boolean(data);
     },
+    async updateEmployeeStatus(employeeNo: string, isDeleted: boolean) {
+      const { data, error } = await adminClient().from('employee')
+        .update({ is_deleted: isDeleted })
+        .eq('empno', employeeNo)
+        .eq('is_deleted', !isDeleted)
+        .select('empno')
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    },
     async getEmployeeForEdit(employeeNo: string, role: string) {
       const isManager = role === 'admin' || role === 'superadmin';
       const { data, error } = await adminClient().from(isManager ? 'employee' : 'employee_active')

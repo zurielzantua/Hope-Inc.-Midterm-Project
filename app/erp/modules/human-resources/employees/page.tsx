@@ -6,6 +6,7 @@ import { ErpShell } from '../../../erp-shell';
 import { ListSearch } from '../../../list-search';
 import { RecordStatusTabs } from '../../../record-status-tabs';
 import { HrSectionNavigation } from '../hr-section-navigation';
+import { EmployeeStatusAction } from '../employee-status-action';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,10 @@ function ErrorPage({ message }: { message: string }) {
 
 export default async function EmployeePage({ searchParams }: EmployeePageProps) {
   const params = await searchParams;
-  const notice = params.notice === 'created' || params.notice === 'updated' ? params.notice : null;
+  const notice = params.notice === 'created' ? 'added'
+    : params.notice === 'updated' ? 'updated'
+    : params.notice === 'deleted' ? 'moved to Inactive'
+    : params.notice === 'restored' ? 'restored' : null;
   // Guide Fig. 15: status tabs and search only; separation shows in the Sep Date column.
   const result = await loadEmployeeList({
     search: params.q,
@@ -41,6 +45,9 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
   const isManager = role === 'admin' || role === 'superadmin';
   const canAddEmployee = rights.includes('add_employee');
   const canEditEmployee = rights.includes('edit_employee');
+  const canDeleteEmployee = rights.includes('delete_employee');
+  const canRestoreEmployee = isManager;
+  const showEmployeeActions = canEditEmployee || canDeleteEmployee || canRestoreEmployee;
 
   return (
     <ErpShell role={role} modules={modules} currentPath="/erp/modules/human-resources" moduleLinksUnavailable={result.kind === 'unavailable'}>
@@ -102,7 +109,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                       <th scope="col" className="px-4 py-3">Separation Date</th>
                       {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                      {canEditEmployee && <th scope="col" className="px-4 py-3">Actions</th>}
+                      {showEmployeeActions && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -118,9 +125,13 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                         <td className="whitespace-nowrap px-4 py-3">{employee.separationDate || '—'}</td>
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{employee.stamp || '—'}</td>}
-                        {canEditEmployee && <td className="px-4 py-3">{employee.recordStatus !== 'inactive' && <Link
-                          href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
-                          className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}</td>}
+                        {showEmployeeActions && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+                          {canEditEmployee && employee.recordStatus !== 'inactive' && <Link href={`/erp/modules/human-resources/employees/${encodeURIComponent(employee.employeeNo)}/edit`}
+                            className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                          <EmployeeStatusAction employeeNo={employee.employeeNo}
+                            isDeleted={employee.recordStatus === 'inactive'}
+                            canDelete={canDeleteEmployee} canRestore={canRestoreEmployee} />
+                        </div></td>}
                       </tr>
                     ))}
                   </tbody>

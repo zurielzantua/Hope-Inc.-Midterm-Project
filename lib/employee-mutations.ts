@@ -18,6 +18,7 @@ type Dependencies = {
   getActor: () => Promise<EmployeeMutationActor | null>;
   createEmployee: (input: EmployeeInput) => Promise<void>;
   updateEmployee: (employeeNo: string, input: EmployeeEditInput, role: string) => Promise<boolean>;
+  updateEmployeeStatus: (employeeNo: string, isDeleted: boolean) => Promise<boolean>;
 };
 
 const EMPLOYEE_NO = /^[A-Z0-9-]{1,5}$/;
@@ -86,7 +87,11 @@ function duplicateEmployee(error: unknown) {
   return isRecord(error) && error.code === '23505';
 }
 
-async function authorizedActor(request: Request, requiredRight: 'add_employee' | 'edit_employee', deps: Dependencies) {
+async function authorizedActor(
+  request: Request,
+  requiredRight: 'add_employee' | 'edit_employee' | null,
+  deps: Dependencies,
+) {
   if (!checkRequestOrigin(request, deps.appOrigin).ok || !isJsonRequest(request)) {
     return { response: json(403, { error: 'Request not allowed.' }) };
   }
@@ -96,10 +101,15 @@ async function authorizedActor(request: Request, requiredRight: 'add_employee' |
   if (!actor) return { response: json(401, { error: 'Sign in to continue.' }) };
   if (!['user', 'admin', 'superadmin'].includes(actor.role) ||
       !actor.modules.some(({ code }) => code === 'human_resources') ||
-      !actor.rights.includes(requiredRight)) {
+      (requiredRight !== null && !actor.rights.includes(requiredRight))) {
     return { response: json(403, { error: 'You do not have permission to perform this Employee action.' }) };
   }
   return { actor };
+}
+
+function blockedByActiveDependents(error: unknown) {
+  return isRecord(error) && error.code === 'P0001' && typeof error.message === 'string' &&
+    /^Cannot delete employee row: \d+ active related record\(s\) still exist\.$/.test(error.message);
 }
 
 async function readBody(request: Request) {
@@ -141,5 +151,37 @@ export async function handleUpdateEmployeeRequest(request: Request, employeeNo: 
   } catch (error) {
     if (duplicateEmployee(error)) return json(409, { error: 'The employee update conflicts with an existing record.' });
     return json(503, { error: 'Employee could not be saved. Try again or contact an administrator.' });
+  }
+}
+
+export async function handleEmployeeStatusRequest(request: Request, employeeNo: string, deps: Dependencies) {
+  const access = await authorizedActor(request, null, deps);
+  if ('response' in access) return access.response;
+  const normalizedNo = typeof employeeNo === 'string' ? employeeNo.trim().toUpperCase() : '';
+  if (!EMPLOYEE_NO.test(normalizedNo)) return json(404, { error: 'Employee not found.' });
+  const body = await readBody(request);
+  if (!isRecord(body) || Object.keys(body).length !== 1 || typeof body.isDeleted !== 'boolean') {
+    return json(400, { error: 'Choose a valid Employee status action.' });
+  }
+  if (body.isDeleted && !access.actor.rights.includes('delete_employee')) {
+    return json(403, { error: 'You do not have permission to perform this Employee action.' });
+  }
+  if (!body.isDeleted && access.actor.role === 'user') {
+    return json(403, { error: 'Only Admins and Superadmins can restore employees.' });
+  }
+
+  try {
+    if (!await deps.updateEmployeeStatus(normalizedNo, body.isDeleted)) {
+      return json(404, { error: 'Employee not found or its status has changed. Refresh the list.' });
+    }
+    return json(200, { saved: true });
+  } catch (error) {
+    if (blockedByActiveDependents(error)) {
+      return json(409, {
+        code: 'ACTIVE_DEPENDENTS',
+        message: 'This employee has active Job History or Sales records and cannot be deactivated.',
+      });
+    }
+    return json(503, { error: 'Employee status could not be changed. Try again or contact an administrator.' });
   }
 }
