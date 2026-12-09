@@ -10,3 +10,5 @@ npm-debug.log*
 !.env.local.example
 *.pem
 .DS_Store
+playwright-report
+test-results
