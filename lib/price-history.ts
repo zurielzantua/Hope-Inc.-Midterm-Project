@@ -41,8 +41,9 @@ type MutationDependencies = ViewDependencies & {
   appOrigin?: string;
   isProductActive: (productCode: string) => Promise<boolean>;
   createPrice: (productCode: string, input: { effectiveDate: string; unitPrice: string }) => Promise<void>;
-  updatePrice: (productCode: string, effectiveDate: string, unitPrice: string, role: PriceHistoryRole) => Promise<boolean>;
+  updatePrice: (productCode: string, effectiveDate: string, unitPrice: string) => Promise<boolean>;
   softDeletePrice: (productCode: string, effectiveDate: string) => Promise<boolean>;
+  restorePrice: (productCode: string, effectiveDate: string) => Promise<boolean>;
 };
 
 const PRODUCT_CODE = /^[A-Z0-9]{6}$/;
@@ -91,6 +92,31 @@ export function isPriceHistoryRole(role: string): role is PriceHistoryRole {
 function priceDateFromRecords(records: readonly PriceHistoryRow[], asOfDate: string) {
   return records.filter((row) => row.effectiveDate <= asOfDate && row.status !== 'inactive')
     .at(-1)?.effectiveDate ?? null;
+}
+
+export type PriceStatusTab = 'active' | 'inactive' | 'all';
+export type PriceHistoryStatusView = {
+  status: PriceStatusTab;
+  records: PriceHistoryRow[];
+  counts: { active: number; inactive: number; all: number } | null;
+};
+
+/**
+ * Active / Inactive / All tabs with counts for Admins and Superadmins, as on
+ * the Customer and Product lists (guide Fig. 9, callout 1; prototype Price
+ * History dialog). Users only ever receive active rows from the server, so
+ * they get no tabs and no counts. An unknown tab value falls back to All.
+ */
+export function priceHistoryStatusView(records: readonly PriceHistoryRow[], role: PriceHistoryRole, statusParam: unknown): PriceHistoryStatusView {
+  if (role === 'user') return { status: 'active', records: records.filter((row) => row.status !== 'inactive'), counts: null };
+  const status: PriceStatusTab = statusParam === 'active' || statusParam === 'inactive' || statusParam === 'all' ? statusParam : 'all';
+  const inactive = records.filter((row) => row.status === 'inactive');
+  const active = records.filter((row) => row.status !== 'inactive');
+  return {
+    status,
+    records: status === 'active' ? active : status === 'inactive' ? inactive : [...records],
+    counts: { active: active.length, inactive: inactive.length, all: records.length },
+  };
 }
 
 export type PriceHistoryPageResult =
@@ -204,8 +230,9 @@ export async function handleUpdatePriceRequest(request: Request, productCodeValu
   if (!input) return json(400, { error: 'Enter a positive Unit Price with no more than two decimal places.' });
   try {
     if (!await deps.isProductActive(productCode)) return json(404, { error: 'Product not found or inactive.' });
-    if (!await deps.updatePrice(productCode, effectiveDate, input.unitPrice, access.actor.role)) {
-      return json(404, { error: 'Price record not found or unavailable for editing.' });
+    // Inactive price records are read-only for every role: restore them first.
+    if (!await deps.updatePrice(productCode, effectiveDate, input.unitPrice)) {
+      return json(404, { error: 'Price record not found or inactive. Restore it before editing.' });
     }
     return json(200, { saved: true });
   } catch (error) {
@@ -219,9 +246,10 @@ export async function handleDeletePriceRequest(request: Request, productCodeValu
   const productCode = normalizedProductCode(productCodeValue);
   if (!productCode || !isValidPriceDate(effectiveDate)) return json(404, { error: 'Price record not found.' });
   const body = await readBody(request);
-  if (!isRecord(body) || Object.keys(body).length !== 1 || body.isDeleted !== true) {
-    return json(400, { error: 'Choose a valid Price History delete action.' });
+  if (!isRecord(body) || Object.keys(body).length !== 1 || typeof body.isDeleted !== 'boolean') {
+    return json(400, { error: 'Choose a valid Price History status action.' });
   }
+  if (!body.isDeleted) return restorePrice(productCode, effectiveDate, access.actor.role, deps);
   try {
     if (access.actor.role === 'user' && !await deps.isProductActive(productCode)) return json(404, { error: 'Price record not found.' });
     if (!await deps.softDeletePrice(productCode, effectiveDate)) {
@@ -230,5 +258,26 @@ export async function handleDeletePriceRequest(request: Request, productCodeValu
     return json(200, { saved: true });
   } catch (error) {
     return writeFailure(error, 'This price record could not be deactivated.');
+  }
+}
+
+// The guide's 36-right catalogue has Delete but no separate Restore right, so
+// restore uses the Delete Price right and, like the other modules, is limited to
+// Admins and Superadmins (Users never see inactive rows).
+async function restorePrice(productCode: string, effectiveDate: string, role: PriceHistoryRole, deps: MutationDependencies) {
+  if (role === 'user') return json(403, { error: 'Only Admins and Superadmins can restore price records.' });
+  try {
+    if (!await deps.isProductActive(productCode)) {
+      return json(409, { code: 'INACTIVE_PARENT', message: 'Restore the Product before restoring its price history.' });
+    }
+    if (!await deps.restorePrice(productCode, effectiveDate)) {
+      return json(404, { error: 'Price record not found or already active.' });
+    }
+    return json(200, { saved: true });
+  } catch (error) {
+    if (inactiveParentError(error)) {
+      return json(409, { code: 'INACTIVE_PARENT', message: 'Restore the Product before restoring its price history.' });
+    }
+    return writeFailure(error, 'This price record could not be restored.');
   }
 }
