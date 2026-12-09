@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { accountStatusLabel } from '@/lib/auth/user-management';
 import { RightsDialog } from './rights-dialog';
 
 type ActorRole = 'admin' | 'superadmin';
@@ -26,8 +27,9 @@ function statusOf(user: UserRow): Exclude<StatusFilter, 'all'> {
   return user.accountState;
 }
 
-function statusText(status: Exclude<StatusFilter, 'all'>) {
-  return status === 'approved' ? 'Approved' : status[0].toUpperCase() + status.slice(1);
+// Guide Fig. 35: an approved, unblocked account reads "Active" (shared with the server label).
+function statusText(user: UserRow) {
+  return accountStatusLabel({ is_deleted: user.isDeleted, is_blocked: user.isBlocked, account_state: user.accountState });
 }
 
 function statusClass(status: Exclude<StatusFilter, 'all'>) {
@@ -242,14 +244,14 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
     }
   }
 
-  const showRoleFilter = actorRole === 'superadmin';
+  const showRoleFilter = actorRole === 'superadmin' || actorRole === 'admin';
 
   return (
     <section className="rounded-xl border border-line bg-surface p-4 shadow-xl sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-navy">User Management</h1>
-          <p className="mt-1 text-sm text-muted">{actorRole === 'admin' ? 'Manage User accounts.' : 'Manage User and Admin accounts.'}</p>
+          <p className="mt-1 text-sm text-muted">{actorRole === 'admin' ? 'Manage User accounts. Admin accounts are view-only.' : 'Manage User and Admin accounts.'}</p>
         </div>
         <button type="button" className="button-primary" onClick={openAdd}>+ Add User</button>
       </div>
@@ -260,14 +262,14 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
         <label className="flex items-center gap-2 text-sm text-muted">
           <span>Status:</span>
           <select className="form-input min-h-10 w-auto py-2" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
-            <option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="blocked">Blocked</option><option value="deleted">Deleted</option>
+            <option value="all">All</option><option value="pending">Pending</option><option value="approved">Active</option><option value="blocked">Blocked</option><option value="deleted">Deleted</option>
           </select>
         </label>
         {showRoleFilter && (
           <label className="flex items-center gap-2 text-sm text-muted">
             <span>Role:</span>
             <select className="form-input min-h-10 w-auto py-2" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
-              <option value="all">All</option><option value="user">User</option><option value="admin">Admin</option><option value="superadmin">Superadmin</option>
+              <option value="all">All</option><option value="user">User</option><option value="admin">Admin</option>{actorRole === 'superadmin' && <option value="superadmin">Superadmin</option>}
             </select>
           </label>
         )}
@@ -295,7 +297,7 @@ export function UserManagementClient({ actorRole, actorUserId }: { actorRole: Ac
                   <td className="px-4 py-3 font-medium text-navy">{user.firstName} {user.lastName}</td>
                   <td className="px-4 py-3 text-ink">{user.email}</td>
                   <td className="px-4 py-3 text-ink">{user.roleName}</td>
-                  <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(status)}`}>{statusText(status)}</span></td>
+                  <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(status)}`}>{statusText(user)}</span></td>
                   <td className="px-4 py-3">
                     {canManage ? <div className="flex flex-wrap items-center gap-3">
                       <button type="button" className="font-semibold text-teal underline-offset-4 hover:underline" disabled={busy} onClick={() => openEdit(user)}>Edit</button>
