@@ -59,3 +59,55 @@ test('unverified direct-route requests redirect before rendering protected pages
   );
   await assert.rejects(() => settingsPage.default(), /redirect:\//);
 });
+
+// The ERP not-found page renders for every notFound() under /erp.
+const notFoundLink = uri("export default function Link(props) { return { type: 'a', props }; }");
+async function importNotFound() {
+  const source = (await readFile(new URL('../app/erp/not-found.tsx', import.meta.url), 'utf8'))
+    .replace("from 'next/link'", `from '${notFoundLink}'`)
+    .replace("from '@/lib/auth/erp-modules-server'", `from '${permissionServer}'`)
+    .replace("from './erp-shell'", `from '${shell}'`);
+  return import(uri(compile(source).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
+}
+const notFoundPage = await importNotFound();
+const texts = (node) => {
+  if (node == null || typeof node === 'boolean') return [];
+  if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+  if (Array.isArray(node)) return node.flatMap(texts);
+  if (typeof node.type === 'function' && node.type.name === 'Link') return texts(node.type(node.props));
+  return texts(node.props?.children);
+};
+const links = (node) => {
+  if (node == null || typeof node !== 'object') return [];
+  if (Array.isArray(node)) return node.flatMap(links);
+  const own = node.props?.href ? [node.props.href] : [];
+  return [...own, ...links(node.props?.children)];
+};
+
+test('ERP not-found keeps the sidebar and offers a way back to the Dashboard', async () => {
+  globalThis.__dev08RouteAccess = { role: 'user', unavailable: false, modules: [{ code: 'customer', slug: 'customer', href: '/erp/modules/customer', name: 'Customer Management' }] };
+  const page = await notFoundPage.default();
+  assert.equal(page.props.role, 'user');
+  assert.deepEqual(page.props.modules, globalThis.__dev08RouteAccess.modules);
+  const text = texts(page.props.children).join(' ');
+  assert.match(text, /This page isn't available for your account/);
+  assert.match(text, /Back to Dashboard/);
+  assert.ok(links(page.props.children).includes('/erp'));
+  // The same wording is used whether a record is missing or forbidden.
+  assert.doesNotMatch(text, /does not exist|was deleted|no record|could not be found/i);
+});
+
+test('ERP not-found without a verified session still renders the friendly message', async () => {
+  globalThis.__dev08RouteAccess = null;
+  const page = await notFoundPage.default();
+  const text = texts(page).join(' ');
+  assert.match(text, /This page isn't available for your account/);
+  assert.ok(links(page).includes('/erp'));
+});
+
+test('unknown /erp addresses use the friendly ERP not-found page', async () => {
+  const source = await readFile(new URL('../app/erp/[...rest]/page.tsx', import.meta.url), 'utf8');
+  assert.match(source, /from 'next\/navigation'/);
+  const catchAll = await import(uri(compile(source.replace("from 'next/navigation'", `from '${navigation}'`))));
+  assert.throws(() => catchAll.default(), /not-found/);
+});

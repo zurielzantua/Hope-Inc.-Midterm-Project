@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { loadProductList } from '@/lib/product-list';
 import { productListDependencies } from '@/lib/product-list-server';
 import { ErpShell } from '../../erp-shell';
+import { LiveSearch } from '../../live-search';
 import { StatusTabs } from '../../status-tabs';
 import { ProductStatusAction } from './product-status-action';
 
@@ -39,8 +40,6 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
   const canEdit = rights.includes('edit_product');
   const canDelete = rights.includes('delete_product');
   const canRestore = isManager;
-  const canChangeStatus = result.kind === 'ok' && result.products.some((product) =>
-    product.status === 'inactive' ? canRestore : canDelete);
   const search = result.kind === 'ok' ? result.filters.search : typeof params.q === 'string' ? params.q : '';
   const status = result.kind === 'ok' ? result.filters.status : typeof params.status === 'string' && ['active', 'inactive', 'all'].includes(params.status) ? params.status : 'all';
   const notice = params.notice === 'created' ? 'Product added.' : params.notice === 'updated' ? 'Product updated.'
@@ -63,19 +62,15 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
 
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/30 bg-teal/10 px-4 py-3 text-sm text-ink">{notice}</p>}
 
-        <form action="/erp/modules/product" method="get" className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
-          <div>
-            <label htmlFor="product-search" className="mb-1 block text-sm font-medium text-ink">Search products</label>
-            <input id="product-search" name="q" type="search" maxLength={100} defaultValue={search} placeholder="Product code, description or unit" className="form-input" />
-          </div>
-          {isManager ? (
-            <input type="hidden" name="status" value={status} />
-          ) : <p className="pb-3 text-sm text-muted">Only active products are shown.</p>}
-          <div className="flex items-center gap-3">
-            <button type="submit" className="button-primary">Search</button>
-            <Link href="/erp/modules/product" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Clear</Link>
-          </div>
-        </form>
+        <LiveSearch
+          id="product-search"
+          label="Search products"
+          placeholder="Product code, description or unit"
+          initialValue={search}
+          action="/erp/modules/product"
+          hiddenFields={isManager ? { status } : {}}
+        />
+        {!isManager && <p className="mt-2 text-sm text-muted">Only active products are shown.</p>}
 
         {isManager && result.kind === 'ok' && result.counts && (
           <StatusTabs
@@ -99,14 +94,16 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
               <caption className="sr-only">Product records</caption>
               <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3">Product code</th>
+                  <th scope="col" className="px-4 py-3">Product Code</th>
                   <th scope="col" className="px-4 py-3">Description</th>
                   <th scope="col" className="px-4 py-3">Unit</th>
-                  <th scope="col" className="px-4 py-3">Current price</th>
-                  <th scope="col" className="px-4 py-3">Price History</th>
+                    <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+                      {/* Guide 3.4 / Fig. 11: the Prices button opens the product's price history. */}
+                      <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Prices</Link>
+                      {canEdit && product.status !== 'inactive' && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                   {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                   {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                  {(canEdit || canChangeStatus) && <th scope="col" className="px-4 py-3">Actions</th>}
+                  <th scope="col" className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -116,11 +113,12 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
                     <td className="px-4 py-3">{product.description || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3">{product.unit || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3">{formatPrice(product.currentPrice)}</td>
-                    <td className="px-4 py-3"><Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Prices</Link></td>
                     {isManager && <td className="whitespace-nowrap px-4 py-3">{product.status === 'inactive' ? 'Inactive' : 'Active'}</td>}
                     {isManager && <td className="px-4 py-3">{product.stamp || '—'}</td>}
-                    {(canEdit || canChangeStatus) && <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
-                      {canEdit && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                    <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-3">
+                      {/* Guide 3.4 / Fig. 11: the Prices button opens the product's price history. */}
+                      <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/price-history`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Prices</Link>
+                      {canEdit && product.status !== 'inactive' && <Link href={`/erp/modules/product/${encodeURIComponent(product.productCode)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                       {(product.status === 'inactive' ? canRestore : canDelete) && (
                         <ProductStatusAction
                           productCode={product.productCode}
@@ -129,7 +127,7 @@ export default async function ProductPage({ searchParams }: ProductPageProps) {
                           canRestore={canRestore}
                         />
                       )}
-                    </div></td>}
+                    </div></td>
                   </tr>
                 ))}
               </tbody>

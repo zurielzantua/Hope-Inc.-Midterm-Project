@@ -2,7 +2,7 @@
 
 This repository contains the HOPE Inc. ERP web application, built with Next.js App Router, React, Tailwind CSS, TypeScript, and Supabase.
 
-The Sprint 1 application includes registration, account and permission management, and a protected ERP dashboard. Supabase Auth manages identities and sessions; server-side authorization and database Row Level Security (RLS) protect access.
+The application covers all six modules from the HOPE ERP guide (§1.1): Customers, Products, Human Resources, Sales, Reports and User Management. Supabase Auth manages identities and sessions. Server-side authorization and database Row Level Security (RLS) protect access.
 
 ## Project Overview
 
@@ -48,30 +48,22 @@ The following security standards should be followed throughout the project:
 - Provide a maintainable, modular code structure
 - Prepare a strong foundation for future feature expansion
 
-## Recommended Folder Structure
+## Folder Structure
 
 ```bash
 .
-├── app/
-│   ├── api/
-│   ├── auth/
-│   ├── dashboard/
-│   └── globals.css
-├── components/
-│   ├── auth/
-│   ├── layout/
-│   └── ui/
-├── lib/
-│   ├── supabase/
-│   ├── utils/
-│   └── auth.ts
-├── public/
-├── .env.local.example
-├── package.json
-├── tailwind.config.ts
-├── next.config.js
-├── README.md
-└── tsconfig.json
+├── app/                 # Next.js App Router pages and API routes
+│   ├── api/             # server-side, permission-checked route handlers
+│   └── erp/             # protected ERP: dashboard, modules/, users/, settings/
+├── components/          # shared UI
+├── lib/                 # server/client helpers, Supabase clients, auth and rights checks
+├── scripts/             # check-supabase.mjs, db-push.sh, backup-restore-test.sh
+├── supabase/
+│   ├── migrations/      # forward-only, timestamp-ordered schema + data migrations
+│   ├── seed.sql         # synthetic demo fixtures loaded by `supabase db reset`
+│   └── tests/           # SQL (and .sh concurrency) regression tests
+├── tests/               # Node unit tests (*.test.mjs)
+└── docs/                # sprint, DBA, UI/UX and test documentation
 ```
 
 ## Getting Started
@@ -119,6 +111,43 @@ in these variables. `.env.local` is ignored by Git; the example contains placeho
 
 Trusted server-side account checks and administrative operations use `SUPABASE_SECRET_KEY`. Set it in local `.env.local` and the deployment's server-only environment. Never rename it to a `NEXT_PUBLIC_*` variable or expose it to the browser. Public registration also requires IP-based rate limiting at the deployment edge before production use; this repository does not include a shared rate-limit service.
 
+### Continue with Google (optional)
+
+The Login and Register panels have a **Continue with Google** button (guide Fig. 3).
+It is shown disabled, with a short note, until Google sign-in is configured.
+
+How it works: the button posts to `/api/auth/google`, which starts a Supabase
+OAuth (PKCE) redirect to Google. Google returns to `/auth/callback`, which
+exchanges the code for a session and then applies the same account rules as
+password login and registration:
+
+- a Google account with no HOPE account becomes a new **User** in the
+  **pending** state. Nobody is approved automatically; the Superadmin approves it
+  in User Management, as for the registration form;
+- pending, blocked, deleted and not-yet-set-up accounts are refused with the
+  same messages as the password login, and the Google session is signed out;
+- if the email already belongs to a HOPE account that Supabase did not link to
+  the Google identity, sign-in is refused ("sign in with your email and password").
+
+Setup (needs your own Google Cloud OAuth client; never commit its secret):
+
+1. In Google Cloud Console create an OAuth client (Web application). Add the
+   Supabase callback as an authorized redirect URI:
+   `http://127.0.0.1:54321/auth/v1/callback` locally, or
+   `https://<project-ref>.supabase.co/auth/v1/callback` for the hosted project.
+2. Local Supabase: export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and
+   `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in your shell, set `enabled = true`
+   under `[auth.external.google]` in `supabase/config.toml` (keep that edit
+   local), and restart Supabase. Hosted Supabase: enable Google under
+   Authentication → Providers and paste the client ID and secret there.
+3. Make sure `<app url>/auth/callback` is an allowed redirect URL
+   (`additional_redirect_urls` locally already covers `http://127.0.0.1:3000/**`).
+4. Set `NEXT_PUBLIC_HOPE_GOOGLE_AUTH_ENABLED=true` in `.env.local` (or the
+   deployment environment) and restart Next.js.
+
+The callback logic is unit-tested with mocks (`tests/dev03-google-oauth.test.mjs`);
+the full Google round trip can only be checked with real Google credentials.
+
 ### S1-DEV-01: Supabase connection (issue #8)
 
 Prerequisite: Node.js 20.9 or newer. On Windows PowerShell use `npm.cmd`
@@ -157,15 +186,40 @@ Admins and Superadmins manage accounts through User Management; the Rights
 Management dialog assigns per-action access. New public registrations remain
 regular Users with Pending approval until a Superadmin approves them.
 
-The protected `/erp` dashboard shows module tiles only when the signed-in account
-has an active right in that module. Module access is rechecked on direct URL
+Module visibility on the protected `/erp` dashboard and sidebar (guide §1.2,
+§3.2, §3.8):
+
+- **Superadmin and Admin** see every module and have every action right. The
+  dashboard shows live counts and all Quick Actions.
+- **User** sees only the modules switched on for that account in the Rights
+  dialog (`user_module_access`). A module that is on but has no action rights is
+  read-only: the User can open and search it, and the Add, Edit and Delete
+  buttons stay hidden. Action rights (`user_permission`) unlock individual
+  buttons, and an active right always switches its module on. Quick Actions the
+  User has no right for are greyed out.
+- A User with no modules and no rights sees a "No modules are assigned to your
+  account yet" message.
+
+Buttons are not the only check: every page and API route rechecks the role,
+module access and action right on the server. Module access is rechecked on direct URL
 requests. Admins and Superadmins can open User Management; only Superadmins can
 open System Settings. Pending, blocked, deleted, and unauthorized accounts are
 denied protected access.
 
-The module destinations currently provide permission-gated workspace shells.
-Customer, Product, Human Resources, Sales, and Reports operations are planned for
-later sprints and are not implemented here.
+## Module Status
+
+All six guide modules are implemented. Each is permission-checked on the server, not just hidden in the UI.
+
+| Module | Status | Main screens |
+|---|---|---|
+| Customers | Implemented (Sprint 2) | List/search, create/edit, soft delete/restore with Status and Stamp |
+| Products | Implemented (Sprint 2) | List/search, create/edit, soft delete/restore, price history, current price as of a date |
+| Human Resources | Implemented (Sprint 3) | Employees, Jobs, Departments; job history (effective date, salary) gated by `view_job_history`; employee profile and timeline |
+| Sales | Implemented (Sprint 4) | Sales list and New Sale header, line items priced as of the sale date, payments, balances per transaction and customer, soft delete/restore |
+| Reports | Implemented (Sprint 4) | Seven reports with per-report rights, date range and Top N, Print / Save as PDF |
+| User Management | Implemented (Sprint 1) | Approve/block users, roles, the 36-right catalogue, Superadmin audit log viewer (`/erp/settings/audit-log`) |
+
+Users see active rows only, without Status or Stamp. Admins and Superadmins also see deleted rows, Status and Stamp.
 
 Before opening a Pull Request, run `npm run check:db`, `npm run build`, and the
 tests relevant to the task. Link the PR to its GitHub issue and request teammate
@@ -177,16 +231,63 @@ review.
 - Open a Pull Request targeting `setup/initial-project-structure` and reference the related issue.
 - Keep commits focused and descriptive; get teammate review before merging.
 
-## Planned Business Modules
+## Local Database: Setup, Reset and Seed
 
-- Sprint 2: Customers and Products
-- Sprint 3: Human Resources
-- Sprint 4: Sales and Reports
+The app can run against the team's hosted Supabase project or a local Supabase stack.
+
+- **Hosted project:** no Docker needed. Put the hosted project's URL and keys in `.env.local` and run `npm run check:db`. Hosted migrations are applied with `scripts/db-push.sh` (below).
+- **Local stack (optional):** needs Docker and the Supabase CLI (`npx supabase`, version 3.0.0 is pinned in `package-lock.json`). Use it to rebuild the database from migrations and run the SQL tests.
+
+```bash
+npx supabase start          # local Postgres, Auth and API in Docker
+npx supabase db reset       # drop, re-apply every supabase/migrations/* file in order, then load supabase/seed.sql
+npx supabase status         # prints the local API URL, keys and DATABASE_URL for .env.local and the SQL tests
+```
+
+- Migrations are **forward-only**. Never edit a migration that has been merged or applied; add a new timestamped file.
+- Supabase CLI v3 (3.0.0 is pinned in `package-lock.json`) does **not** wrap migration files in a transaction. A migration that uses `LOCK TABLE` (or any other statement that needs a transaction block, such as a top-level `SET LOCAL`) must start with `BEGIN;` and end with `COMMIT;`. Without that wrap, `db reset` stops with SQLSTATE 25P01.
+- `supabase/seed.sql` holds synthetic demo data only, with no real employee data. It includes deleted Sale TR000125 and the separated-and-deleted employee Q9006 for the guide §4.3 walkthrough.
+- Shared/hosted database: `scripts/db-push.sh` runs `supabase db push --dry-run` and asks for confirmation before pushing. Apply hosted migrations only with team authorization.
+- The full inventory (43 migrations) and the final rebuild, test and backup results are in `docs/s4-dba-06-rebuild-backup-and-restore.md`.
+
+## Tests
+
+Unit tests (Node built-in runner, no database required):
+
+```bash
+node --test tests/*.test.mjs
+```
+
+SQL regression tests run against a disposable local database after `npx supabase db reset`. Each test rolls back its own fixtures.
+
+```bash
+for f in supabase/tests/*.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break
+done
+```
+
+- `s2_dba_03_validation_constraints.sql`, `hope_user_permission_management.sql` and the three `hope_*superadmin*` tests each need their own empty database. Leave them out of the loop above and run them separately against `HOPE_ISOLATED_DATABASE_URL` (see the file headers).
+- The `supabase/tests/*.sh` concurrency scripts open parallel sessions and run only against `*_test` or empty databases. See each script's header for the variables it needs.
+- `DATABASE_URL` is the local connection string printed by `npx supabase status`. Never point the tests at a hosted or production database.
+
+Before opening a Pull Request, also run `npx tsc --noEmit` and `npm run build`.
+
+## Backup and Restore
+
+`scripts/backup-restore-test.sh` makes a custom-format `pg_dump` of a **non-production** database. It restores the dump into a new database and checks that the core table row counts match. It refuses to run unless all of these are set:
+
+```bash
+HOPE_BACKUP_NON_PRODUCTION=YES \
+HOPE_BACKUP_SOURCE_DB=<name ending in _test> \
+HOPE_RESTORE_DB=hope_restore_test_<suffix> \
+  scripts/backup-restore-test.sh
+```
+
+Connection settings come from the standard `PGHOST` / `PGPORT` / `PGUSER` / `PGPASSFILE` environment variables. Never pass passwords on the command line. The hosted project is on the Supabase Free plan, which has no managed backups, so take operator-managed exports before any hosted migration.
 
 ## Notes
 
-This project is under active development. See the Sprint 1 board and module map
-for task ownership and the planned module schedule.
+See `docs/` for the sprint boards, DBA contracts and test cases.
 
 ## License
 

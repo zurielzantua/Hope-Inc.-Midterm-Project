@@ -35,6 +35,7 @@ const mutationDeps = (overrides = {}) => ({
   createPrice: async () => {},
   updatePrice: async () => true,
   softDeletePrice: async () => true,
+  restorePrice: async () => true,
   ...overrides,
 });
 
@@ -136,7 +137,7 @@ test('Edit preserves Product/effective-date identity and rejects identity fields
     updatePrice: async (...args) => { update = args; return true; },
   }));
   assert.equal(response.status, 200);
-  assert.deepEqual(update, ['AD0001', '2026-01-01', '25.25', 'user']);
+  assert.deepEqual(update, ['AD0001', '2026-01-01', '25.25']);
 
   for (const body of [
     { unitPrice: '10.00', effectiveDate: '2026-02-01' },
@@ -148,7 +149,7 @@ test('Edit preserves Product/effective-date identity and rejects identity fields
   }
 });
 
-test('Soft-delete requires delete_price and accepts only the delete transition', async () => {
+test('Soft-delete requires delete_price and accepts only boolean status transitions', async () => {
   let writes = 0;
   const denied = await handleDeletePriceRequest(request('/api/product/AD0001/price-history/2026-01-01/status', { isDeleted: true }), 'AD0001', '2026-01-01', mutationDeps({
     getActor: async () => actor('user', ['edit_price']),
@@ -157,8 +158,10 @@ test('Soft-delete requires delete_price and accepts only the delete transition',
   assert.equal(denied.status, 403);
   assert.equal(writes, 0);
 
-  const restoreAttempt = await handleDeletePriceRequest(request('/api/product/AD0001/price-history/2026-01-01/status', { isDeleted: false }), 'AD0001', '2026-01-01', mutationDeps());
-  assert.equal(restoreAttempt.status, 400);
+  for (const body of [{ isDeleted: 'false' }, { isDeleted: false, unitPrice: '1.00' }, {}]) {
+    const invalid = await handleDeletePriceRequest(request('/api/product/AD0001/price-history/2026-01-01/status', body), 'AD0001', '2026-01-01', mutationDeps());
+    assert.equal(invalid.status, 400);
+  }
   assert.equal(writes, 0);
 
   const saved = await handleDeletePriceRequest(request('/api/product/AD0001/price-history/2026-01-01/status', { isDeleted: true }), 'AD0001', '2026-01-01', mutationDeps({
@@ -274,6 +277,70 @@ test('Service mutations preserve price identity and write only the requested fie
   assert.equal(await deps.softDeletePrice('AD0001', '2026-01-01'), true);
   assert.deepEqual(state.calls[2].update, { is_deleted: true });
   assert.deepEqual(state.calls[2].filters, [['prodcode', 'AD0001'], ['effdate', '2026-01-01'], ['is_deleted', false]]);
+
+  assert.equal(await deps.restorePrice('AD0001', '2025-01-01'), true);
+  assert.deepEqual(state.calls[3].update, { is_deleted: false });
+  assert.deepEqual(state.calls[3].filters, [['prodcode', 'AD0001'], ['effdate', '2025-01-01'], ['is_deleted', true]]);
+  assert.equal(await deps.restorePrice('AD0001', '2026-01-01'), false);
+  assert.equal(await deps.updatePrice('AD0001', '2025-01-01', '9.00'), false);
+  assert.deepEqual(state.calls[5].filters, [['prodcode', 'AD0001'], ['effdate', '2025-01-01'], ['is_deleted', false]]);
+});
+
+test('Managers restore an inactive price with delete_price; Users and missing rights are refused', async () => {
+  const path = '/api/product/AD0001/price-history/2026-01-01/status';
+  let restores = 0;
+  const restore = async () => { restores += 1; return true; };
+
+  for (const role of ['admin', 'superadmin']) {
+    const saved = await handleDeletePriceRequest(request(path, { isDeleted: false }), 'AD0001', '2026-01-01', mutationDeps({
+      getActor: async () => actor(role), restorePrice: restore,
+    }));
+    assert.equal(saved.status, 200, role);
+  }
+  assert.equal(restores, 2);
+
+  const user = await handleDeletePriceRequest(request(path, { isDeleted: false }), 'AD0001', '2026-01-01', mutationDeps({ restorePrice: restore }));
+  assert.equal(user.status, 403);
+  const noRight = await handleDeletePriceRequest(request(path, { isDeleted: false }), 'AD0001', '2026-01-01', mutationDeps({
+    getActor: async () => actor('admin', ['add_price', 'edit_price']), restorePrice: restore,
+  }));
+  assert.equal(noRight.status, 403);
+  const crossOrigin = await handleDeletePriceRequest(request(path, { isDeleted: false }, { origin: 'https://attacker.example' }), 'AD0001', '2026-01-01', mutationDeps({
+    getActor: async () => actor('admin'), restorePrice: restore,
+  }));
+  assert.equal(crossOrigin.status, 403);
+  assert.equal(restores, 2);
+
+  const inactiveProduct = await handleDeletePriceRequest(request(path, { isDeleted: false }), 'AD0001', '2026-01-01', mutationDeps({
+    getActor: async () => actor('admin'), isProductActive: async () => false, restorePrice: restore,
+  }));
+  assert.equal(inactiveProduct.status, 409);
+  assert.equal(restores, 2);
+
+  const alreadyActive = await handleDeletePriceRequest(request(path, { isDeleted: false }), 'AD0001', '2026-01-01', mutationDeps({
+    getActor: async () => actor('admin'), restorePrice: async () => false,
+  }));
+  assert.equal(alreadyActive.status, 404);
+
+  const triggerBlocked = await handleDeletePriceRequest(request(path, { isDeleted: false }), 'AD0001', '2026-01-01', mutationDeps({
+    getActor: async () => actor('admin'), restorePrice: async () => { throw { code: '23514', message: 'active_parent_required' }; },
+  }));
+  assert.equal(triggerBlocked.status, 409);
+});
+
+test('Editing an inactive price is refused for every role so its DELETE stamp is kept', async () => {
+  for (const role of ['user', 'admin', 'superadmin']) {
+    const refused = await handleUpdatePriceRequest(request('/api/product/AD0001/price-history/2026-01-01', { unitPrice: '9.99' }), 'AD0001', '2026-01-01', mutationDeps({
+      getActor: async () => actor(role), updatePrice: async () => false,
+    }));
+    assert.equal(refused.status, 404, role);
+    assert.match(await refused.text(), /Restore it before editing/);
+  }
+  const editPage = await readFile(new URL('../app/erp/modules/product/[prodCode]/price-history/[effectiveDate]/edit/page.tsx', import.meta.url), 'utf8');
+  assert.match(editPage, /price\.status === 'inactive'/);
+  const historyPage = await readFile(new URL('../app/erp/modules/product/[prodCode]/price-history/page.tsx', import.meta.url), 'utf8');
+  assert.match(historyPage, /canEdit && !inactive/);
+  assert.match(historyPage, /canRestore && inactive/);
 });
 
 test('Product list links to Price History and mutation routes stay permission gated', async () => {

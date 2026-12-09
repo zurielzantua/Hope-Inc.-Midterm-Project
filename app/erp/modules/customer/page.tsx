@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { customerListDependencies } from '@/lib/customer-list-server';
 import { loadCustomerList } from '@/lib/customer-list';
 import { ErpShell } from '../../erp-shell';
+import { LiveSearch } from '../../live-search';
 import { StatusTabs } from '../../status-tabs';
 import { CustomerStatusAction } from './customer-status-action';
 
@@ -72,33 +73,15 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
           </p>
         ) : (
           <>
-            <form action="/erp/modules/customer" method="get" className="mt-5 grid gap-3 rounded-md border border-line bg-cloud p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
-              <div>
-                <label htmlFor="customer-search" className="mb-1 block text-sm font-medium text-ink">Search customers</label>
-                <input
-                  id="customer-search"
-                  name="q"
-                  type="search"
-                  maxLength={100}
-                  defaultValue={result.filters.search}
-                  placeholder="Customer no., name, address or pay terms"
-                  className="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-                />
-              </div>
-              {isManager ? (
-                <input type="hidden" name="status" value={result.filters.status} />
-              ) : (
-                <p className="pb-3 text-sm text-muted">Only active customers are shown.</p>
-              )}
-              <div className="flex items-center gap-3">
-                <button type="submit" className="min-h-11 rounded-md bg-teal px-4 text-sm font-semibold text-white hover:bg-teal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze">
-                  Search
-                </button>
-                <Link href="/erp/modules/customer" className="text-sm font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
-                  Clear
-                </Link>
-              </div>
-            </form>
+            <LiveSearch
+              id="customer-search"
+              label="Search customers"
+              placeholder="Customer no., name, address or pay terms"
+              initialValue={result.filters.search}
+              action="/erp/modules/customer"
+              hiddenFields={isManager ? { status: result.filters.status } : {}}
+            />
+            {!isManager && <p className="mt-2 text-sm text-muted">Only active customers are shown.</p>}
 
             {isManager && result.counts && (
               <StatusTabs
@@ -141,7 +124,7 @@ export default async function CustomerPage({ searchParams }: CustomerPageProps) 
                         {(canEdit || canChangeStatus) && (
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-3">
-                              {canEdit && <Link href={`/erp/modules/customer/${encodeURIComponent(customer.customerNo)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
+                              {canEdit && customer.status !== 'inactive' && <Link href={`/erp/modules/customer/${encodeURIComponent(customer.customerNo)}/edit`} className="font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">Edit</Link>}
                               {(customer.status === 'inactive' ? canRestore : canDelete) && (
                                 <CustomerStatusAction
                                   customerNo={customer.customerNo}
