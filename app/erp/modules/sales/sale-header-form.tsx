@@ -8,11 +8,13 @@ import { isEmployedOn, type SalesCustomerOption, type SalesEditRecord, type Sale
 /** Shown in the read-only Transaction No. field of a new Sale: the database allocates the number on save. */
 export const NEW_SALE_TRANSACTION_NO = 'Auto-assigned on save (TR######)';
 
-export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = '' }: {
+export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = '', salesDateLimit = null }: {
   customers: SalesCustomerOption[];
   employees: SalesEmployeeOption[];
   sale?: SalesEditRecord;
   defaultSalesDate?: string;
+  /** Edit only: the Sales Date may not move past the earliest active Payment. */
+  salesDateLimit?: { maxDate: string; message: string } | null;
 }) {
   const isEditing = Boolean(sale);
   const router = useRouter();
@@ -35,6 +37,12 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
     setSaving(true);
     setError('');
     const form = new FormData(event.currentTarget);
+    const submittedDate = String(form.get('salesDate') ?? '');
+    if (salesDateLimit && submittedDate !== sale?.salesDate && submittedDate > salesDateLimit.maxDate) {
+      setError(salesDateLimit.message);
+      setSaving(false);
+      return;
+    }
     const body = {
       salesDate: String(form.get('salesDate') ?? ''),
       customerNo: String(form.get('customerNo') ?? ''),
@@ -88,8 +96,10 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
         </div>
         <div>
           <label htmlFor="sales-date" className="mb-1 block text-sm font-medium text-ink">Sales Date *</label>
-          <input id="sales-date" name="salesDate" type="date" required value={salesDate}
+          <input id="sales-date" name="salesDate" type="date" required value={salesDate} max={salesDateLimit && (!sale || sale.salesDate <= salesDateLimit.maxDate) ? salesDateLimit.maxDate : undefined}
+            aria-describedby={salesDateLimit ? 'sales-date-limit-hint' : undefined}
             onChange={(event) => setSalesDate(event.target.value)} className="form-input" />
+          {salesDateLimit && <p id="sales-date-limit-hint" className="mt-1 text-xs text-muted">On or before {salesDateLimit.maxDate}, the earliest active Payment date.</p>}
         </div>
         <div>
           <label htmlFor="sales-customer" className="mb-1 block text-sm font-medium text-ink">Customer *</label>

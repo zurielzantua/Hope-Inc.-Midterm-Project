@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../erp-shell';
 import { ListSearch } from '../../list-search';
 import { RecordStatusTabs } from '../../record-status-tabs';
+import { PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { loadSalesList } from '@/lib/sales';
 import { formatSalesAmount } from '@/lib/sales-format';
 import { salesDependencies } from '@/lib/sales-server';
@@ -29,9 +30,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const canViewDetails = rights.includes('view_sale_detail');
   const canAddDetails = rights.includes('add_sale_detail');
   const canOpenDetails = canViewDetails || canAddDetails;
+  const canManagePayments = isManager;
   const canEditSale = rights.includes('edit_sale');
-  // Fig. 23: one trailing Actions column (Details / Edit) instead of a column per action.
-  const hasRowActions = canOpenDetails || canEditSale;
+  // Fig. 23: one trailing Actions column (Details / Payments / Edit) instead of a column per action.
+  const hasRowActions = canOpenDetails || canManagePayments || canEditSale;
   const notice = params.notice === 'created'
     ? 'Sale created. Its transaction number is shown in the list.'
     : params.notice === 'updated' ? 'Sale updated successfully.' : null;
@@ -53,6 +55,9 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
           {canAddSale && <Link href="/erp/modules/sales/new" className="button-primary">New Sale</Link>}
         </div>
 
+        {!canManagePayments && (
+          <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
+        )}
         {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
 
         {result.kind === 'invalid' ? (
@@ -106,6 +111,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                             {canOpenDetails && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
                               className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
                               {canViewDetails ? 'Details' : 'Add Details'}
+                            </Link>}
+                            {canManagePayments && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/payments`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              Payments
                             </Link>}
                             {canEditSale && sale.recordStatus !== 'inactive' && <Link
                               href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
