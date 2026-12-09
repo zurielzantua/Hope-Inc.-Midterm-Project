@@ -3,6 +3,7 @@ import type { ErpModule } from '@/lib/auth/erp-modules';
 export type ProductListRole = 'user' | 'admin' | 'superadmin';
 export type ProductStatusFilter = 'active' | 'inactive' | 'all';
 export type ProductListFilters = { search: string; status: ProductStatusFilter };
+export type ProductStatusCounts = { active: number; inactive: number; all: number };
 export type ProductListAccess = { role: string; modules: ErpModule[]; rights?: string[]; unavailable: boolean };
 export type ProductListRow = {
   productCode: string;
@@ -17,10 +18,11 @@ type ProductListQuery = ProductListFilters & { role: ProductListRole };
 type Dependencies = {
   getAccess: () => Promise<ProductListAccess | null>;
   listProducts: (query: ProductListQuery) => Promise<ProductListRow[]>;
+  countProducts: (search: string) => Promise<ProductStatusCounts>;
 };
 type Access = { role: ProductListRole; modules: ErpModule[]; rights: string[] };
 export type ProductListResult =
-  | { kind: 'ok'; access: Access; filters: ProductListFilters; products: ProductListRow[] }
+  | { kind: 'ok'; access: Access; filters: ProductListFilters; products: ProductListRow[]; counts: ProductStatusCounts | null }
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'invalid'; access: Access; message: string }
@@ -65,15 +67,19 @@ export async function loadProductList(
   if (search.length > searchLimit || /[\u0000-\u001f\u007f]/.test(search)) {
     return { kind: 'invalid', access, message: `Search must be ${searchLimit} characters or fewer.` };
   }
-  if (current.role === 'user' && params.status !== undefined && params.status !== 'active') {
-    return { kind: 'forbidden' };
-  }
-
+  // Users only ever see active products. Like the Customer and HR lists, a status
+  // parameter from a User is ignored rather than refused, so a shared Admin link
+  // such as ?status=inactive still opens the module with the active list.
   const status = current.role === 'user' ? 'active' : (params.status as ProductStatusFilter | undefined) ?? 'all';
   const filters = { search, status };
   try {
-    const products = await deps.listProducts({ role: current.role, ...filters });
-    return { kind: 'ok', access, filters, products };
+    // Status tab counts (guide Fig. 9) are for Admin/Superadmin only; Users get no tabs.
+    // Counts follow the current search, like the HR list.
+    const [products, counts] = await Promise.all([
+      deps.listProducts({ role: current.role, ...filters }),
+      current.role === 'user' ? Promise.resolve(null) : deps.countProducts(search),
+    ]);
+    return { kind: 'ok', access, filters, products, counts };
   } catch {
     return { kind: 'unavailable', access };
   }
@@ -99,5 +105,10 @@ export async function handleProductListRequest(request: Request, deps: Dependenc
   if (result.kind === 'forbidden') return privateJson(403, { error: 'You do not have access to Product Management.' });
   if (result.kind === 'invalid') return privateJson(400, { error: result.message });
   if (result.kind === 'unavailable') return privateJson(503, { error: 'Product records are temporarily unavailable.' });
-  return privateJson(200, { products: result.products, search: result.filters.search, status: result.filters.status });
+  return privateJson(200, {
+    products: result.products,
+    search: result.filters.search,
+    status: result.filters.status,
+    ...(result.counts ? { counts: result.counts } : {}),
+  });
 }

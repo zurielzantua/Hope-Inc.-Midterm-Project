@@ -4,6 +4,7 @@ import { todayInManila } from '@/lib/price-history-server';
 import { productSearchFilter, type ProductListRow, type ProductListRole, type ProductStatusFilter } from '@/lib/product-list';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
+import { statusCountsFrom } from '@/lib/status-tabs';
 
 function nullableString(value: unknown) {
   if (value === null || typeof value === 'string') return value;
@@ -28,6 +29,13 @@ function mapProduct(value: unknown, role: ProductListRole): ProductListRow {
   return product;
 }
 
+function adminClient() {
+  const { url, key } = getSupabaseConfig();
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!secret) throw new Error('Server authentication configuration missing');
+  return createSupabaseAdminClient(url, secret, key);
+}
+
 export function productListDependencies() {
   return {
     getAccess: () => loadCurrentErpModules(),
@@ -36,10 +44,7 @@ export function productListDependencies() {
       status: ProductStatusFilter;
       search: string;
     }) {
-      const { url, key } = getSupabaseConfig();
-      const secret = process.env.SUPABASE_SECRET_KEY;
-      if (!secret) throw new Error('Server authentication configuration missing');
-      const admin = createSupabaseAdminClient(url, secret, key);
+      const admin = adminClient();
       const activeOnly = role === 'user' || status === 'active';
       const table = activeOnly ? 'product_active' : 'product';
       const columns = role === 'user' ? 'prodcode,description,unit' : 'prodcode,description,unit,is_deleted,stamp';
@@ -82,6 +87,15 @@ export function productListDependencies() {
         ...product,
         currentPrice: currentPrices.get(product.productCode) ?? null,
       }));
+    },
+    async countProducts(search: string) {
+      const admin = adminClient();
+      const [active, inactive] = await Promise.all([false, true].map((isDeleted) => {
+        const query = admin.from('product').select('prodcode', { count: 'exact', head: true }).eq('is_deleted', isDeleted);
+        return search ? query.or(productSearchFilter(search)) : query;
+      }));
+      if (active.error || inactive.error) throw active.error ?? inactive.error;
+      return statusCountsFrom(active.count, inactive.count);
     },
   };
 }

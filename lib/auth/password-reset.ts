@@ -5,7 +5,6 @@ type Dependencies = {
   appOrigin?: string;
   requestReset: (email: string, redirectTo: string) => Promise<void>;
   verifyRecovery: (tokenHash: string, type: 'recovery') => Promise<boolean>;
-  verifyRecoverySession: (accessToken: string, refreshToken: string) => Promise<boolean>;
   getRecoveryUser: () => Promise<boolean>;
   completeReset: (password: string) => Promise<CompletionResult>;
 };
@@ -23,7 +22,9 @@ function recoveryRedirect(appOrigin: string | undefined) {
   try {
     if (!appOrigin) return null;
     const origin = new URL(appOrigin);
-    const localHttp = process.env.NODE_ENV !== 'production' && origin.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(origin.hostname);
+    // Plain http is only acceptable for a loopback host (for example a local
+    // production build served by `next start`). Every other host needs https.
+    const localHttp = origin.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
     if ((!localHttp && origin.protocol !== 'https:') || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) return null;
     return new URL('/reset-password', origin.origin).toString();
   } catch {
@@ -90,18 +91,13 @@ export async function handleVerifyPasswordReset(request: Request, deps: Dependen
   const fields = Object.keys(body);
   const tokenHashRequest = fields.length === 1 && fields[0] === 'tokenHash' && typeof body.tokenHash === 'string' &&
     !!body.tokenHash && body.tokenHash.trim() === body.tokenHash && body.tokenHash.length <= 512;
-  const sessionRequest = fields.length === 2 && fields.includes('accessToken') && fields.includes('refreshToken') &&
-    typeof body.accessToken === 'string' && !!body.accessToken && body.accessToken.trim() === body.accessToken && body.accessToken.length <= 8192 &&
-    typeof body.refreshToken === 'string' && !!body.refreshToken && body.refreshToken.trim() === body.refreshToken && body.refreshToken.length <= 2048;
-  if (!tokenHashRequest && !sessionRequest) return json(400, { error: 'This reset link is invalid, expired, or already used.' });
+  if (!tokenHashRequest) return json(400, { error: 'This reset link is invalid, expired, or already used.' });
 
   try {
-    const verified = tokenHashRequest
-      ? await deps.verifyRecovery(body.tokenHash as string, 'recovery')
-      : await deps.verifyRecoverySession(body.accessToken as string, body.refreshToken as string);
+    const verified = await deps.verifyRecovery(body.tokenHash as string, 'recovery');
     if (!verified) return json(400, { error: 'This reset link is invalid, expired, or already used.' });
   } catch (error) {
-    if (tokenHashRequest && isInvalidRecoveryError(error)) return json(400, { error: 'This reset link is invalid, expired, or already used.' });
+    if (isInvalidRecoveryError(error)) return json(400, { error: 'This reset link is invalid, expired, or already used.' });
     return json(503, { error: 'Password reset is temporarily unavailable.' });
   }
   return json(200, { status: 'verified' });

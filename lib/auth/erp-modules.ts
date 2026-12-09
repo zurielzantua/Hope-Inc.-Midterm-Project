@@ -28,3 +28,22 @@ export function canAccessUserManagement(role: string): role is 'admin' | 'supera
 export function canAccessSystemSettings(role: string): boolean {
   return role === 'superadmin';
 }
+
+const ROLE_LABELS: Record<string, string> = { superadmin: 'Superadmin', admin: 'Admin', user: 'User' };
+
+/** Display label for a role code, as in the prototype's role badge. */
+export function roleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? 'User';
+}
+
+export type SignedInUser = { name: string; email: string; initial: string };
+
+/** Builds the header identity from the signed-in person's app_user row. */
+export function describeSignedInUser(profile: { first_name?: unknown; last_name?: unknown; email?: unknown } | null): SignedInUser | null {
+  if (!profile) return null;
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const email = text(profile.email);
+  const name = [text(profile.first_name), text(profile.last_name)].filter(Boolean).join(' ') || email;
+  if (!name) return null;
+  return { name, email, initial: Array.from(name)[0]!.toUpperCase() };
+}

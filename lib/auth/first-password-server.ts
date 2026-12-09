@@ -273,29 +273,34 @@ export function firstPasswordDependencies() {
     },
     async getSetupSession() {
       const client = await createSessionClient(true);
+      // Only the raw access token is taken from the cookie session. Its user
+      // object is never read: Supabase warns that it is not verified on the
+      // server. Identity comes from getUser(token) (checked by the Auth server)
+      // and getClaims(token) (verified JWT), which must name the same user.
       const { data: sessionData, error: sessionError } = await client.auth.getSession();
       if (sessionError) {
         if (isMissingSession(sessionError)) return null;
         throw sessionError;
       }
-      if (!sessionData.session) return null;
-      const session = sessionData.session;
-      const { data, error } = await client.auth.getUser(session.access_token);
+      const accessToken = sessionData.session?.access_token;
+      if (typeof accessToken !== 'string' || !accessToken) return null;
+      const { data, error } = await client.auth.getUser(accessToken);
       if (error) {
         if (isMissingSession(error)) return null;
         throw error;
       }
-      if (!data.user || data.user.id !== session.user.id) return null;
-      const { data: verified, error: claimsError } = await client.auth.getClaims(session.access_token);
+      if (!data.user) return null;
+      const { data: verified, error: claimsError } = await client.auth.getClaims(accessToken);
       if (claimsError) {
         if (isMissingSession(claimsError)) return null;
         throw claimsError;
       }
+      if (verified?.claims?.sub !== data.user.id) return null;
       const { data: authData, error: authError } = await adminClient().auth.admin.getUserById(data.user.id);
       if (authError) throw authError;
       const sessionId = readVerifiedSetupSession(verified?.claims, authData.user, data.user.id);
       if (!sessionId) return null;
-      return { userId: data.user.id, accessToken: session.access_token, sessionId };
+      return { userId: data.user.id, accessToken, sessionId };
     },
     async claimSetup(userId: string, sessionId: string) {
       if (accountDecision(await lookupAccount(userId)) !== 'setup-required') throw new Error('Account is no longer eligible');

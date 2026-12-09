@@ -119,6 +119,43 @@ in these variables. `.env.local` is ignored by Git; the example contains placeho
 
 Trusted server-side account checks and administrative operations use `SUPABASE_SECRET_KEY`. Set it in local `.env.local` and the deployment's server-only environment. Never rename it to a `NEXT_PUBLIC_*` variable or expose it to the browser. Public registration also requires IP-based rate limiting at the deployment edge before production use; this repository does not include a shared rate-limit service.
 
+### Continue with Google (optional)
+
+The Login and Register panels have a **Continue with Google** button (guide Fig. 3).
+It is shown disabled, with a short note, until Google sign-in is configured.
+
+How it works: the button posts to `/api/auth/google`, which starts a Supabase
+OAuth (PKCE) redirect to Google. Google returns to `/auth/callback`, which
+exchanges the code for a session and then applies the same account rules as
+password login and registration:
+
+- a Google account with no HOPE account becomes a new **User** in the
+  **pending** state. Nobody is approved automatically; the Superadmin approves it
+  in User Management, as for the registration form;
+- pending, blocked, deleted and not-yet-set-up accounts are refused with the
+  same messages as the password login, and the Google session is signed out;
+- if the email already belongs to a HOPE account that Supabase did not link to
+  the Google identity, sign-in is refused ("sign in with your email and password").
+
+Setup (needs your own Google Cloud OAuth client; never commit its secret):
+
+1. In Google Cloud Console create an OAuth client (Web application). Add the
+   Supabase callback as an authorized redirect URI:
+   `http://127.0.0.1:54321/auth/v1/callback` locally, or
+   `https://<project-ref>.supabase.co/auth/v1/callback` for the hosted project.
+2. Local Supabase: export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and
+   `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in your shell, set `enabled = true`
+   under `[auth.external.google]` in `supabase/config.toml` (keep that edit
+   local), and restart Supabase. Hosted Supabase: enable Google under
+   Authentication → Providers and paste the client ID and secret there.
+3. Make sure `<app url>/auth/callback` is an allowed redirect URL
+   (`additional_redirect_urls` locally already covers `http://127.0.0.1:3000/**`).
+4. Set `NEXT_PUBLIC_HOPE_GOOGLE_AUTH_ENABLED=true` in `.env.local` (or the
+   deployment environment) and restart Next.js.
+
+The callback logic is unit-tested with mocks (`tests/dev03-google-oauth.test.mjs`);
+the full Google round trip can only be checked with real Google credentials.
+
 ### S1-DEV-01: Supabase connection (issue #8)
 
 Prerequisite: Node.js 20.9 or newer. On Windows PowerShell use `npm.cmd`
@@ -157,8 +194,22 @@ Admins and Superadmins manage accounts through User Management; the Rights
 Management dialog assigns per-action access. New public registrations remain
 regular Users with Pending approval until a Superadmin approves them.
 
-The protected `/erp` dashboard shows module tiles only when the signed-in account
-has an active right in that module. Module access is rechecked on direct URL
+Module visibility on the protected `/erp` dashboard and sidebar (guide §1.2,
+§3.2, §3.8):
+
+- **Superadmin and Admin** see every module and have every action right. The
+  dashboard shows live counts and all Quick Actions.
+- **User** sees only the modules switched on for that account in the Rights
+  dialog (`user_module_access`). A module that is on but has no action rights is
+  read-only: the User can open and search it, and the Add, Edit and Delete
+  buttons stay hidden. Action rights (`user_permission`) unlock individual
+  buttons, and an active right always switches its module on. Quick Actions the
+  User has no right for are greyed out.
+- A User with no modules and no rights sees a "No modules are assigned to your
+  account yet" message.
+
+Buttons are not the only check: every page and API route rechecks the role,
+module access and action right on the server. Module access is rechecked on direct URL
 requests. Admins and Superadmins can open User Management; only Superadmins can
 open System Settings. Pending, blocked, deleted, and unauthorized accounts are
 denied protected access.

@@ -17,7 +17,7 @@ export function ProductStatusAction({ productCode, isDeleted, canDelete, canRest
 
   async function changeStatus() {
     if (saving) return;
-    if (nextIsDeleted && !window.confirm('Move this product to Inactive? It can be restored later.')) return;
+    if (nextIsDeleted && !window.confirm('Mark this product as inactive? A product with active prices cannot be deleted; delete its prices first.')) return;
     setSaving(true);
     setError('');
     try {
@@ -46,7 +46,7 @@ export function ProductStatusAction({ productCode, isDeleted, canDelete, canRest
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <button type="button" onClick={changeStatus} disabled={saving} aria-busy={saving} className="text-sm font-semibold text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-60">
-        {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Soft delete'}
+        {saving ? 'Saving…' : isDeleted ? 'Restore' : 'Delete'}
       </button>
       {error && <span role="alert" className="max-w-56 text-xs text-error">{error}</span>}
     </span>
