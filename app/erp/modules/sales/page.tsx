@@ -26,7 +26,12 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
   const { role, modules, rights } = result.access;
   const isManager = role === 'admin' || role === 'superadmin';
   const canAddSale = rights.includes('add_sale');
+  const canViewDetails = rights.includes('view_sale_detail');
+  const canAddDetails = rights.includes('add_sale_detail');
+  const canOpenDetails = canViewDetails || canAddDetails;
   const canEditSale = rights.includes('edit_sale');
+  // Fig. 23: one trailing Actions column (Details / Edit) instead of a column per action.
+  const hasRowActions = canOpenDetails || canEditSale;
   const notice = params.notice === 'created'
     ? 'Sale created. Its transaction number is shown in the list.'
     : params.notice === 'updated' ? 'Sale updated successfully.' : null;
@@ -81,7 +86,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       <th scope="col" className="px-4 py-3">Total</th>
                       {isManager && <th scope="col" className="px-4 py-3">Status</th>}
                       {isManager && <th scope="col" className="px-4 py-3">Stamp</th>}
-                      {canEditSale && <th scope="col" className="px-4 py-3">Actions</th>}
+                      {hasRowActions && <th scope="col" className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -96,9 +101,13 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         </td>
                         {isManager && <td className="whitespace-nowrap px-4 py-3">{sale.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>}
                         {isManager && <td className="px-4 py-3">{sale.stamp || '—'}</td>}
-                        {canEditSale && <td className="whitespace-nowrap px-4 py-3">
+                        {hasRowActions && <td className="whitespace-nowrap px-4 py-3">
                           <div className="flex flex-wrap gap-3">
-                            {sale.recordStatus !== 'inactive' && <Link
+                            {canOpenDetails && <Link href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/details`}
+                              className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+                              {canViewDetails ? 'Details' : 'Add Details'}
+                            </Link>}
+                            {canEditSale && sale.recordStatus !== 'inactive' && <Link
                               href={`/erp/modules/sales/${encodeURIComponent(sale.transactionNo)}/edit`}
                               className="font-medium text-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
                               Edit
