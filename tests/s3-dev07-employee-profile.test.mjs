@@ -12,7 +12,8 @@ test('Employee list links to the profile without revealing extra fields in the l
 test('Profile separates employment from record status and gates birth date by manager role', async () => {
   const page = await readFile(new URL('../app/erp/modules/human-resources/employees/[empNo]/profile/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /employee\.separationDate \? 'Separated' : 'Employed'/);
-  assert.match(page, /employee\.recordStatus === 'inactive' \? 'Inactive' : 'Active'/);
+  assert.match(page, /const isActiveRecord = employee\.recordStatus !== 'inactive'/);
+  assert.match(page, /isManager && .*<RecordStatusBadge inactive=\{!isActiveRecord\}/);
   assert.match(page, /isManager && .*Birth Date/s);
   assert.match(page, /getEmployeeForEdit\(empNo\.toUpperCase\(\), access\.role\)/);
 });

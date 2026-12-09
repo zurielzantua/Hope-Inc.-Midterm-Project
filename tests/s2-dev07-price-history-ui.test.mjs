@@ -62,7 +62,10 @@ test('shared money formatter shows dollars with two decimals and a dash for no v
 });
 
 async function loadPricePage() {
+  const ui = ['EmptyState', 'LinkButton', 'Notice', 'PageHeader', 'RowActions', 'RowHeader', 'StatusBadge', 'Table', 'Td', 'Th', 'THead', 'Toolbar', 'rowClass'];
   const source = (await read('../app/erp/modules/product/[prodCode]/price-history/page.tsx'))
+    .replace("from '@/app/ui'", `from '${uri(`${ui.map((name) => `export function ${name}() {}`).join('\n')}\nexport const formatDate = (date) => date;`)}'`)
+    .replace("from '@phosphor-icons/react/dist/ssr'", `from '${uri('export function Plus() {}')}'`)
     .replace("from 'next/link'", `from '${uri('export default function Link() {}')}'`)
     .replace("from 'next/navigation'", `from '${uri("export const redirect = (p) => { throw new Error('redirect:' + p); }; export const notFound = () => { throw new Error('not-found'); };")}'`)
     .replace("from '@/lib/price-history'", `from '${uri(`export { priceHistoryStatusView } from '${priceHistoryModule}'; export const loadPriceHistoryPage = async () => globalThis.__priceResult;`)}'`)
@@ -100,15 +103,15 @@ test('Price History page shows status tabs for managers only and formats money w
 
 test('Product list matches Fig. 11: no separate Price History column, Prices first in Actions', async () => {
   const page = await read('../app/erp/modules/product/page.tsx');
-  assert.doesNotMatch(page, /Price History<\/th>/);
-  const actions = page.slice(page.indexOf('<div className="flex flex-wrap items-center gap-3">'));
-  assert.ok(actions.indexOf('>Prices</Link>') < actions.indexOf('>Edit</Link>'));
-  assert.match(page, /<th scope="col" className="px-4 py-3">Actions<\/th>/);
+  assert.doesNotMatch(page, /Price History<\/Th>/);
+  const actions = page.match(/<RowActions>([\s\S]+?)<\/RowActions>/)[1];
+  assert.match(actions, />\s*Prices\s*<\/LinkButton>[\s\S]+>\s*Edit\s*<\/LinkButton>/);
+  assert.match(page, /<Th>Actions<\/Th>/);
 });
 
 test('price row action reads Delete with prototype-style confirmation', async () => {
   const action = await read('../app/erp/modules/product/price-history/price-status-action.tsx');
   assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
   assert.doesNotMatch(action, /Soft[- ]delete/i);
-  assert.match(action, /window\.confirm\('Mark this price entry as inactive\?/);
+  assert.match(action, /<ConfirmDialog[\s\S]*message=\{.*Mark this price entry as inactive\?[\s\S]*onConfirm=\{.*changeStatus\(\)/);
 });

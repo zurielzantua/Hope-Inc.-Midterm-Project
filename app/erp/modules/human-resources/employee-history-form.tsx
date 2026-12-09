@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { FormActions, Notice, PageHeader } from '@/app/ui';
 import { useRouter } from 'next/navigation';
 import type { HistoryDepartmentOption, HistoryEmployee, HistoryJobOption, JobHistoryEditRecord } from '@/lib/job-history';
 
@@ -73,10 +73,10 @@ export function EmployeeHistoryForm({ mode, employee, jobs, departments, history
     : '/erp/modules/human-resources/employees';
 
   return (
-    <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-      <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources / Employees / Job History</p>
-      <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{isEdit ? 'Edit Job History' : 'Add Job History'}</h1>
-      <p className="mt-2 text-sm text-muted">Employee {employee.employeeNo} · {[employee.firstName, employee.lastName].filter(Boolean).join(' ')}</p>
+    <form onSubmit={submit} aria-busy={saving} className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
+      <PageHeader title={isEdit ? 'Edit Job History' : 'Add Job History'}
+        description={`Employee ${employee.employeeNo} · ${[employee.firstName, employee.lastName].filter(Boolean).join(' ')}`}
+        breadcrumbs={[{ label: canViewHistory ? 'Job History' : 'Employees', href: cancelHref }, { label: isEdit ? 'Edit Entry' : 'Add Entry' }]} />
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
@@ -123,14 +123,8 @@ export function EmployeeHistoryForm({ mode, employee, jobs, departments, history
           Record Status: {history.recordStatus === 'inactive' ? 'Inactive' : 'Active'} · Stamp: {history.stamp || '—'}
         </p>
       )}
-      {error && <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
-
-      <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-        <Link href={cancelHref} className="button-secondary">Cancel</Link>
-        <button type="submit" disabled={saving} className="button-primary disabled:cursor-wait disabled:opacity-60">
-          {saving ? 'Saving…' : isEdit ? 'Save History' : 'Add History'}
-        </button>
-      </div>
+      {error && <Notice tone="error" className="mt-4">{error}</Notice>}
+      <FormActions cancelHref={cancelHref} submitLabel={isEdit ? 'Save History' : 'Add History'} pending={saving} />
     </form>
   );
 }

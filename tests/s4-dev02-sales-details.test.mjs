@@ -359,10 +359,10 @@ test('Sale Details status tabs: managers get counts and a filter, Users stay on 
 
 test('Sales list keeps one trailing Actions column holding Details and Edit', async () => {
   const page = await readFile(new URL('../app/erp/modules/sales/page.tsx', import.meta.url), 'utf8');
-  const headers = [...page.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]);
+  const headers = [...page.matchAll(/<Th(?: numeric)?>([^<]+)<\/Th>/g)].map((m) => m[1]);
   assert.deepEqual(headers.slice(-3), ['Status', 'Stamp', 'Actions']);
-  assert.doesNotMatch(page, />Sale Detail<\/th>|>Edit<\/th>/);
-  const actions = page.slice(page.indexOf('{hasRowActions && <td'));
+  assert.doesNotMatch(page, />Sale Detail<\/Th>|>Edit<\/Th>/);
+  const actions = page.match(/\{hasRowActions && <Td[^>]*>([\s\S]+?)<\/Td>\}/)[1];
   assert.match(actions, /'Details' : 'Add Details'/);
   assert.match(actions, /canEditSale && sale\.recordStatus !== 'inactive'/);
 });

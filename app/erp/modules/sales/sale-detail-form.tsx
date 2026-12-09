@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { SaleProductOption } from '@/lib/sales-details';
+import { Button, Notice, formatMoney } from '@/app/ui';
 
 export function SaleDetailForm({ transactionNo, products, mode, oldProductCode, initialProductCode = '', initialQuantity = '1' }: {
   transactionNo: string;
@@ -19,6 +20,7 @@ export function SaleDetailForm({ transactionNo, products, mode, oldProductCode, 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const selected = products.find((product) => product.productCode === productCode);
+  const usesEffectivePrice = mode === 'add' || productCode !== oldProductCode;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,17 +59,19 @@ export function SaleDetailForm({ transactionNo, products, mode, oldProductCode, 
   }
 
   return (
-    <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft">
-      <h2 className="font-display text-lg font-bold text-navy">{mode === 'add' ? 'Add Sale Detail' : 'Edit Sale Detail'}</h2>
-      <p className="mt-1 text-sm text-muted">Unit price is selected from active Price History effective on the Sales Date.</p>
+    <form onSubmit={submit} aria-busy={saving} className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
+      {mode === 'add' ? <h2 className="text-section">Add Sale Detail</h2> : <h1 className="text-title">Edit Sale Detail</h1>}
+      <p className="mt-1 text-sm text-muted">{mode === 'add'
+        ? 'A new line uses the price in effect on the Sales Date.'
+        : 'Changing quantity keeps the recorded unit price. Changing the product uses its price in effect on the Sales Date.'}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
-        <div className="sm:col-span-2">
+        <div className="min-w-0 sm:col-span-2">
           <label htmlFor="sale-detail-product" className="mb-1 block text-sm font-medium text-ink">Product *</label>
           <select id="sale-detail-product" value={productCode} onChange={(event) => setProductCode(event.target.value)}
             required disabled={saving || products.length === 0} className="form-input">
             <option value="" disabled>Select an eligible Product</option>
             {products.map((product) => <option key={product.productCode} value={product.productCode}>
-              {product.productCode}{product.description ? ` · ${product.description}` : ''} · {product.unitPrice ?? 'No eligible price'}
+              {product.productCode}{product.description ? ` · ${product.description}` : ''}
             </option>)}
           </select>
           {products.length === 0 && <p className="mt-1 text-sm text-muted">No active Product has a price effective on this Sales Date.</p>}
@@ -79,13 +83,13 @@ export function SaleDetailForm({ transactionNo, products, mode, oldProductCode, 
             disabled={saving} className="form-input" />
         </div>
       </div>
-      {selected && <p className="mt-3 text-sm text-ink">Effective unit price: {selected.unitPrice ?? 'Unavailable'}</p>}
-      {error && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
+      {selected && usesEffectivePrice && <p role="status" className="mt-3 text-sm text-ink">
+        Unit price on the Sales Date: <strong className="tabular-nums">{selected.unitPrice === null ? 'Unavailable' : formatMoney(selected.unitPrice)}</strong>
+      </p>}
+      {error && <Notice tone="error" className="mt-4">{error}</Notice>}
       <div className="mt-5 flex flex-wrap justify-end gap-3 border-t border-line pt-4">
         <Link href={`/erp/modules/sales/${encodeURIComponent(transactionNo)}/details`} className="button-secondary">Cancel</Link>
-        <button type="submit" disabled={saving || products.length === 0} className="button-primary disabled:cursor-not-allowed disabled:opacity-60">
-          {saving ? 'Saving…' : mode === 'add' ? 'Add Line' : 'Save Changes'}
-        </button>
+        <Button type="submit" disabled={products.length === 0} pending={saving}>{mode === 'add' ? 'Add Line' : 'Save Changes'}</Button>
       </div>
     </form>
   );

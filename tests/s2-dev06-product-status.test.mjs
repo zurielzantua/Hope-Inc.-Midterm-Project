@@ -204,8 +204,8 @@ test('Delete controls follow delete_product while manager Restore stays availabl
   assert.match(page, /const canRestore = isManager/);
   assert.match(page, /product\.status === 'inactive' \? canRestore : canDelete/);
   assert.match(page, /<ProductStatusAction/);
-  assert.match(page, /canAdd && <Link href="\/erp\/modules\/product\/new"/);
-  assert.match(page, /canEdit && product\.status !== 'inactive' && <Link href=\{`\/erp\/modules\/product/);
+  assert.match(page, /canAdd && <LinkButton href="\/erp\/modules\/product\/new"/);
+  assert.match(page, /canEdit && product\.status !== 'inactive' && <LinkButton[^>]+href=\{`\/erp\/modules\/product/);
   assert.match(action, /\/api\/product\/.*\/status/);
 
   const serverList = await readFile(new URL('../lib/product-list-server.ts', import.meta.url), 'utf8');
@@ -218,7 +218,8 @@ test('Product row action reads Delete with the prototype confirmation (guide Fig
   assert.match(action, /isDeleted \? 'Restore' : 'Delete'/);
   assert.doesNotMatch(action, /Soft delete/);
   // The confirmation states the real rule: deletion is refused while active prices exist.
-  assert.match(action, /window\.confirm\('Mark this product as inactive\? A product with active prices cannot be deleted; delete its prices first\.'\)/);
+  assert.match(action, /'Mark this product as inactive\? A product with active prices cannot be deleted; delete its prices first\.'/);
+  assert.match(action, /<ConfirmDialog[\s\S]*message=\{nextIsDeleted \? DELETE_MESSAGE : RESTORE_MESSAGE\}[\s\S]*onConfirm=\{changeStatus\}/);
   assert.doesNotMatch(action, /Related prices stay in history/);
   // The server's refusal message is still shown to the user.
   assert.match(action, /typeof result\?\.message === 'string' \? result\.message/);

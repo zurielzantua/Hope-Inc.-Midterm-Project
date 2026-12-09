@@ -8,6 +8,7 @@ import { ErpShell } from '../../../../../erp-shell';
 import { HrSectionNavigation } from '../../../hr-section-navigation';
 import { EmployeeHistoryTimeline } from '../../../employee-history-timeline';
 import { EmployeeStatusAction } from '../../../employee-status-action';
+import { EmploymentBadge, RecordStatusBadge } from '../../../hr-badges';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,17 +51,13 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/human-resources">
-      <header className="rounded-md bg-navy px-5 py-4 text-white">
-        <p className="text-sm font-semibold">HOPE, INC. / ERP SYSTEM</p>
-        <p className="text-xs text-white/70">ERP · HUMAN RESOURCES</p>
-      </header>
       <HrSectionNavigation current="employees" />
 
       <section className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources / Employees</p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">Employee Profile</h1>
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Human Resources / Employees</p>
+            <h1 className="text-title text-ink">Employee Profile</h1>
             <p className="mt-2 text-sm text-muted">{employee.employeeNo} · {[employee.firstName, employee.lastName].filter(Boolean).join(' ')}</p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -77,9 +74,9 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
           <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Gender</dt><dd className="mt-1 text-sm text-ink">{employee.gender || '—'}</dd></div>
           {isManager && <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Birth Date</dt><dd className="mt-1 text-sm text-ink">{employee.birthDate || '—'}</dd></div>}
           <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Hire Date</dt><dd className="mt-1 text-sm text-ink">{employee.hireDate || '—'}</dd></div>
-          <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Employment</dt><dd className="mt-1 text-sm text-ink">{employee.separationDate ? 'Separated' : 'Employed'}</dd></div>
+          <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Employment</dt><dd className="mt-1"><EmploymentBadge label={employee.separationDate ? 'Separated' : 'Employed'} /></dd></div>
           {employee.separationDate && <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Separation Date</dt><dd className="mt-1 text-sm text-ink">{employee.separationDate}</dd></div>}
-          {isManager && <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Record Status</dt><dd className="mt-1 text-sm text-ink">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</dd></div>}
+          {isManager && <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Record Status</dt><dd className="mt-1"><RecordStatusBadge inactive={!isActiveRecord} /></dd></div>}
           {isManager && <div className="rounded-md border border-line bg-cloud p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Stamp</dt><dd className="mt-1 text-sm text-ink">{employee.stamp || '—'}</dd></div>}
         </dl>
       </section>
@@ -93,7 +90,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
         <p role="alert" className="rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">Job History could not be loaded. Refresh or contact an administrator.</p>
       ) : !canViewHistory || history?.kind === 'forbidden' ? (
         <section className="rounded-md border border-line bg-cloud p-5">
-          <h2 className="font-semibold text-navy">Job History is restricted</h2>
+          <h2 className="font-semibold text-ink">Job History is restricted</h2>
           <p className="mt-1 text-sm text-muted">View Job History must be assigned to see current or historical positions and salary.</p>
         </section>
       ) : history?.kind === 'not_found' ? (
@@ -101,7 +98,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: Empl
       ) : null}
 
       <div className="border-t border-line pt-4">
-        <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-teal underline">Back to Employees</Link>
+        <Link href="/erp/modules/human-resources/employees" className="text-sm font-medium text-primary underline">Back to Employees</Link>
       </div>
     </ErpShell>
   );

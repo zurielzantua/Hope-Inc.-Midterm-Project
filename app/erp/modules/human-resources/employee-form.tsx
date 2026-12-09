@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { EmployeeFormRecord } from '@/lib/employee-mutations-server';
 import { BIRTH_AFTER_HIRE_MESSAGE, SEPARATION_BEFORE_HIRE_MESSAGE } from '@/lib/employee-mutations';
+import { FormActions, FormField, Notice, PageHeader } from '@/app/ui';
+import { RecordStatusBadge } from './hr-badges';
 
 type EmployeeFormProps = { mode: 'add' | 'edit'; role: string; employee?: EmployeeFormRecord };
 
@@ -12,11 +13,19 @@ export function EmployeeForm({ mode, role, employee }: EmployeeFormProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const errorRegion = useRef<HTMLDivElement>(null);
   const isEdit = mode === 'edit';
   const isManager = role === 'admin' || role === 'superadmin';
+  const birthDateError = error === BIRTH_AFTER_HIRE_MESSAGE ? error : undefined;
+  const separationError = error === SEPARATION_BEFORE_HIRE_MESSAGE ? error : undefined;
+
+  useEffect(() => {
+    if (error) errorRegion.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+  }, [error]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError('');
     const form = new FormData(event.currentTarget);
@@ -64,19 +73,23 @@ export function EmployeeForm({ mode, role, employee }: EmployeeFormProps) {
 
   return (
     <>
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Human Resources / Employees</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{isEdit ? 'Edit Employee' : 'Add Employee'}</h1>
-        <p className="mt-2 text-sm text-muted">Record the employee details. Separation is distinct from soft deletion.</p>
-      </header>
+      <PageHeader title={isEdit ? 'Edit Employee' : 'Add Employee'}
+        description="Record personal and employment details."
+        breadcrumbs={[{ label: 'Employees', href: '/erp/modules/human-resources/employees' }, { label: isEdit ? 'Edit Employee' : 'Add Employee' }]} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_23rem]">
-        <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-          <h2 className="border-b border-line pb-3 text-lg font-bold text-navy">Employee information</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <form onSubmit={submit} aria-busy={saving} className="min-w-0 rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
+          <div ref={errorRegion}>
+            {error && <Notice tone="error" title="The employee was not saved" focusable className="mb-4">
+              {birthDateError ? <a href="#birthDate" className="button-link">{error}</a>
+                : separationError ? <a href="#separationDate" className="button-link">{error}</a> : error}
+            </Notice>}
+          </div>
+          <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <legend className="mb-3 text-section">Personal details</legend>
             <div>
               <label htmlFor="employeeNo" className="mb-1 block text-sm font-medium text-ink">Employee No. *</label>
-              <input id="employeeNo" name="employeeNo" required minLength={1} maxLength={5} pattern="[A-Za-z0-9-]{1,5}"
+              <input id="employeeNo" name="employeeNo" required minLength={1} maxLength={5} pattern={String.raw`[A-Za-z0-9\-]{1,5}`}
                 readOnly={isEdit} defaultValue={employee?.employeeNo ?? ''} placeholder="e.g. E-004" className="form-input" />
             </div>
             <div>
@@ -98,25 +111,26 @@ export function EmployeeForm({ mode, role, employee }: EmployeeFormProps) {
                 placeholder="Last name" className="form-input" />
             </div>
             {isManager && (
-              <div>
-                <label htmlFor="birthDate" className="mb-1 block text-sm font-medium text-ink">Birth Date</label>
-                <input id="birthDate" name="birthDate" type="date" defaultValue={employee?.birthDate ?? ''} className="form-input" />
-              </div>
+              <FormField id="birthDate" label="Birth Date" error={birthDateError}>
+                {(field) => <input {...field} name="birthDate" type="date" defaultValue={employee?.birthDate ?? ''} className="form-input" />}
+              </FormField>
             )}
+          </fieldset>
+          <fieldset className="mt-5 grid min-w-0 gap-4 border-t border-line pt-3 sm:grid-cols-2">
+            <legend className="pr-2 text-section">Employment dates</legend>
             <div>
               <label htmlFor="hireDate" className="mb-1 block text-sm font-medium text-ink">Hire Date *</label>
               <input id="hireDate" name="hireDate" type="date" required defaultValue={employee?.hireDate ?? ''} className="form-input" />
             </div>
-            <div>
-              <label htmlFor="separationDate" className="mb-1 block text-sm font-medium text-ink">Separation Date</label>
-              <input id="separationDate" name="separationDate" type="date" defaultValue={employee?.separationDate ?? ''} className="form-input" />
-            </div>
-          </div>
+            <FormField id="separationDate" label="Separation Date" error={separationError} hint="Leave blank if still employed. Separation keeps the record active.">
+              {(field) => <input {...field} name="separationDate" type="date" defaultValue={employee?.separationDate ?? ''} className="form-input" />}
+            </FormField>
+          </fieldset>
 
           {isEdit && isManager && employee && (
             <section aria-label="Employee record status" className="mt-5 rounded-md border border-line bg-cloud p-4">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Record Status / Stamp (system generated)</h3>
-              <p className="mt-2 text-sm font-semibold text-ink">{employee.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</p>
+              <p className="mt-2"><RecordStatusBadge inactive={employee.recordStatus === 'inactive'} /></p>
               <p className="mt-1 text-sm text-muted">{employee.stamp || '—'}</p>
             </section>
           )}
@@ -127,18 +141,11 @@ export function EmployeeForm({ mode, role, employee }: EmployeeFormProps) {
             </p>
           )}
 
-          {error && <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
-
-          <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-            <Link href="/erp/modules/human-resources/employees" className="button-secondary">Cancel</Link>
-            <button type="submit" disabled={saving} className="button-primary disabled:cursor-wait disabled:opacity-60">
-              {saving ? 'Saving…' : isEdit ? 'Save Employee' : 'Add Employee'}
-            </button>
-          </div>
+          <FormActions cancelHref="/erp/modules/human-resources/employees" submitLabel={isEdit ? 'Save Employee' : 'Add Employee'} pending={saving} />
         </form>
 
         <aside className="h-fit rounded-md border border-teal/20 bg-teal/5 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-teal">Rights &amp; validation</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-primary">Rights &amp; validation</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink">
             <li>This form requires the assigned Add or Edit Employee right.</li>
             <li>Employee No. is unique and cannot be changed after creation.</li>

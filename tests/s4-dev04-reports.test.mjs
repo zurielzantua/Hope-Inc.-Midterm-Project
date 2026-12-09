@@ -254,7 +254,10 @@ test('Report index follows the guide section 3.7 order', async () => {
   assert.deepEqual(result.reports.map(({ title }) => title), ['Top Customers', 'Product Master List', 'Top Products',
     'Active Employees', 'All Employees', 'Employee Job History', 'Top Sales']);
   const page = await readFile(new URL('../app/erp/modules/reports/[reportCode]/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /result\.report\.filters && \(/);
+  assert.match(page, /const \{ report \} = result;/);
+  assert.match(page, /report\.filters && \(/);
+  const directory = await readFile(new URL('../app/erp/modules/reports/page.tsx', import.meta.url), 'utf8');
+  assert.match(directory, /result\.reports\.map\(\(report\)/);
   assert.doesNotMatch(page, /select_filters/);
 });
 
@@ -424,8 +427,9 @@ test('Report pages provide print/PDF and Employee History selection without sens
   assert.match(printButton, />Print<\/button>/);
   assert.match(printButton, />Save as PDF<\/button>/);
   assert.match(printButton, /print:hidden/);
-  assert.match(reportPage, /← Reports<\/Link>/);
-  assert.match(reportPage, /print:hidden">← Reports/);
+  assert.match(reportPage, /breadcrumbs=\{\[\{ label: 'Reports', href: INDEX_PATH \}/);
+  const breadcrumbs = await readFile(new URL('../app/ui/breadcrumbs.tsx', import.meta.url), 'utf8');
+  assert.match(breadcrumbs, /print:hidden/);
   const shell = await readFile(new URL('../app/erp/erp-shell.tsx', import.meta.url), 'utf8');
   assert.match(shell, /<aside className="[^"]*print:hidden/);
   const css = await readFile(new URL('../app/globals.css', import.meta.url), 'utf8');

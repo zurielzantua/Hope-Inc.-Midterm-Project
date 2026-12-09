@@ -58,9 +58,9 @@ test('Sales list uses the shared ListSearch box: debounced, URL-driven, never fi
 
 test('Sales list columns follow Fig. 23: Employee, then Status, Stamp and one trailing Actions column', async () => {
   const page = await read('../app/erp/modules/sales/page.tsx');
-  const headers = [...page.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]);
+  const headers = [...page.matchAll(/<Th(?: numeric)?>([^<]+)<\/Th>/g)].map((m) => m[1]);
   assert.deepEqual(headers, ['Transaction No.', 'Sales Date', 'Customer', 'Employee', 'Total', 'Status', 'Stamp', 'Actions']);
-  assert.doesNotMatch(page, /Salesperson<\/th>|Record Status/);
+  assert.doesNotMatch(page, /Salesperson<\/Th>|Record Status/);
   assert.match(page, /formatSalesAmount\(sale\.totalAmount\)/);
 });
 
@@ -71,7 +71,7 @@ test('New Sale shows a read-only, never-submitted Transaction No. and defaults t
   assert.doesNotMatch(field, /name=/);
   assert.match(field, /value=\{sale\?\.transactionNo \?\? NEW_SALE_TRANSACTION_NO\}/);
   assert.match(form, /useState\(sale\?\.salesDate \?\? defaultSalesDate\)/);
-  assert.match(form, /Employee \(Salesperson\) \*/);
+  assert.match(form, /label="Employee \(Salesperson\)" required/);
   assert.match(form, /'Update Sale' : 'Save Sale'/);
   const body = form.slice(form.indexOf('const body = {'), form.indexOf('};', form.indexOf('const body = {')));
   assert.doesNotMatch(body, /transNo|transactionNo/, 'the client never sends a transaction number');

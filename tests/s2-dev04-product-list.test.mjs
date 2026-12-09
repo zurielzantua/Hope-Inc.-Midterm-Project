@@ -236,7 +236,7 @@ test('No eligible price remains distinct from a batch RPC failure', async () => 
     (error) => error.message === 'private RPC detail',
   );
   const page = await readFile(new URL('../app/erp/modules/product/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /formatPrice\(product\.currentPrice\)/);
+  assert.match(page, /formatMoney\(product\.currentPrice\)/);
 });
 
 test('Empty product results skip the price RPC and malformed batch rows fail closed', async () => {
@@ -309,11 +309,11 @@ test('Data access errors fail closed and the Product page performs the same serv
   assert.match(page, /loadProductList\(/);
   assert.match(page, /result\.kind === 'unauthenticated'.*redirect\('\/'\)/s);
   assert.match(page, /result\.kind === 'forbidden'.*notFound\(\)/s);
-  assert.match(page, /isManager && <th scope="col" className="px-4 py-3">Status/);
-  assert.match(page, /isManager && <th scope="col" className="px-4 py-3">Stamp/);
+  assert.match(page, /isManager && <Th>Status<\/Th>/);
+  assert.match(page, /isManager && <Th>Stamp<\/Th>/);
   assert.match(page, /rights\.includes\('add_product'\)/);
   assert.match(page, /rights\.includes\('edit_product'\)/);
-  assert.match(page, /product\/new/);
+  assert.match(page, /href="\/erp\/modules\/product\/new"/);
   assert.match(page, /\/edit/);
 });
 
@@ -386,7 +386,10 @@ function findElements(node, predicate, found = []) {
 }
 
 test('Product page shows status tabs with counts to managers only and drops the status select', async () => {
+  const ui = ['EmptyState', 'LinkButton', 'Notice', 'PageHeader', 'RowActions', 'RowHeader', 'StatusBadge', 'Table', 'Td', 'Th', 'THead', 'Toolbar', 'formatMoney', 'rowClass'];
   const pageSource = (await readFile(new URL('../app/erp/modules/product/page.tsx', import.meta.url), 'utf8'))
+    .replace("from '@/app/ui'", `from '${uri(ui.map((name) => `export function ${name}() {}`).join('\n'))}'`)
+    .replace("from '@phosphor-icons/react/dist/ssr'", `from '${uri('export function Plus() {}')}'`)
     .replace("from 'next/link'", `from '${uri('export default function Link() {}')}'`)
     .replace("from 'next/navigation'", `from '${uri("export const redirect = (path) => { throw new Error('redirect:' + path); }; export const notFound = () => { throw new Error('not-found'); };")}'`)
     .replace("from '@/lib/product-list-server'", `from '${uri('export const productListDependencies = () => ({});')}'`)
@@ -429,8 +432,8 @@ test('Product page shows status tabs with counts to managers only and drops the 
 
 test('Product list headers use the guide wording (Fig. 11)', async () => {
   const page = await readFile(new URL('../app/erp/modules/product/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, />Product Code<\/th>/);
-  assert.match(page, />Current Price<\/th>/);
+  assert.match(page, /<Th>Product Code<\/Th>/);
+  assert.match(page, /<Th numeric>Current Price<\/Th>/);
 });
 
 test('Status tabs component links Active / Inactive / All with counts and keeps the search', async () => {

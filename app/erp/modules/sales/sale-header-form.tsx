@@ -1,12 +1,17 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { isEmployedOn, type SalesCustomerOption, type SalesEditRecord, type SalesEmployeeOption } from '@/lib/sales';
+import { Button, LinkButton } from '@/app/ui/button';
+import { FormField } from '@/app/ui/form-field';
+import { Notice } from '@/app/ui/notice';
+import { PageHeader } from '@/app/ui/page-header';
 
 /** Shown in the read-only Transaction No. field of a new Sale: the database allocates the number on save. */
 export const NEW_SALE_TRANSACTION_NO = 'Auto-assigned on save (TR######)';
+
+const LIST_PATH = '/erp/modules/sales';
 
 export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = '', salesDateLimit = null }: {
   customers: SalesCustomerOption[];
@@ -20,6 +25,7 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const errorRef = useRef<HTMLDivElement>(null);
   const [salesDate, setSalesDate] = useState(sale?.salesDate ?? defaultSalesDate);
   const [employeeNo, setEmployeeNo] = useState(sale?.employeeNo ?? '');
   // Offer only Employees employed on the selected Sales Date; the server applies the same rule.
@@ -30,6 +36,11 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
     (keepsCurrentAssignment && employeeNo === sale?.employeeNo);
   const hasCustomerChoices = customers.length > 0 || Boolean(sale);
   const hasEmployeeChoices = employedOnDate.length > 0 || keepsCurrentAssignment;
+
+  // Failed submit: move focus to the error so keyboard and screen-reader users find it.
+  useEffect(() => {
+    if (error) errorRef.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+  }, [error]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,75 +81,103 @@ export function SaleHeaderForm({ customers, employees, sale, defaultSalesDate = 
     }
   }
 
+  const title = isEditing ? 'Edit Sale' : 'New Sale';
   return (
-    <form onSubmit={submit} className="rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-teal">Sales / {isEditing ? 'Edit Sale' : 'New Sale'}</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{isEditing ? 'Edit Sale' : 'New Sale'}</h1>
-        {sale ? (
-          <>
-            <p className="mt-2 text-sm text-muted">Transaction No. <span className="font-semibold text-ink">{sale.transactionNo}</span> cannot be edited.</p>
-            <p className="mt-1 text-sm text-muted">Changing the Sales Date reprices every Sale Detail from Price History. The update is rejected without saving if any line has no eligible price.</p>
-          </>
-        ) : (
-          <p className="mt-2 text-sm text-muted">Transaction No. is assigned automatically and cannot be edited.</p>
-        )}
-      </header>
+    <>
+      <PageHeader
+        title={title}
+        description={isEditing
+          ? 'Update the sale header. Line items are managed on the Sale Details page.'
+          : 'Create the sale header, then add its line items on the Sale Details page.'}
+        breadcrumbs={[{ label: 'Sales', href: LIST_PATH }, { label: sale ? `Edit ${sale.transactionNo}` : 'New Sale' }]}
+      />
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="sales-transaction-no" className="mb-1 block text-sm font-medium text-ink">Transaction No.</label>
-          {/* Display only: no name attribute, so it is never submitted; the server allocates/keeps the key. */}
-          <input id="sales-transaction-no" type="text" readOnly aria-readonly="true"
-            value={sale?.transactionNo ?? NEW_SALE_TRANSACTION_NO}
-            aria-describedby="sales-transaction-no-hint" className="form-input cursor-not-allowed bg-cloud text-muted" />
-          <p id="sales-transaction-no-hint" className="mt-1 text-xs text-muted">Auto-numbered; cannot be edited.</p>
-        </div>
-        <div>
-          <label htmlFor="sales-date" className="mb-1 block text-sm font-medium text-ink">Sales Date *</label>
-          <input id="sales-date" name="salesDate" type="date" required value={salesDate} max={salesDateLimit && (!sale || sale.salesDate <= salesDateLimit.maxDate) ? salesDateLimit.maxDate : undefined}
-            aria-describedby={salesDateLimit ? 'sales-date-limit-hint' : undefined}
-            onChange={(event) => setSalesDate(event.target.value)} className="form-input" />
-          {salesDateLimit && <p id="sales-date-limit-hint" className="mt-1 text-xs text-muted">On or before {salesDateLimit.maxDate}, the earliest active Payment date.</p>}
-        </div>
-        <div>
-          <label htmlFor="sales-customer" className="mb-1 block text-sm font-medium text-ink">Customer *</label>
-          <select id="sales-customer" name="customerNo" required defaultValue={sale?.customerNo ?? ''} className="form-input">
-            <option value="" disabled>Select a Customer</option>
-            {sale?.customerNo && !customers.some(({ customerNo }) => customerNo === sale.customerNo) &&
-              <option value={sale.customerNo}>{sale.customerNo} · Current Assignment</option>}
-            {customers.map((customer) => <option key={customer.customerNo} value={customer.customerNo}>
-              {customer.customerNo}{customer.name ? ` · ${customer.name}` : ''}
-            </option>)}
-          </select>
-          {customers.length === 0 && <p className="mt-1 text-xs text-muted">No active Customers are available.</p>}
-        </div>
-        <div>
-          <label htmlFor="sales-employee" className="mb-1 block text-sm font-medium text-ink">Employee (Salesperson) *</label>
-          <select id="sales-employee" name="employeeNo" required value={selectedIsOffered ? employeeNo : ''}
-            onChange={(event) => setEmployeeNo(event.target.value)} aria-describedby="sales-employee-hint" className="form-input">
-            <option value="" disabled>Select an eligible Employee</option>
-            {keepsCurrentAssignment && sale?.employeeNo && !employedOnDate.some(({ employeeNo: code }) => code === sale.employeeNo) &&
-              <option value={sale.employeeNo}>{sale.employeeNo} · Current Assignment</option>}
-            {employedOnDate.map((employee) => <option key={employee.employeeNo} value={employee.employeeNo}>
-              {employee.employeeNo}{[employee.firstName, employee.lastName].filter(Boolean).join(' ') ? ` · ${[employee.firstName, employee.lastName].filter(Boolean).join(' ')}` : ''}
-            </option>)}
-          </select>
-          <p id="sales-employee-hint" className="mt-1 text-xs text-muted">
-            {employedOnDate.length === 0 ? 'No active Employees were employed on this Sales Date.' : 'Only Employees employed on the Sales Date are listed.'}
-          </p>
-        </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <form onSubmit={submit} aria-labelledby="sale-header-heading" aria-busy={saving || undefined}
+          className="rounded-panel border border-line bg-surface p-4 shadow-panel sm:p-6">
+          <h2 id="sale-header-heading" className="text-section text-ink">Sale header</h2>
+          <p className="mt-1 text-meta text-muted">Fields marked <span aria-hidden="true" className="text-danger">*</span><span className="sr-only">with an asterisk</span> are required.</p>
+
+          {sale && (
+            <Notice tone="info" className="mt-4">
+              Changing the Sales Date reprices every Sale Detail from Price History. The update is rejected without saving if any line has no eligible price.
+            </Notice>
+          )}
+
+          <div ref={errorRef}>
+            {error && <Notice tone="error" title="The sale was not saved" focusable className="mt-4">{error}</Notice>}
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="sales-transaction-no" className="field-label">Transaction No.</label>
+              {/* Display only: no name attribute, so it is never submitted; the server allocates/keeps the key. */}
+              <input id="sales-transaction-no" type="text" readOnly aria-readonly="true"
+                value={sale?.transactionNo ?? NEW_SALE_TRANSACTION_NO}
+                aria-describedby="sales-transaction-no-hint" className={`form-input cursor-not-allowed bg-subtle ${sale ? 'font-semibold tabular-nums text-ink' : 'text-muted'}`} />
+              <p id="sales-transaction-no-hint" className="mt-1 text-meta text-muted">Auto-numbered; cannot be edited.</p>
+            </div>
+            <FormField id="sales-date" label="Sales Date" required
+              hint={salesDateLimit ? 'On or before ' + salesDateLimit.maxDate + ', the earliest active Payment date.' : isEditing ? undefined : 'Defaults to today.'}>
+              {(field) => (
+                <input {...field} name="salesDate" type="date" value={salesDate} disabled={saving}
+                  max={salesDateLimit && (!sale || sale.salesDate <= salesDateLimit.maxDate) ? salesDateLimit.maxDate : undefined}
+                  onChange={(event) => setSalesDate(event.target.value)} className="form-input tabular-nums" />
+              )}
+            </FormField>
+            <FormField id="sales-customer" label="Customer" required
+              hint={customers.length === 0 ? 'No active Customers are available.' : undefined}>
+              {(field) => (
+                <select {...field} name="customerNo" defaultValue={sale?.customerNo ?? ''} disabled={saving} className="form-input">
+                  <option value="" disabled>Select a Customer</option>
+                  {sale?.customerNo && !customers.some(({ customerNo }) => customerNo === sale.customerNo) &&
+                    <option value={sale.customerNo}>{sale.customerNo} · Current Assignment</option>}
+                  {customers.map((customer) => <option key={customer.customerNo} value={customer.customerNo}>
+                    {customer.customerNo}{customer.name ? ` · ${customer.name}` : ''}
+                  </option>)}
+                </select>
+              )}
+            </FormField>
+            <FormField id="sales-employee" label="Employee (Salesperson)" required
+              hint={employedOnDate.length === 0 ? 'No active Employees were employed on this Sales Date.' : 'Only Employees employed on the Sales Date are listed.'}>
+              {(field) => (
+                <select {...field} name="employeeNo" value={selectedIsOffered ? employeeNo : ''} disabled={saving}
+                  onChange={(event) => setEmployeeNo(event.target.value)} className="form-input">
+                  <option value="" disabled>Select an eligible Employee</option>
+                  {keepsCurrentAssignment && sale?.employeeNo && !employedOnDate.some(({ employeeNo: code }) => code === sale.employeeNo) &&
+                    <option value={sale.employeeNo}>{sale.employeeNo} · Current Assignment</option>}
+                  {employedOnDate.map((employee) => <option key={employee.employeeNo} value={employee.employeeNo}>
+                    {employee.employeeNo}{[employee.firstName, employee.lastName].filter(Boolean).join(' ') ? ` · ${[employee.firstName, employee.lastName].filter(Boolean).join(' ')}` : ''}
+                  </option>)}
+                </select>
+              )}
+            </FormField>
+          </div>
+
+          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-meta text-muted">
+              {!hasCustomerChoices ? 'Add an active Customer before creating a sale.'
+                : !hasEmployeeChoices ? 'Pick a Sales Date on which an Employee was employed.' : ''}
+            </p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <LinkButton href={LIST_PATH} variant="secondary">Cancel</LinkButton>
+              <Button type="submit" pending={saving} disabled={!hasCustomerChoices || !hasEmployeeChoices}>
+                {isEditing ? 'Update Sale' : 'Save Sale'}
+              </Button>
+            </div>
+          </div>
+        </form>
+
+        <aside aria-labelledby="sale-rules-heading" className="rounded-panel border border-line bg-surface p-4 text-sm sm:p-5">
+          <h2 id="sale-rules-heading" className="text-sm font-semibold text-ink">Rights &amp; validation</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted">
+            <li>The Transaction No. is assigned by the system and never changes.</li>
+            <li>Only active Customers can be selected.</li>
+            <li>The salesperson must have been employed on the Sales Date.</li>
+            <li>Line items and their prices are recorded on the Sale Details page.</li>
+          </ul>
+        </aside>
       </div>
-
-      {error && <p role="alert" className="mt-5 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">{error}</p>}
-
-      <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-        <Link href="/erp/modules/sales" className="button-secondary">Cancel</Link>
-        <button type="submit" disabled={saving || !hasCustomerChoices || !hasEmployeeChoices}
-          className="button-primary disabled:cursor-not-allowed disabled:opacity-60">
-          {saving ? 'Saving…' : isEditing ? 'Update Sale' : 'Save Sale'}
-        </button>
-      </div>
-    </form>
+    </>
   );
 }

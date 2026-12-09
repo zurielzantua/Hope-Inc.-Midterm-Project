@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from '@/app/ui';
 
 export function SaleDetailStatusAction({ transactionNo, productCode, isDeleted }: {
   transactionNo: string;
@@ -11,10 +12,12 @@ export function SaleDetailStatusAction({ transactionNo, productCode, isDeleted }
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const verb = isDeleted ? 'restore' : 'delete';
+  const label = isDeleted ? 'Restore' : 'Delete';
 
   async function changeStatus() {
-    const verb = isDeleted ? 'restore' : 'delete';
-    if (busy || !window.confirm(`Are you sure you want to ${verb} this Sale Detail line?`)) return;
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -38,10 +41,12 @@ export function SaleDetailStatusAction({ transactionNo, productCode, isDeleted }
   }
 
   return <span className="inline-flex flex-col items-start gap-1">
-    <button type="button" onClick={changeStatus} disabled={busy}
-      className="text-sm font-medium text-teal underline disabled:opacity-60">
-      {busy ? 'Saving…' : isDeleted ? 'Restore' : 'Delete'}
+    <button type="button" onClick={() => setConfirming(true)} disabled={busy} className="button-link">
+      {busy ? 'Saving…' : label}
     </button>
+    {confirming && <ConfirmDialog open title={`${label} Sale Detail line?`} message={`Are you sure you want to ${verb} this Sale Detail line?`}
+      confirmLabel={label} tone={isDeleted ? 'primary' : 'danger'}
+      onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); void changeStatus(); }} />}
     {error && <span role="alert" className="max-w-56 text-xs text-error">{error}</span>}
   </span>;
 }

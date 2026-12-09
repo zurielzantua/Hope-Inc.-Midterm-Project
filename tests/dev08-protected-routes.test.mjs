@@ -14,10 +14,16 @@ const navigation = uri(`
 const permissionServer = uri('export const loadCurrentErpModules = async () => globalThis.__dev08RouteAccess;');
 const shell = uri('export const ErpShell = () => null;');
 const link = uri('export default function Link(props) { return props.children ?? null; }');
+const ui = uri(`
+  export function PageHeader({ title, description }) { return [title, description]; }
+  export function Panel({ children }) { return children; }
+  export function LinkButton(props) { return { type: 'a', props }; }
+`);
 const jsxRuntime = uri('export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx;');
 
 async function importPage(path, shellImport) {
   const source = (await readFile(new URL(path, import.meta.url), 'utf8'))
+    .replace("from '@/app/ui'", `from '${ui}'`)
     .replace("from 'next/navigation'", `from '${navigation}'`)
     .replace("from 'next/link'", `from '${link}'`)
     .replace("from '@/lib/auth/erp-modules-server'", `from '${permissionServer}'`)
@@ -69,10 +75,9 @@ test('unverified direct-route requests redirect before rendering protected pages
 });
 
 // The ERP not-found page renders for every notFound() under /erp.
-const notFoundLink = uri("export default function Link(props) { return { type: 'a', props }; }");
 async function importNotFound() {
   const source = (await readFile(new URL('../app/erp/not-found.tsx', import.meta.url), 'utf8'))
-    .replace("from 'next/link'", `from '${notFoundLink}'`)
+    .replace("from '@/app/ui'", `from '${ui}'`)
     .replace("from '@/lib/auth/erp-modules-server'", `from '${permissionServer}'`)
     .replace("from './erp-shell'", `from '${shell}'`);
   return import(uri(compile(source).replace('from "react/jsx-runtime"', `from '${jsxRuntime}'`)));
@@ -82,7 +87,7 @@ const texts = (node) => {
   if (node == null || typeof node === 'boolean') return [];
   if (typeof node === 'string' || typeof node === 'number') return [String(node)];
   if (Array.isArray(node)) return node.flatMap(texts);
-  if (typeof node.type === 'function' && node.type.name === 'Link') return texts(node.type(node.props));
+  if (typeof node.type === 'function') return texts(node.type(node.props));
   return texts(node.props?.children);
 };
 const links = (node) => {

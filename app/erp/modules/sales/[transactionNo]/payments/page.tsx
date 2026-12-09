@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ErpShell } from '../../../../erp-shell';
 import { isOverpaid, loadPaymentsPage, PAYMENTS_MANAGER_ONLY_NOTE } from '@/lib/payments';
 import { paymentDependencies } from '@/lib/payments-server';
 import { PaymentForm } from '../../payment-form';
 import { PaymentStatusAction } from '../../payment-status-action';
+import { EmptyState, LinkButton, Notice, PageHeader, Panel, RowHeader, StatusBadge, Table, Td, Th, THead, rowClass } from '@/app/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,65 +39,56 @@ export default async function PaymentsPage({ params, searchParams }: PaymentsPag
 
   return (
     <ErpShell role={access.role} modules={access.modules} currentPath="/erp/modules/sales">
-      <Link href="/erp/modules/sales" className="text-sm font-medium text-teal underline">← Sales</Link>
-      <section className="mt-4 rounded-md border border-line bg-surface p-5 shadow-soft sm:p-7">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal">Sales / Payments</p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">{sale.transactionNo}</h1>
-            <p className="mt-2 text-sm text-muted">{sale.customerNo || 'Customer unavailable'}{sale.customerName ? ` · ${sale.customerName}` : ''}</p>
-            <p className="mt-1 text-sm text-muted">Sales Date: {sale.salesDate || '—'}</p>
-            <Link href={detailsPath} className="mt-2 inline-block text-sm font-medium text-teal underline">Sale Details</Link>
-          </div>
-          <dl className="grid min-w-64 gap-2 rounded-md bg-cloud p-4 text-sm sm:grid-cols-3">
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Sale Total</dt><dd className="mt-1 font-semibold text-navy">{money(sale.salesTotal) ?? 'Unavailable'}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Payments</dt><dd className="mt-1 font-semibold text-navy">{money(sale.paymentsTotal) ?? 'Unavailable'}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Balance</dt><dd className={`mt-1 font-semibold ${overpaid ? 'text-error' : 'text-navy'}`}>{money(sale.balance) ?? 'Unavailable'}{overpaid && <span className="ml-2 rounded-full border border-error/30 bg-error/10 px-2 py-0.5 text-xs font-semibold text-error">Overpaid</span>}</dd></div>
-          </dl>
-        </header>
-
-        <p role="note" className="mt-4 rounded-md border border-line bg-cloud px-4 py-3 text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
-        {overpaid && <p role="alert" className="mt-4 rounded-md border border-error/30 bg-error/10 px-4 py-3 text-sm text-ink">Overpaid: active Payments exceed the Sale total by {money(String(-Number(sale.balance)))}. Check the receipts or delete the extra Payment.</p>}
-        {notice && <p role="status" className="mt-4 rounded-md border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-ink">{notice}</p>}
+      <PageHeader title={`Payments · ${sale.transactionNo}`}
+        description={`${sale.customerNo || 'Customer unavailable'}${sale.customerName ? ` · ${sale.customerName}` : ''} · Sales Date: ${sale.salesDate || '—'}`}
+        breadcrumbs={[{ label: 'Sales', href: '/erp/modules/sales' }, { label: 'Payments' }]}
+        actions={<LinkButton variant="secondary" href={detailsPath}>Sale Details</LinkButton>}>
+        {notice && <Notice tone="success">{notice}</Notice>}
+      </PageHeader>
+      <Panel aria-label="Payment summary">
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <div><dt className="text-meta text-muted">Sale Total</dt><dd className="text-section tabular-nums">{money(sale.salesTotal) ?? 'Unavailable'}</dd></div>
+          <div><dt className="text-meta text-muted">Paid</dt><dd className="text-section tabular-nums">{money(sale.paymentsTotal) ?? 'Unavailable'}</dd></div>
+          <div><dt className="text-meta text-muted">Balance</dt><dd className="flex flex-wrap items-center gap-2 text-section tabular-nums">{money(sale.balance) ?? 'Unavailable'}{overpaid && <StatusBadge status="Overpaid" tone="danger" />}</dd></div>
+        </dl>
+      </Panel>
+        <p role="note" className="text-sm text-muted">{PAYMENTS_MANAGER_ONLY_NOTE}</p>
+        {overpaid && <Notice tone="warning">Overpaid: active Payments exceed the Sale total by {money(String(-Number(sale.balance)))}. Check the receipts or delete the extra Payment.</Notice>}
         {sale.recordStatus === 'inactive' && <p className="mt-4 text-sm text-muted">This Sale is inactive; new Payments cannot be recorded.</p>}
         {sale.recordStatus === 'active' && sale.salesTotal === null && <p role="alert" className="mt-4 text-sm text-error">A Payment cannot be recorded while one or more Sale lines lack an eligible price.</p>}
         {canRecord && <div className="mt-5"><PaymentForm transactionNo={sale.transactionNo} salesDate={sale.salesDate} /></div>}
 
         {payments.length === 0 ? (
-          <p className="mt-5 rounded-md border border-line bg-cloud px-4 py-5 text-sm text-muted">No Payments recorded for this Sale.</p>
+          <EmptyState title="No Payments recorded for this Sale" />
         ) : (
-          <div className="mt-5 overflow-x-auto rounded-md border border-line">
-            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-              <caption className="sr-only">Payments for {sale.transactionNo}</caption>
-              <thead className="bg-cloud text-xs font-semibold uppercase tracking-wide text-muted">
+            <Table label={`Payments for ${sale.transactionNo}`} minWidth="40rem">
+              <THead>
                 <tr>
-                  <th scope="col" className="px-4 py-3">OR No.</th>
-                  <th scope="col" className="px-4 py-3">Payment Date</th>
-                  <th scope="col" className="px-4 py-3">Amount</th>
-                  <th scope="col" className="px-4 py-3">Status</th>
-                  <th scope="col" className="px-4 py-3">Stamp</th>
-                  <th scope="col" className="px-4 py-3">Actions</th>
+                  <Th>OR No.</Th>
+                  <Th>Payment Date</Th>
+                  <Th numeric>Amount</Th>
+                  <Th>Status</Th>
+                  <Th>Stamp</Th>
+                  <Th>Actions</Th>
                 </tr>
-              </thead>
+              </THead>
               <tbody>
-                {payments.map((payment) => <tr key={payment.receiptNo} className={`border-t border-line ${payment.recordStatus === 'inactive' ? 'bg-cloud text-muted' : 'bg-surface text-ink'}`}>
-                  <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold">{payment.receiptNo}</th>
-                  <td className="whitespace-nowrap px-4 py-3">{payment.paymentDate || '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{money(payment.amount) ?? '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{payment.recordStatus === 'inactive' ? 'Inactive' : 'Active'}</td>
-                  <td className="px-4 py-3">{payment.stamp || '—'}</td>
-                  <td className="px-4 py-3">
+                {payments.map((payment) => <tr key={payment.receiptNo} className={rowClass(payment.recordStatus === 'inactive')}>
+                  <RowHeader>{payment.receiptNo}</RowHeader>
+                  <Td className="whitespace-nowrap">{payment.paymentDate || '—'}</Td>
+                  <Td numeric>{money(payment.amount) ?? '—'}</Td>
+                  <Td><StatusBadge status={payment.recordStatus === 'inactive' ? 'Inactive' : 'Active'} /></Td>
+                  <Td muted>{payment.stamp || '—'}</Td>
+                  <Td>
                     {payment.recordStatus === 'inactive' && sale.recordStatus === 'inactive'
                       ? <span className="text-xs text-muted">Restore Sale first</span>
                       : <PaymentStatusAction transactionNo={sale.transactionNo} receiptNo={payment.receiptNo}
                           isDeleted={payment.recordStatus === 'inactive'} />}
-                  </td>
+                  </Td>
                 </tr>)}
               </tbody>
-            </table>
-          </div>
+            </Table>
         )}
-      </section>
     </ErpShell>
   );
 }
