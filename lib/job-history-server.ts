@@ -21,6 +21,16 @@ function adminClient() {
   return createSupabaseAdminClient(url, secret, key);
 }
 
+async function requireHrAccess(requiredRight?: string) {
+  const access = await loadCurrentErpModules();
+  if (!access || access.unavailable || !['user', 'admin', 'superadmin'].includes(access.role) ||
+      !access.modules.some(({ code }) => code === 'human_resources') ||
+      (requiredRight && !access.rights.includes(requiredRight))) {
+    throw new Error('Human Resources access is unavailable');
+  }
+  return access;
+}
+
 function nullableString(value: unknown) {
   if (value === null || typeof value === 'string') return value;
   throw new Error('Invalid Job History record');
@@ -138,7 +148,10 @@ export function jobHistoryDependencies() {
       if (error) throw error;
       return data ? mapEmployee(data, role) : null;
     },
-    async listHistory(employeeNo: string, role: JobHistoryRole, includeSalary: boolean) {
+    async listHistory(employeeNo: string) {
+      const access = await requireHrAccess('view_job_history');
+      const role = access.role as JobHistoryRole;
+      const includeSalary = true;
       const userView = role === 'user';
       const columns = ['empno,jobcode,deptcode,effdate', includeSalary ? 'salary' : '', userView ? '' : 'is_deleted,stamp']
         .filter(Boolean).join(',');
@@ -173,6 +186,7 @@ export function jobHistoryDependencies() {
       }));
     },
     async getCurrentPosition(employeeNo: string) {
+      await requireHrAccess('view_job_history');
       const { data, error } = await adminClient().from('employee_current_job')
         .select('jobcode,jobdesc,deptcode,deptname,effdate')
         .eq('empno', employeeNo)
@@ -196,7 +210,11 @@ export function jobHistoryDependencies() {
     listActiveDepartments() {
       return listOptions('department_active', 'deptcode,deptname', 'deptcode', mapDepartment);
     },
-    async getHistoryForEdit(employeeNo: string, jobCode: string, effectiveDate: string, role: JobHistoryRole, includeSalary: boolean) {
+    async getHistoryForEdit(employeeNo: string, jobCode: string, effectiveDate: string) {
+      const access = await requireHrAccess('edit_job_history');
+      if (!access.rights.includes('view_job_history')) throw new Error('Human Resources access is unavailable');
+      const role = access.role as JobHistoryRole;
+      const includeSalary = access.rights.includes('view_job_history');
       const userView = role === 'user';
       const columns = ['jobcode,deptcode,effdate', includeSalary ? 'salary' : '', userView ? '' : 'is_deleted,stamp']
         .filter(Boolean).join(',');
@@ -208,6 +226,19 @@ export function jobHistoryDependencies() {
         .maybeSingle();
       if (error) throw error;
       return data ? mapEditHistory(data, role, includeSalary) : null;
+    },
+    async getHistoryEditStatus(employeeNo: string, jobCode: string, effectiveDate: string) {
+      // Only is_deleted is read: no salary, job, department or stamp details.
+      await requireHrAccess('edit_job_history');
+      const { data, error } = await adminClient().from('jobhistory')
+        .select('is_deleted')
+        .eq('empno', employeeNo)
+        .eq('jobcode', jobCode)
+        .eq('effdate', effectiveDate)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      return (data as { is_deleted?: unknown }).is_deleted === false ? 'active' as const : 'inactive' as const;
     },
     async isEmployeeActive(employeeNo: string) {
       const { data, error } = await adminClient().from('employee_active').select('empno').eq('empno', employeeNo).maybeSingle();

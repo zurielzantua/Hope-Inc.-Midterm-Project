@@ -1,5 +1,5 @@
 import { loadCurrentErpModules } from '@/lib/auth/erp-modules-server';
-import { employeeSearchFilter, type EmployeeCountQuery, type EmployeeListRow, type EmployeeQuery } from '@/lib/employee-list';
+import { employeeSearchFilter, type EmployeeCountQuery, type EmployeeListRow, type EmployeeQuery, type EmployeeRole } from '@/lib/employee-list';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
@@ -55,7 +55,15 @@ function mapCurrentPosition(value: unknown) {
 export function employeeListDependencies() {
   return {
     getAccess: loadCurrentErpModules,
-    async listEmployees({ role, recordStatus, employmentStatus, search, includeBirthDate, includeCurrentPosition }: EmployeeQuery) {
+    async listEmployees({ recordStatus, employmentStatus, search }: EmployeeQuery) {
+      const access = await loadCurrentErpModules();
+      if (!access || access.unavailable || !['user', 'admin', 'superadmin'].includes(access.role) ||
+          !access.modules.some(({ code }) => code === 'human_resources')) {
+        throw new Error('Human Resources access is unavailable');
+      }
+      const role = access.role as EmployeeRole;
+      const includeBirthDate = role === 'admin' || role === 'superadmin';
+      const includeCurrentPosition = access.rights.includes('view_job_history');
       const userView = role === 'user';
       const table = userView ? 'employee_active' : 'employee';
       const columns = userView

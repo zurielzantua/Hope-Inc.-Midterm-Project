@@ -199,6 +199,20 @@ test('Current-position view is never queried without View Job History', async ()
   assert.equal('currentJobCode' in rows[0], false);
 });
 
+test('Server adapter ignores caller-supplied role and history flags', async () => {
+  const employee = { empno: '00001', firstname: 'Test', lastname: 'User', gender: 'F', hiredate: '2020-01-01', sepdate: null };
+  const { state, deps } = await mockEmployeeServer({ role: 'user', rights: [], employees: [employee] });
+  const rows = await deps.listEmployees({
+    role: 'superadmin', search: '', recordStatus: 'all', employmentStatus: 'all',
+    includeBirthDate: true, includeCurrentPosition: true,
+  });
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.calls[0].table, 'employee_active');
+  assert.doesNotMatch(state.calls[0].columns, /birthdate|is_deleted|stamp/);
+  assert.equal('currentJobCode' in rows[0], false);
+  assert.equal('birthDate' in rows[0], false);
+});
+
 test('Employee page reveals birth dates only for managers and history-derived fields only by right', async () => {
   const page = await readFile(new URL('../app/erp/modules/human-resources/employees/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /canViewBirthDate &&/);
