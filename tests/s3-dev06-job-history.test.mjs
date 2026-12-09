@@ -172,7 +172,7 @@ test('Job History edit page refuses inactive records for managers and allows act
     assert.equal((await page('inactive')).kind, 'not_found', role);
     assert.equal((await page('active')).kind, 'ok', role);
   }
-  const listPage = await readFile(new URL('../app/erp/modules/human-resources/employees/[empNo]/history/page.tsx', import.meta.url), 'utf8');
+  const listPage = await readFile(new URL('../app/erp/modules/human-resources/employee-history-timeline.tsx', import.meta.url), 'utf8');
   assert.match(listPage, /canEdit && record\.recordStatus !== 'inactive' && <Link/);
 });
 
@@ -318,11 +318,13 @@ test('Current-position view rows with no eligible assignment map to no current p
 
 test('Page renders timeline salary and actions behind the corresponding rights', async () => {
   const page = await readFile(new URL('../app/erp/modules/human-resources/employees/[empNo]/history/page.tsx', import.meta.url), 'utf8');
+  const timeline = await readFile(new URL('../app/erp/modules/human-resources/employee-history-timeline.tsx', import.meta.url), 'utf8');
   const form = await readFile(new URL('../app/erp/modules/human-resources/employee-history-form.tsx', import.meta.url), 'utf8');
   assert.match(page, /loadJobHistoryPage/);
-  assert.match(page, /formatSalary\(record\.salary\)/);
-  assert.match(page, /canEdit &&/);
-  assert.match(page, /canDelete/);
+  assert.match(page, /<EmployeeHistoryTimeline/);
+  assert.match(timeline, /formatSalary\(record\.salary\)/);
+  assert.match(timeline, /canEdit &&/);
+  assert.match(timeline, /canDelete/);
   assert.match(form, /\(!isEdit \|\| canViewHistory\)/);
   assert.match(form, /Salary is not displayed without View Job History/);
 });
